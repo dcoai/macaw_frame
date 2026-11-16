@@ -1,0 +1,103 @@
+defmodule Macaw.Frame.GuardsTest do
+  # The package's shape, checked from its sources: what it depends on, what it may
+  # reference, what it never carries over from visualize, and that it is pure Elixir
+  # (spec/00 §1.1, §6; spec/06 §1.1; spec/14 §6).
+  use ExUnit.Case, async: true
+
+  @lib Path.wildcard("lib/**/*.ex")
+  @draw Enum.filter(@lib, &String.starts_with?(&1, "lib/macaw/draw"))
+
+  # Every module a source file names, by alias or remote call: [Macaw.Data.Table, ...].
+  defp modules(file) do
+    {:ok, ast} = file |> File.read!() |> Code.string_to_quoted()
+
+    {_, found} =
+      Macro.prewalk(ast, MapSet.new(), fn
+        {:__aliases__, _, parts} = node, acc when is_list(parts) ->
+          if Enum.all?(parts, &is_atom/1),
+            do: {node, MapSet.put(acc, Module.concat(parts))},
+            else: {node, acc}
+
+        {{:., _, [mod, _fun]}, _, _} = node, acc when is_atom(mod) ->
+          {node, MapSet.put(acc, mod)}
+
+        node, acc ->
+          {node, acc}
+      end)
+
+    found
+  end
+
+  defp under?(mod, prefix) do
+    name = inspect(mod)
+    name == prefix or String.starts_with?(name, prefix <> ".")
+  end
+
+  defp offending(files, prefixes) do
+    for file <- files,
+        mod <- modules(file),
+        Enum.any?(prefixes, &under?(mod, &1)),
+        do: {file, mod}
+  end
+
+  test "the family dependencies are macaw_layers, macaw_data and macaw_component only" do
+    family =
+      Mix.Project.config()[:deps]
+      |> Enum.map(&elem(&1, 0))
+      |> Enum.filter(&String.starts_with?(Atom.to_string(&1), "macaw"))
+
+    assert family -- [:macaw_layers, :macaw_data, :macaw_component] == []
+
+    assert offending(@lib, ~w(Macaw.Live Macaw.Surface Macaw.State Macaw.Page Visualize)) == []
+
+    assert offending(
+             @draw,
+             ~w(Macaw.Component Macaw.Frame Macaw.Data.Table Macaw.Data.Delivery)
+           ) == []
+  end
+
+  test "no module under lib/ carries over a board-era mechanism by name" do
+    names = ~w(Board Feed VirtualSource Interaction TileProxy Snapshot SyncGroup)
+
+    hits =
+      for file <- @lib,
+          mod <- modules(file),
+          part <- Module.split(mod),
+          part in names,
+          do: {file, mod}
+
+    assert hits == []
+  end
+
+  test "pure Elixir: no native toolchain in the lock, no NIF loaded, no native switch" do
+    lock = File.read!("mix.lock")
+
+    for native <- ~w(rustler zigler nx exla elixir_make cc_precompiler) do
+      refute lock =~ ~s("#{native}"), "mix.lock names #{native}"
+    end
+
+    for file <- @lib do
+      source = File.read!(file)
+      refute source =~ "load_nif", "#{file} loads a NIF"
+      refute source =~ "@on_load", "#{file} has an on_load hook"
+    end
+
+    refute File.exists?("mix.native.lock")
+    refute File.read!("mix.exs") =~ "MACAW_FRAME_NATIVE"
+  end
+
+  test "no file under lib/ uses try, catch or rescue" do
+    for file <- @lib do
+      {:ok, ast} = file |> File.read!() |> Code.string_to_quoted()
+
+      {_, found} =
+        Macro.prewalk(ast, [], fn
+          {:try, _, _} = node, acc -> {node, [:try | acc]}
+          {key, _} = node, acc when key in [:rescue, :catch] -> {node, [key | acc]}
+          node, acc -> {node, acc}
+        end)
+
+      assert found == [], "#{file} uses try, catch or rescue"
+    end
+  end
+end
