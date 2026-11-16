@@ -273,5 +273,96 @@
     at: {Macaw.Draw.Shape.Needle, :cap!, 2},
     class: :bang,
     reason: "cap/2's twin: raises the faults cap/2 answers, as Macaw.Draw.Error"
+  },
+  %{
+    at: {Macaw.Draw.Interpolate, :number!, 2},
+    class: :bang,
+    reason: "number/2's twin: raises the faults number/2 answers, as Macaw.Draw.Error"
+  },
+  %{
+    at: {Macaw.Draw.Interpolate, :round!, 2},
+    class: :bang,
+    reason: "round/2's twin: raises the faults round/2 answers, as Macaw.Draw.Error"
+  },
+  %{
+    at: {Macaw.Draw.Interpolate, :discrete!, 1},
+    class: :bang,
+    reason: "discrete/1's twin: raises the faults discrete/1 answers, as Macaw.Draw.Error"
+  },
+  %{
+    at: {Macaw.Draw.Interpolate, :rgb!, 2},
+    class: :bang,
+    reason: "rgb/2's twin: raises the faults rgb/2 answers, as Macaw.Draw.Error"
+  },
+  %{
+    at: {Macaw.Draw.Interpolate, :hsl!, 2},
+    class: :bang,
+    reason: "hsl/2's twin: raises the faults hsl/2 answers, as Macaw.Draw.Error"
+  },
+  %{
+    at: {Macaw.Draw.Interpolate, :hsl_long!, 2},
+    class: :bang,
+    reason: "hsl_long/2's twin: raises the faults hsl_long/2 answers, as Macaw.Draw.Error"
+  },
+  %{
+    at: {Macaw.Draw.Interpolate, :array!, 2},
+    class: :bang,
+    reason: "array/2's twin: raises the faults array/2 answers, as Macaw.Draw.Error"
+  },
+  %{
+    at: {Macaw.Draw.Interpolate, :datetime!, 2},
+    class: :bang,
+    reason: "datetime/2's twin: raises the faults datetime/2 answers, as Macaw.Draw.Error"
+  },
+  %{
+    at: {Macaw.Draw.Interpolate, :date!, 2},
+    class: :bang,
+    reason: "date/2's twin: raises the faults date/2 answers, as Macaw.Draw.Error"
+  },
+  %{
+    at: {Macaw.Draw.Interpolate, :string!, 2},
+    class: :bang,
+    reason: "string/2's twin: raises the faults string/2 answers, as Macaw.Draw.Error"
+  },
+  %{
+    at: {Macaw.Draw.Interpolate, :transform!, 2},
+    class: :bang,
+    reason: "transform/2's twin: raises the faults transform/2 answers, as Macaw.Draw.Error"
+  },
+  %{
+    at: {Macaw.Draw.Interpolate, :basis!, 1},
+    class: :bang,
+    reason: "basis/1's twin: raises the faults basis/1 answers, as Macaw.Draw.Error"
+  },
+  %{
+    at: {Macaw.Draw.Interpolate, :zoom!, 2},
+    class: :bang,
+    reason: "zoom/2's twin: raises the faults zoom/2 answers, as Macaw.Draw.Error"
+  },
+  %{
+    at: {Macaw.Draw.Units, :to_px!, 1},
+    class: :bang,
+    reason: "to_px/1's twin: raises the faults to_px/1 answers, as Macaw.Draw.Error"
+  },
+  %{
+    at: {Macaw.Draw.Units, :convert!, 3},
+    class: :bang,
+    reason: "convert/3's twin: raises the faults convert/3 answers, as Macaw.Draw.Error"
+  },
+  %{
+    at: {Macaw.Draw.Units, :resolve!, 2},
+    class: :bang,
+    reason: "resolve/2's twin: raises the faults resolve/2 answers, as Macaw.Draw.Error"
+  },
+  %{
+    at: {Macaw.Draw.Units, :to_meters!, 2},
+    class: :bang,
+    reason: "to_meters/2's twin: raises the faults to_meters/2 answers, as Macaw.Draw.Error"
+  },
+  %{
+    at: {Macaw.Draw.Units, :convert_length!, 3},
+    class: :bang,
+    reason:
+      "convert_length/3's twin: raises the faults convert_length/3 answers, as Macaw.Draw.Error"
   }
 ]

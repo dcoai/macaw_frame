@@ -50,7 +50,106 @@ defmodule Macaw.Frame.Test.ShapeTable do
       {Curve, :monotone_x, [points]},
       {Curve, :monotone_y, [points]},
       {Curve, :natural, [points]}
-    ] ++ generators() ++ facade()
+    ] ++ generators() ++ facade() ++ utilities()
+  end
+
+  # spec/07 §17–§23: the drawing utilities.
+  defp utilities do
+    alias Macaw.Draw.{Ease, Interpolate, Polygon, Random, Text, Units}
+
+    red = Macaw.Layers.Color.rgb(255, 0, 0)
+    dt = ~U[2024-01-01 00:00:00Z]
+    num = fn v, path -> {v, {:number, path}} end
+    state = {Random.new(1), {:state, [:state]}}
+    polygon = {[{0, 0}, {1, 0}, {0, 1}], {:list, []}}
+
+    interpolate =
+      for {fun, args} <- [
+            number: [num.(0, []), num.(1, [1])],
+            round: [num.(0, []), num.(1, [1])],
+            discrete: [{[1], {:list, []}}],
+            rgb: [{red, {:color, [0]}}, {red, {:color, [1]}}],
+            hsl: [{red, {:color, [0]}}, {red, {:color, [1]}}],
+            hsl_long: [{red, {:color, [0]}}, {red, {:color, [1]}}],
+            array: [{[0], {:list, []}}, {[1], {:list, [1]}}],
+            datetime: [{dt, {:datetime, []}}, {dt, {:datetime, [1]}}],
+            date: [{~D[2024-01-01], {:date, []}}, {~D[2024-01-02], {:date, [1]}}],
+            string: [{"a", {:string, []}}, {"b", {:string, [1]}}],
+            transform: [{"a", {:string, []}}, {"b", {:string, [1]}}],
+            basis: [{[0, 1], {:list, []}}],
+            zoom: [{[0, 0, 1], {:view, [0]}}, {[1, 1, 1], {:view, [1]}}]
+          ],
+          do: {Interpolate, fun, args}
+
+    ease =
+      for(name <- Ease.names(), do: {Ease, name, [num.(0.5, [])]}) ++
+        for(fun <- [:poly_in, :poly_out, :poly_in_out], do: {Ease, fun, [num.(0.5, [])]}) ++
+        for(
+          fun <- [:poly_in, :poly_out, :poly_in_out, :back_in, :back_out],
+          do: {Ease, fun, [num.(0.5, []), num.(2, [1])]}
+        ) ++
+        [
+          {Ease, :by_name, [{:linear, :any}]},
+          {Ease, :frames, [{:linear, :any}, {3, {:integer, [1]}}]}
+        ]
+
+    random =
+      [
+        {Random, :new, [{1, {:integer, []}}]},
+        {Random, :uniform_int, [{0, {:integer, [:min]}}, {1, {:integer, [:max]}}, state]},
+        {Random, :binomial, [{1, {:integer, [:n]}}, num.(0.5, [:p]), state]},
+        {Random, :geometric, [num.(0.5, [:p]), state]},
+        {Random, :poisson, [num.(1, [:lambda]), state]},
+        {Random, :beta, [num.(1, [:alpha]), num.(1, [:beta]), state]},
+        {Random, :in_rect,
+         [num.(0, [:x0]), num.(0, [:y0]), num.(1, [:x1]), num.(1, [:y1]), state]},
+        {Random, :samples,
+         [{&Random.uniform/1, {:function, [:fun]}}, {1, {:integer, [:n]}}, state]},
+        {Random, :shuffle, [{[1], {:list, [:list]}}, state]},
+        {Random, :sample, [{[1], {:list, [:list]}}, {1, {:integer, [:n]}}, state]},
+        {Random, :pick, [{[1], {:list, [:list]}}, state]}
+      ] ++
+        for {fun, params} <- [
+              uniform: [min: 0, max: 1],
+              normal: [mean: 0, stddev: 1],
+              log_normal: [mu: 0, sigma: 1],
+              exponential: [lambda: 1],
+              pareto: [alpha: 1],
+              bernoulli: [p: 0.5],
+              gamma: [shape: 1, scale: 1],
+              weibull: [shape: 1, scale: 1],
+              cauchy: [location: 0, scale: 1],
+              in_circle: [cx: 0, cy: 0, radius: 1],
+              on_circle: [cx: 0, cy: 0, radius: 1]
+            ],
+            n <- 0..length(params),
+            fun not in [:gamma, :weibull] or n >= 1,
+            do:
+              {Random, fun,
+               Enum.map(Enum.take(params, n), fn {name, v} -> num.(v, [name]) end) ++ [state]}
+
+    units =
+      for(fun <- [:px, :pt, :pc, :inch, :cm, :mm, :em, :pct], do: {Units, fun, [num.(1, [])]}) ++
+        [
+          {Units, :unit?, [{1, :any}]},
+          {Units, :to_px, [{1, {:length, []}}]},
+          {Units, :convert, [num.(1, []), {:pt, :any}, {:in, :any}]},
+          {Units, :resolve, [{1, {:length, []}}, {%{}, {:map, [1]}}]},
+          {Units, :to_meters, [num.(1, []), {:m, :any}]},
+          {Units, :convert_length, [num.(1, []), {:m, :any}, {:km, :any}]}
+        ]
+
+    interpolate ++
+      ease ++
+      random ++
+      units ++
+      [
+        {Text, :width, [{"a", {:string, []}}, num.(11, [1])]},
+        {Text, :capacity, [num.(10, []), num.(11, [1])]},
+        {Polygon, :contains?, [polygon, {{0, 0}, {:point, [1]}}]}
+      ] ++
+      for fun <- [:area, :centroid, :perimeter, :hull, :bounds, :path_length],
+          do: {Polygon, fun, [polygon]}
   end
 
   # Per generator: its setters by the kind of value each takes, and its other functions.
@@ -277,6 +376,29 @@ defmodule Macaw.Frame.Test.ShapeTable do
       end)
 
   def wrong(:function), do: StreamData.filter(Generators.any(), &(not is_function(&1)))
+  def wrong(:integer), do: StreamData.filter(Generators.any(), &(not is_integer(&1)))
+
+  def wrong(:color),
+    do: StreamData.filter(Generators.any(), &(not Macaw.Layers.Color.literal?(&1)))
+
+  def wrong(:datetime), do: StreamData.filter(Generators.any(), &(not is_struct(&1, DateTime)))
+  def wrong(:date), do: StreamData.filter(Generators.any(), &(not is_struct(&1, Date)))
+  def wrong(:view), do: StreamData.filter(Generators.any(), &(not match?([_, _, _], &1)))
+  def wrong(:state), do: StreamData.filter(Generators.any(), &(not is_tuple(&1)))
+
+  def wrong(:point),
+    do:
+      StreamData.filter(
+        Generators.any(),
+        &(not match?({x, y} when is_number(x) and is_number(y), &1))
+      )
+
+  def wrong(:length),
+    do:
+      StreamData.filter(
+        Generators.any(),
+        &(not (is_number(&1) or match?({n, _} when is_number(n), &1)))
+      )
 
   defp accessor?(term),
     do: is_function(term, 1) or is_number(term) or is_binary(term) or is_atom(term)

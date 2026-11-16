@@ -67,6 +67,20 @@ defmodule Macaw.Draw.Shape.CostTest do
     assert count <= 125_948, "#{count} over the pin 125,948 (measured 114,498)"
   end
 
+  test "Text.width/2 over 1,000 labels counts within its pin" do
+    labels = for i <- 1..1000, do: "label #{i} " <> String.duplicate("x", rem(i, 17))
+    {count, _} = Work.gate(fn -> Enum.map(labels, &Macaw.Draw.Text.width(&1, 11)) end)
+    # Measured 2026-11-16 (macaw_frame#27): 24,910 reductions.
+    assert count <= 27_401, "#{count} over the pin 27,401 (measured 24,910)"
+  end
+
+  test "Polygon.hull/1 over 10,000 points counts within its pin" do
+    points = for i <- 1..10_000, do: {rem(i * 7919, 1009) * 1.0, rem(i * 104_729, 997) * 1.0}
+    {count, _} = Work.gate(fn -> Macaw.Draw.Polygon.hull(points) end)
+    # Measured 2026-11-16 (macaw_frame#27): 271,137 reductions.
+    assert count <= 298_251, "#{count} over the pin 298,251 (measured 271,137)"
+  end
+
   test "a line over 100,000 point tuples is within 1.15x of its curve alone, and an area within 1.15x of its two edges' curves, for every curve type" do
     bottom = Enum.reverse(for {x, _y} <- @wave, do: {x, 0})
 
