@@ -161,7 +161,42 @@ defmodule Macaw.Draw.TotalityTest do
         {Ticks, :nice, [{0, {:number, []}}, {1, {:number, [1]}}, {10, {:number, [2]}}]},
         {Macaw.Draw.Scale.Behaviour, :normalize,
          [{1, {:number, []}}, {0, {:number, [1]}}, {2, {:number, [2]}}]}
-      ] ++ facade()
+      ] ++ facade() ++ geo()
+  end
+
+  defp geo do
+    alias Macaw.Draw.Geo.Projection
+    {:ok, p} = Projection.new()
+
+    [
+      {Projection, :new, [{:mercator, :any}]},
+      {Projection, :new, [{:mercator, :any}, {[], {:options, []}}]},
+      {Projection, :family, [{:mercator, :any}]},
+      {Projection, :scale, [{p, :projection}, {2, {:number, []}}]},
+      {Projection, :translate, [{p, :projection}, {1, {:number, [1]}}, {2, {:number, [2]}}]},
+      {Projection, :center, [{p, :projection}, {1, {:number, [1]}}, {2, {:number, [2]}}]},
+      {Projection, :rotate, [{p, :projection}, {1, {:number, [1]}}, {2, {:number, [2]}}]},
+      {Projection, :rotate,
+       [{p, :projection}, {1, {:number, [1]}}, {2, {:number, [2]}}, {3, {:number, [3]}}]},
+      {Projection, :clip_angle, [{p, :projection}, {45, {:clip, []}}]},
+      {Projection, :precision, [{p, :projection}, {1, {:number, []}}]},
+      {Projection, :parallels, [{p, :projection}, {1, {:number, [1]}}, {2, {:number, [2]}}]},
+      {Projection, :project, [{p, :projection}, {1, {:number, [1]}}, {2, {:number, [2]}}]},
+      {Projection, :invert, [{p, :projection}, {1, {:number, [1]}}, {2, {:number, [2]}}]},
+      {Projection, :bounds, [{p, :projection}]},
+      {Projection, :sphere, [{p, :projection}]},
+      {Projection, :fit_extent,
+       [{p, :projection}, {[[0, 0], [1, 1]], {:extent, [1]}}, {[[0, 0], [1, 1]], {:extent, [2]}}]},
+      {Projection, :fit,
+       [{p, :projection}, {[[0, 0], [1, 1]], {:extent, [1]}}, {[], {:list, [2]}}]},
+      {Projection, :fit,
+       [
+         {p, :projection},
+         {[[0, 0], [1, 1]], {:extent, [1]}},
+         {[], {:list, [2]}},
+         {[], {:options, [3]}}
+       ]}
+    ]
   end
 
   defp facade do
@@ -211,6 +246,9 @@ defmodule Macaw.Draw.TotalityTest do
     do: StreamData.filter(Generators.any(), &(not (is_nil(&1) or is_list(&1) or is_tuple(&1))))
 
   defp wrong(:path), do: Generators.any()
+  defp wrong(:projection), do: Generators.any()
+  defp wrong(:extent), do: Generators.any()
+  defp wrong(:clip), do: StreamData.filter(Generators.any(), &(not (is_number(&1) or is_nil(&1))))
   defp wrong(:element), do: Generators.any()
   defp wrong(:atom), do: StreamData.filter(Generators.any(), &(not is_atom(&1)))
   defp wrong(:map), do: StreamData.filter(Generators.any(), &(not is_map(&1)))
@@ -417,5 +455,6 @@ defmodule Macaw.Draw.TotalityTest do
 
   defp expectation(:scale), do: {:scale, []}
   defp expectation(:axis), do: {:axis, []}
+  defp expectation(:projection), do: {:projection, []}
   defp expectation({kind, path}), do: {kind, path}
 end
