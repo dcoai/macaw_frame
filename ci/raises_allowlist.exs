@@ -7,6 +7,17 @@
 # Prefer answering a value.
 [
   %{
+    at: {Macaw.Frame.Document.Schema, nil, nil},
+    class: :compile,
+    reason:
+      "the schema's tables are built at compile time: a kind without a table or a key without a facet fails the build (spec/02 §1.2, §1.3)"
+  },
+  %{
+    at: {Macaw.Frame.Fact, nil, nil},
+    class: :compile,
+    reason: "every fact key states its shape, checked when the module compiles (spec/02 §7.3)"
+  },
+  %{
     at: {Macaw.Draw.Axis, :top!, 1},
     class: :bang,
     reason: "top/1's twin: raises the faults top/1 answers, as Macaw.Draw.Error"
