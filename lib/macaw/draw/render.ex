@@ -1,89 +1,163 @@
 defmodule Macaw.Draw.Render do
   @moduledoc """
-  A scene written to a target (spec/10 §2, §3), at the scope the axes use: the SVG writer
-  of `Macaw.Draw.IR.Element` groups, paths, lines and texts. The dispatch over every
-  target, the other node types and the canvases join it with the scene (proposal #7).
+  The dispatch over targets (spec/10 §2), copied from visualize's `Visualize.Render` and
+  `Visualize.Backend`.
 
-  `to_string(node, opts)` answers `{:ok, svg}`, written through the one serializer of
-  spec/10 §3.2, the plain builder's `Macaw.Draw.SVG.Renderer`, from the tree
-  `Macaw.Draw.SVG.Element.from_ir/1` makes: attributes in SVG-name order, a key hyphenated
-  (`font_size` as `font-size`) unless SVG spells it in camel case, a number by
-  `Macaw.Draw.IR.Path.format_number/1`, a literal color by `Macaw.Layers.Color.to_css/1`,
-  attribute values escaped and text escaped of `&`, `<` and `>`. `:backend` names the target, `:svg` (the default and,
-  for now, the only one); another is `{[:backend], {:unknown, :backend, spelling}}`.
-  Nothing is read from the application environment (spec/06 §1.1).
+  `render/3` sends a node, a path or a list of nodes to the target's `render_node/2`,
+  `render_path/2` or `render_scene/2` (`Macaw.Draw.Render.Target`), every option passing
+  through to it; `to_string/3` is `render/3` as a binary. There is **no configured default
+  target** and no per-process override (visualize D-2): the caller names the target, by
+  its name in `targets/0` or as a module implementing `Macaw.Draw.Render.Target`, and
+  nothing is read from the application environment (spec/06 §1.1). The registered targets
+  are `:svg` (`Macaw.Draw.Render.SVG`); the canvas targets join with the Frame's live mode.
+
+  Every target is a pure function of its scene and options (§2.4): equal inputs write
+  equal bytes, and a definition id is a content hash. A renderer never raises on a scene
+  (§2.5): it answers `{:error, faults}`, each fault `{path, reason}` with the path the
+  child indexes from the root, every fault at once; `format_fault/1` words one.
+
+  `to_string/2` is the axis's form (spec/06 §17.6): the target named by its `:backend`
+  option, `:svg` when there is none, the rest passing through.
   """
 
-  alias Macaw.Draw.IR.{Element, Path, Transform}
+  alias Macaw.Draw.IR.{Element, Path}
   alias Macaw.Draw.Scale.Check
-  alias Macaw.Layers.Color
+
+  @typedoc "What a target writes: a node, a path or a list of nodes."
+  @type scene :: Element.t() | Path.t() | [Element.t()]
+
+  @typedoc "A target: a registered name or a module implementing `Macaw.Draw.Render.Target`."
+  @type target :: atom() | module()
 
   @typedoc "A refusal: faults with their paths."
   @type error :: {:error, [Macaw.Layers.Fault.t()]}
 
-  @tags %{group: :g, root: :svg}
+  @targets %{svg: Macaw.Draw.Render.SVG}
+  @spellings Map.new(@targets, fn {name, _module} -> {Atom.to_string(name), name} end)
 
-  @doc "The theme mode a backend writes: `:css` for SVG (spec/10 §3)."
+  @doc "The registered targets, by name."
+  @spec targets() :: %{atom() => module()}
+  def targets, do: @targets
+
+  @doc "The theme resolution a target draws in: `:literal` for a canvas, `:css` for SVG."
   @spec mode(term()) :: :css | :literal
-  def mode(:canvas), do: :literal
-  def mode("canvas"), do: :literal
-  def mode(_backend), do: :css
+  def mode(target) when target in [:canvas, :binary, :incremental, :png], do: :literal
+  def mode(target) when target in ["canvas", "binary", "incremental", "png"], do: :literal
+  def mode(_target), do: :css
 
-  @doc "`node` written by the target `:backend` names: `{:ok, string}` or `{:error, faults}`."
-  @spec to_string(Element.t(), keyword()) :: {:ok, String.t()} | error
-  def to_string(node, opts \\ [])
+  @doc """
+  The scene written by `target`: a `Macaw.Draw.IR.Path` to `render_path/2`, a node to
+  `render_node/2`, a list of nodes to `render_scene/2`, with `opts`. `{:ok, output}` or
+  `{:error, faults}`; a target that names none is `{[], {:bad_option, :target, target}}`.
 
-  def to_string(%Element{} = node, opts) when is_list(opts) do
-    case Keyword.get(opts, :backend, :svg) do
-      backend when backend in [:svg, "svg"] ->
-        {:ok,
-         node |> Macaw.Draw.SVG.Element.from_ir() |> Macaw.Draw.SVG.Renderer.render_to_string()}
+      iex> {:ok, svg} = Macaw.Draw.Render.render(Macaw.Draw.IR.Element.circle(1, 2, 3), :svg, [])
+      iex> IO.iodata_to_binary(svg)
+      ~s(<circle cx="1" cy="2" r="3"/>)
+  """
+  @spec render(scene(), target(), keyword()) :: {:ok, iodata() | [term()]} | error
+  def render(scene, target, opts \\ [])
 
-      backend ->
-        {:error, [{[:backend], {:unknown, :backend, spelling(backend)}}]}
+  def render(scene, target, opts) when is_list(opts) do
+    with {:ok, module} <- target(target) do
+      case scene do
+        %Path{} = path -> module.render_path(path, opts)
+        %Element{} = node -> module.render_node(node, opts)
+        nodes when is_list(nodes) -> module.render_scene(nodes, opts)
+        _other -> {:error, [{[], {:type, :scene}}]}
+      end
     end
   end
 
-  def to_string(node, opts),
-    do: Check.types([{node, {:struct, Element, :element}}, {opts, :list}])
+  def render(_scene, _target, _opts), do: {:error, [{[2], {:type, :list}}]}
 
-  defp spelling(backend) when is_atom(backend), do: Atom.to_string(backend)
-  defp spelling(backend), do: backend
+  @doc "`render/3` as a binary: `{:ok, string}` or `{:error, faults}`."
+  @spec to_string(scene(), target(), keyword()) :: {:ok, String.t()} | error
+  def to_string(scene, target, opts) do
+    case render(scene, target, opts) do
+      {:ok, output} when is_list(output) or is_binary(output) ->
+        {:ok, IO.iodata_to_binary(output)}
 
-  @doc false
-  # A node's SVG tag: `:group` is `g`, `:root` is `svg`, any other type its own name.
-  @spec tag(Element.t()) :: atom()
-  def tag(%Element{type: type}), do: Map.get(@tags, type, type)
-
-  @doc false
-  # A node's attributes as its SVG writer writes them: geometry, then style over it (`nil`
-  # left out), then the path's `d` and the transform, each key by its SVG name and each
-  # value as the text written (a number by `Macaw.Draw.IR.Path.format_number/1`, a literal
-  # color by `Macaw.Layers.Color.to_css/1`). `Macaw.Draw.SVG.Element.from_ir/1` builds the
-  # builder's element from these, and the builder's writer writes them.
-  @spec attributes(Element.t()) :: %{String.t() => String.t()}
-  def attributes(%Element{} = node) do
-    geometric = for {k, v} <- node.attrs || %{}, do: {name(k), value(v)}
-    styled = for {k, v} <- node.style || %{}, v != nil, do: {name(k), value(v)}
-    drawn = if node.path, do: [{"d", Path.to_string(node.path)}], else: []
-
-    moved =
-      case node.transform do
-        %Transform{} = t -> [{"transform", Transform.to_string(t)}]
-        _ -> []
-      end
-
-    Map.new(geometric ++ styled ++ drawn ++ moved)
+      other ->
+        other
+    end
   end
 
-  defp name(key) when is_atom(key) or is_binary(key),
-    do: Macaw.Draw.SVG.Renderer.attribute_name(key)
+  @doc """
+  With a list, the axis's form: `to_string/3` to the target its `:backend` option names,
+  `:svg` when there is none. With a target, `to_string(scene, target, [])`.
+  """
+  @spec to_string(scene(), keyword() | target()) :: {:ok, String.t()} | error
+  def to_string(scene, opts \\ [])
 
-  defp name(key), do: inspect(key)
+  def to_string(scene, opts) when is_list(opts) do
+    {target, opts} = Keyword.pop(opts, :backend, :svg)
+    to_string(scene, target, opts)
+  end
 
-  defp value(%Color{} = color), do: Color.to_css(color)
-  defp value(v) when is_number(v), do: Path.format_number(v)
-  defp value(v) when is_binary(v), do: v
-  defp value(v) when is_atom(v), do: Atom.to_string(v)
-  defp value(v), do: inspect(v)
+  def to_string(scene, target), do: to_string(scene, target, [])
+
+  @doc """
+  A path's data for a target: the SVG `d` string for `:svg`. A target without a path form
+  is `{[], {:bad_option, :target, target}}`.
+
+      iex> Macaw.Draw.Render.path_data(Macaw.Draw.IR.Path.from_commands([{:M, 0, 0}, {:L, 1, 2}]), :svg)
+      "M0,0L1,2"
+  """
+  @spec path_data(Path.t(), :svg | :canvas) :: String.t() | [term()] | error
+  def path_data(%Path{} = path, target) when target in [:svg, "svg"] do
+    case Path.bad_commands(List.wrap(path.commands)) do
+      [] -> Path.to_string(path)
+      faults -> {:error, faults}
+    end
+  end
+
+  def path_data(%Path{}, target), do: {:error, [{[], {:bad_option, :target, target}}]}
+  def path_data(_path, _target), do: Check.bad(:path)
+
+  @doc """
+  A fault worded as one line: its path, then its reason.
+
+      iex> Macaw.Draw.Render.format_fault({[2, 0], {:missing_attr, :r}})
+      "at [2, 0]: the attribute r is missing"
+  """
+  @spec format_fault(Macaw.Layers.Fault.t()) :: String.t()
+  def format_fault({path, reason}) when is_list(path),
+    do: "at #{inspect(path)}: #{reason(reason)}"
+
+  def format_fault(other), do: "a fault of no known shape: #{inspect(other)}"
+
+  defp reason({:unknown_type, type}), do: "#{inspect(type)} is no node type"
+  defp reason({:missing_attr, name}), do: "the attribute #{name(name)} is missing"
+  defp reason({:not_a_number, name}), do: "the attribute #{name(name)} is not a number"
+  defp reason({:bad_command, command}), do: "#{inspect(command)} is no path command"
+  defp reason({:bad_transform, op}), do: "#{inspect(op)} is no transform operation"
+
+  defp reason({:bad_option, key, value}),
+    do: "the option #{name(key)} does not take #{inspect(value)}"
+
+  defp reason({:type, expected}), do: "a #{name(expected)} was expected"
+  defp reason(other), do: inspect(other)
+
+  defp name(name) when is_atom(name), do: Atom.to_string(name)
+  defp name(name) when is_binary(name), do: name
+  defp name(name), do: inspect(name)
+
+  defp target(name) when is_map_key(@targets, name), do: {:ok, Map.fetch!(@targets, name)}
+
+  defp target(name) when is_binary(name) do
+    case Map.fetch(@spellings, name) do
+      {:ok, name} -> target(name)
+      :error -> {:error, [{[], {:bad_option, :target, name}}]}
+    end
+  end
+
+  defp target(module) when is_atom(module) do
+    if Code.ensure_loaded?(module) and function_exported?(module, :render_node, 2) and
+         function_exported?(module, :render_path, 2) and
+         function_exported?(module, :render_scene, 2),
+       do: {:ok, module},
+       else: {:error, [{[], {:bad_option, :target, module}}]}
+  end
+
+  defp target(other), do: {:error, [{[], {:bad_option, :target, other}}]}
 end

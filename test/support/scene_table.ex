@@ -13,8 +13,27 @@ defmodule Macaw.Frame.Test.SceneTable do
   @doc "The table's rows: `{module, function, [{valid, type}]}`."
   def table, do: element() ++ path() ++ transform() ++ paint() ++ motion() ++ render()
 
-  @doc "Further rows the later scene modules add; empty until they do."
-  def render, do: []
+  @doc "The dispatch and the SVG renderer's rows (spec/10 §2, §3)."
+  def render do
+    alias Macaw.Draw.Render
+    alias Macaw.Draw.Render.SVG
+    scene = {Element.circle(0, 0, 1), {:scene, []}}
+
+    [
+      {Render, :render, [scene, {:svg, :any}, {[], {:list, [2]}}]},
+      {Render, :to_string, [scene, {:svg, :any}, {[], {:list, [2]}}]},
+      {Render, :path_data, [{Path.new(), {:path, []}}, {:svg, :any}]},
+      {Render, :format_fault, [{{[], {:missing_attr, :r}}, :any}]},
+      {SVG, :render_node, [el(0), {[], {:list, [1]}}]},
+      {SVG, :render_path, [{Path.new(), {:path, []}}, {[], {:list, [1]}}]},
+      {SVG, :render_scene, [{[], {:list, []}}, {[], {:list, [1]}}]},
+      {SVG, :wrap_root, [{"", :any}, {[], {:list, [1]}}]},
+      {SVG, :style_to_attrs, [{%{}, {:map, []}}]},
+      {SVG, :points, [{[{0, 0}], {:points, []}}]},
+      {SVG, :blend_class, [{:multiply, :any}]},
+      {SVG, :effect_id, [{:shadow, :any}, {3, :any}, {nil, :any}, {nil, :any}]}
+    ]
+  end
 
   defp n(i), do: {0, {:number, if(i == 0, do: [], else: [i])}}
   defp style(i), do: {%{}, {:map, [i]}}
@@ -176,6 +195,13 @@ defmodule Macaw.Frame.Test.SceneTable do
 
   def wrong(:easing),
     do: StreamData.filter(Generators.any(), &(not (is_atom(&1) or is_binary(&1))))
+
+  def wrong(:scene),
+    do:
+      StreamData.filter(
+        Generators.any(),
+        &(not (is_list(&1) or is_struct(&1, Element) or is_struct(&1, Path)))
+      )
 
   def wrong(_kind), do: nil
 

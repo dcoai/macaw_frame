@@ -115,18 +115,18 @@ defmodule Macaw.Draw.SVG.Element do
     do: Check.types([{element, {:struct, __MODULE__, :element}}, {text, :string}])
 
   @doc """
-  The element tree the SVG renderer writes for a scene IR element tree: each node's tag,
-  its attributes with their SVG names and the values the renderer writes, its children and
-  its text (spec/10 §3).
+  The element tree the SVG renderer writes for a scene IR element tree (spec/10 §3): each
+  node's tag, its attributes as `Macaw.Draw.Render.SVG` writes them, its children and its
+  text, so the builder and the renderer write one markup. A clipped node converted alone
+  is its definition and itself, side by side in a group; a node the renderer refuses is
+  left out, as an interpolation leaves it out (spec/10 §3.5).
   """
   @spec from_ir(IR.Element.t()) :: t() | error
   def from_ir(%IR.Element{} = node) do
-    %__MODULE__{
-      tag: Macaw.Draw.Render.tag(node),
-      attrs: Macaw.Draw.Render.attributes(node),
-      children: for(%IR.Element{} = c <- List.wrap(node.children), do: from_ir(c)),
-      content: node.content
-    }
+    case Macaw.Draw.Render.SVG.tree(node, [], %{}, %{resolve: :css}) do
+      {[element], _faults} -> element
+      {elements, _faults} -> %__MODULE__{tag: :g, attrs: %{}, children: elements}
+    end
   end
 
   def from_ir(_node), do: Check.bad(:element)

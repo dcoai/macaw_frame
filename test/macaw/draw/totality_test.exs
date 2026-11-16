@@ -166,7 +166,7 @@ defmodule Macaw.Draw.TotalityTest do
          [{lin, :scale}, {%{unit: "s"}, {:map, [:measure]}}, {[], {:list, [2]}}]},
         {Quantity, :suffix, [{"s", {:string, []}}]},
         {Render, :mode, [{:svg, :any}]},
-        {Render, :to_string, [{Element.group(), {:element, []}}, {[], {:list, [1]}}]},
+        {Render, :to_string, [{Element.group(), {:scene, []}}, {[], :any}]},
         {Ticks, :ticks, [{0, {:number, []}}, {1, {:number, [1]}}, {10, {:number, [2]}}]},
         {Ticks, :step, [{0, {:number, []}}, {1, {:number, [1]}}, {10, {:number, [2]}}]},
         {Ticks, :nice, [{0, {:number, []}}, {1, {:number, [1]}}, {10, {:number, [2]}}]},

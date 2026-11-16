@@ -54,7 +54,7 @@ defmodule Macaw.Draw.IR.SceneTest do
     refute Map.has_key?(responsive.attrs, :style)
     assert responsive.style == %{}
     {:ok, svg} = Render.to_string(responsive)
-    refute svg =~ "style="
+    refute svg =~ ~r/\sstyle=/
     assert svg =~ ~s(class="chart mw-frame-responsive")
   end
 
