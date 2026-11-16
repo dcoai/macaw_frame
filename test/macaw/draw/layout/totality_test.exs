@@ -1,0 +1,231 @@
+defmodule Macaw.Draw.Layout.TotalityTest do
+  # Errors are values for the layouts (spec/08 §1.1, spec/06 §1.2): every public function
+  # of every Macaw.Draw.Layout module, given a term of the wrong type in each argument
+  # position, answers {:error, faults} with a type fault at that position and never
+  # raises; and over generated hierarchies and graphs, cyclic, rootless and dangling, the
+  # layouts answer a value or faults, never a raise (spec/08 §17's "raising on data").
+  use ExUnit.Case, async: true
+  use ExUnitProperties
+
+  alias Macaw.Draw.Layout
+  alias Macaw.Draw.Layout.{Cluster, Graph, Hierarchy, Links, Tree}
+  alias Macaw.Frame.Test.{Generators, Total}
+
+  # Each public function with a valid argument list and, per position, `{valid, {kind,
+  # path}}`: a term of another kind is a fault at `path`; `{valid, :any}` takes every term.
+  defp table do
+    {:ok, root, []} = Hierarchy.stratify(~w(r a b), [nil, "r", "r"], [])
+    {:ok, tree} = Tree.new()
+    {:ok, cluster} = Cluster.new()
+    laid = Tree.generate(tree, root)
+    schema = [{:a, 0, :number}]
+
+    [
+      {Layout, :check, [{[], {:options, []}}, {schema, {:list, [1]}}]},
+      {Layout, :spell, [{:a, :any}, {[:a], {:list, [1]}}]},
+      {Layout, :columns, [{[], {:list, []}}, {[], {:list, [1]}}]},
+      {Graph, :new,
+       [
+         {["a"], {:list, []}},
+         {["b"], {:list, [1]}},
+         {nil, {:list_or_nil, [2]}},
+         {nil, {:list_or_nil, [3]}},
+         {1, {:number, [4]}}
+       ]},
+      {Hierarchy, :stratify, [{["r"], {:list, []}}, {[nil], {:list, [1]}}, {[], {:list, [2]}}]},
+      {Hierarchy, :new, [{%{}, {:map, []}}]},
+      {Hierarchy, :new, [{%{}, {:map, []}}, {[], {:options, [1]}}]},
+      {Hierarchy, :sum, [{root, {:node, []}}, {fn _ -> 1 end, {:function1, [1]}}]},
+      {Hierarchy, :count, [{root, {:node, []}}]},
+      {Hierarchy, :sort, [{root, {:node, []}}, {fn _, _ -> true end, {:function2, [1]}}]},
+      {Hierarchy, :copy, [{root, {:node, []}}]},
+      {Hierarchy, :copy, [{root, {:node, []}}, {nil, {:function1_or_nil, [1]}}]},
+      {Hierarchy, :each, [{root, {:node, []}}, {fn _ -> 1 end, {:function1, [1]}}]},
+      {Hierarchy, :each_after, [{root, {:node, []}}, {fn _ -> 1 end, {:function1, [1]}}]},
+      {Hierarchy, :descendants, [{root, {:node, []}}]},
+      {Hierarchy, :ancestors, [{root, {:node, []}}]},
+      {Hierarchy, :leaves, [{root, {:node, []}}]},
+      {Hierarchy, :links, [{root, {:node, []}}]},
+      {Hierarchy, :path, [{root, {:node, []}}, {root, {:node, [1]}}]},
+      {Tree, :new, [{[], {:options, []}}]},
+      {Tree, :generate, [{tree, {:struct, []}}, {root, {:node, [1]}}]},
+      {Tree, :columns, [{laid, {:node, []}}, {:nodes, {:spelling, [1]}}, {[], {:options, [2]}}]},
+      {Cluster, :new, [{[], {:options, []}}]},
+      {Cluster, :generate, [{cluster, {:struct, []}}, {root, {:node, [1]}}]},
+      {Cluster, :columns,
+       [{laid, {:node, []}}, {:nodes, {:spelling, [1]}}, {[], {:options, [2]}}]},
+      {Links, :path,
+       [
+         {:curve, {:spelling, []}},
+         {:vertical, {:spelling, [1]}},
+         {{0, 0}, {:point, [2]}},
+         {{1, 1}, {:point, [3]}}
+       ]}
+    ]
+  end
+
+  defp wrong(:list), do: StreamData.filter(Generators.any(), &(not is_list(&1)))
+
+  defp wrong(:list_or_nil),
+    do: StreamData.filter(Generators.any(), &(not (is_list(&1) or is_nil(&1))))
+
+  defp wrong(:map), do: StreamData.filter(Generators.any(), &(not is_map(&1)))
+  defp wrong(:number), do: StreamData.filter(Generators.any(), &(not is_number(&1)))
+
+  defp wrong(:options),
+    do: StreamData.filter(Generators.any(), &(not (is_list(&1) or is_map(&1))))
+
+  defp wrong(:node), do: Generators.any()
+  defp wrong(:struct), do: Generators.any()
+  defp wrong(:function1), do: StreamData.filter(Generators.any(), &(not is_function(&1, 1)))
+
+  defp wrong(:function1_or_nil),
+    do: StreamData.filter(Generators.any(), &(not (is_nil(&1) or is_function(&1, 1))))
+
+  defp wrong(:function2), do: StreamData.filter(Generators.any(), &(not is_function(&1, 2)))
+
+  defp wrong(:spelling),
+    do: StreamData.filter(Generators.any(), &(not (is_atom(&1) or is_binary(&1))))
+
+  defp wrong(:point),
+    do:
+      StreamData.filter(
+        Generators.any(),
+        &(not match?({x, y} when is_number(x) and is_number(y), &1))
+      )
+
+  defp layout_modules do
+    {:ok, modules} = :application.get_key(:macaw_frame, :modules)
+    Enum.filter(modules, &String.starts_with?(inspect(&1), "Macaw.Draw.Layout"))
+  end
+
+  defp documented?(module, fun, arity) do
+    case Code.fetch_docs(module) do
+      {:docs_v1, _, _, _, :hidden, _, _docs} ->
+        false
+
+      {:docs_v1, _, _, _, _, _, docs} ->
+        Enum.any?(docs, fn
+          {{:function, ^fun, ^arity}, _, _, doc, _} -> doc != :hidden
+          _ -> false
+        end)
+
+      _ ->
+        false
+    end
+  end
+
+  test "the table holds every public function of every Macaw.Draw.Layout module" do
+    listed = MapSet.new(table(), fn {m, f, args} -> {m, f, length(args)} end)
+
+    missing =
+      for module <- layout_modules(),
+          {fun, arity} <- module.__info__(:functions),
+          arity > 0,
+          not String.ends_with?(Atom.to_string(fun), "!"),
+          not String.starts_with?(Atom.to_string(fun), "_"),
+          documented?(module, fun, arity),
+          not MapSet.member?(listed, {module, fun, arity}),
+          do: {module, fun, arity}
+
+    assert missing == []
+  end
+
+  test "every public layout function given a term of the wrong type in any position answers a type fault at that position" do
+    positions =
+      for {module, fun, args} <- table(),
+          {{_valid, type}, position} <- Enum.with_index(args),
+          type != :any,
+          do: {module, fun, args, position, type}
+
+    check all(
+            {module, fun, args, position, {kind, path}} <- StreamData.member_of(positions),
+            term <- StreamData.resize(wrong(kind), 12),
+            max_runs: 1_000
+          ) do
+      call = List.replace_at(Enum.map(args, &elem(&1, 0)), position, term)
+      answer = Total.assert_total(Function.capture(module, fun, length(call)), call)
+
+      assert {:error, faults} = answer,
+             "#{inspect(module)}.#{fun} #{inspect(call)}: #{inspect(answer)}"
+
+      assert Enum.any?(faults, &match?({^path, _}, &1)),
+             "#{inspect(module)}.#{fun}: #{inspect(faults)}"
+    end
+  end
+
+  # Ids and parents over a few names, so rows collide, loop and dangle: cyclic, rootless
+  # and dangling hierarchies.
+  defp rows do
+    names = StreamData.member_of([nil, "", "a", "b", "c", "d", 1, 2])
+
+    gen all(pairs <- StreamData.list_of(StreamData.tuple({names, names}), max_length: 12)) do
+      Enum.unzip(pairs)
+    end
+  end
+
+  # Links over a few names, with values that are numbers, nil or not numbers, and nodes
+  # that may lack an endpoint: dangling and cyclic graphs.
+  defp links do
+    names = StreamData.member_of(["a", "b", "c", "d", 1])
+
+    values =
+      StreamData.one_of([StreamData.constant(nil), Generators.number(), StreamData.constant("x")])
+
+    gen all(
+          triples <- StreamData.list_of(StreamData.tuple({names, names, values}), max_length: 10),
+          nodes <-
+            StreamData.one_of([
+              StreamData.constant(nil),
+              StreamData.list_of(names, max_length: 5)
+            ])
+        ) do
+      {sources, targets, values} =
+        Enum.reduce(triples, {[], [], []}, fn {s, t, v}, {ss, ts, vs} ->
+          {[s | ss], [t | ts], [v | vs]}
+        end)
+
+      {Enum.reverse(sources), Enum.reverse(targets), Enum.reverse(values), nodes}
+    end
+  end
+
+  # The hierarchical layouts over one generated root: each answers its columns.
+  defp hierarchy_layouts(root) do
+    {:ok, tree} = Tree.new(size: {100, 50})
+    {:ok, cluster} = Cluster.new(node_size: {3, 4})
+
+    [
+      fn -> Tree.columns(Tree.generate(tree, root), :links, []) end,
+      fn -> Cluster.columns(Cluster.generate(cluster, root), :nodes, []) end
+    ]
+  end
+
+  # The network layouts over one generated graph.
+  defp graph_layouts(_graph), do: []
+
+  test "over generated hierarchies and graphs, cyclic, rootless and dangling, every layout answers a value or faults and never raises" do
+    check all({ids, parents} <- rows(), {sources, targets, values, nodes} <- links()) do
+      case Total.assert_total(&Hierarchy.stratify/3, [ids, parents, []]) do
+        {:ok, root, unreached} ->
+          assert unreached == Enum.sort(unreached)
+          assert length(Hierarchy.descendants(root)) + length(unreached) == length(ids)
+          root = Hierarchy.sum(root, & &1.data)
+
+          for layout <- hierarchy_layouts(root) do
+            assert is_map(Total.assert_total(layout, []))
+          end
+
+        {:error, [_ | _]} ->
+          :ok
+      end
+
+      case Total.assert_total(&Graph.new/5, [sources, targets, values, nodes, 0]) do
+        {:ok, graph} ->
+          for layout <- graph_layouts(graph), do: Total.assert_total(layout, [])
+
+        {:error, [_ | _]} ->
+          :ok
+      end
+    end
+  end
+end

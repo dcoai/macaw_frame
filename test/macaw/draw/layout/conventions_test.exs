@@ -1,0 +1,170 @@
+defmodule Macaw.Draw.Layout.ConventionsTest do
+  # The conventions every layout shares (spec/08 §1): one door for options, vocabularies by
+  # spelling, and output as columns.
+  use ExUnit.Case, async: true
+  use ExUnitProperties
+
+  alias Macaw.Draw.IR.Path
+  alias Macaw.Draw.Layout
+  alias Macaw.Draw.Layout.{Cluster, Hierarchy, Tree}
+  alias Macaw.Frame.Test.{Generators, Total}
+
+  doctest Layout
+
+  # Each layout with options: options every one of which is bad, the faults they answer,
+  # and one option given by its string key with the value it reads as.
+  defp layouts do
+    [
+      %{
+        module: Tree,
+        bad: [size: {-1, 2}, node_size: [0, 1], separation: fn _ -> 1 end],
+        faults: [
+          {[:node_size], {:type, :positive_size}},
+          {[:separation], {:type, :function2}},
+          {[:size], {:type, :size}}
+        ],
+        string: {"size", [4, 5], :size, {4, 5}}
+      },
+      %{
+        module: Cluster,
+        bad: %{size: :big, node_size: {1, -1}, separation: 2},
+        faults: [
+          {[:node_size], {:type, :positive_size}},
+          {[:separation], {:type, :function2}},
+          {[:size], {:type, :size}}
+        ],
+        string: {"node_size", {2, 3}, :node_size, {2, 3}}
+      }
+    ]
+  end
+
+  # Each enumerated option: how a layout or a columns call takes it, its members, and what
+  # the answer for a member is compared by.
+  defp vocabularies do
+    {:ok, root, []} = Hierarchy.stratify(~w(r a b), [nil, "r", "r"], [])
+    {:ok, tree} = Tree.new(size: {10, 10})
+    laid = Tree.generate(tree, root)
+
+    [
+      {:shape, Macaw.Draw.Layout.Links.shapes(), &Tree.columns(laid, :links, shape: &1)},
+      {:orientation, Macaw.Draw.Layout.Links.orientations(),
+       &Tree.columns(laid, :links, orientation: &1)}
+    ]
+  end
+
+  # Every layout's columns over a fixture: the output name and the columns.
+  defp outputs do
+    {:ok, root, []} = Hierarchy.stratify(~w(r a b a1 a2), [nil, "r", "r", "a", "a"], [])
+    root = Hierarchy.count(root)
+    {:ok, tree} = Tree.new(size: {10, 10})
+    {:ok, cluster} = Cluster.new(node_size: {2, 3})
+    laid_tree = Tree.generate(tree, root)
+    laid_cluster = Cluster.generate(cluster, root)
+
+    [
+      {"tree nodes", Tree.columns(laid_tree, :nodes, [])},
+      {"tree links", Tree.columns(laid_tree, :links, [])},
+      {"cluster nodes", Cluster.columns(laid_cluster, :nodes, [])},
+      {"cluster links", Cluster.columns(laid_cluster, :links, orientation: :horizontal)}
+    ]
+  end
+
+  # layouts-options-faults
+  @tag verifies: ["spec/08-draw-layouts.md#layouts-options-faults"]
+  test "for every layout, new/1 with every option bad answers every fault at once with its option path, an unknown key is :unknown_key, a string key is read by spelling, and no input reaches a raise",
+    do: layouts_options_faults()
+
+  defp layouts_options_faults do
+    for %{module: module, bad: bad, faults: faults, string: {key, value, atom, read}} <- layouts() do
+      assert module.new(bad) == {:error, faults}, inspect(module)
+
+      assert module.new([{:wat, 1}, {"nope", 2}]) ==
+               {:error, [{[:wat], :unknown_key}, {["nope"], :unknown_key}]}
+
+      assert {:ok, layout} = module.new(%{key => value})
+      assert Map.fetch!(layout, atom) == read
+      assert {:ok, ^layout} = module.new([{atom, value}])
+      assert {:ok, _} = module.new()
+      assert module.new(42) == {:error, [{[], {:type, :options}}]}
+    end
+
+    check all(
+            opts <- Generators.any(),
+            entries <-
+              StreamData.list_of(StreamData.tuple({Generators.any(), Generators.any()}),
+                max_length: 4
+              )
+          ) do
+      for %{module: module} <- layouts(), input <- [opts, entries, Map.new(entries)] do
+        answer = Total.assert_total(&module.new/1, [input])
+        assert match?({:ok, _}, answer) or match?({:error, [_ | _]}, answer)
+      end
+    end
+  end
+
+  # layouts-vocabulary-spelling
+  @tag verifies: ["spec/08-draw-layouts.md#layouts-vocabulary-spelling"]
+  @tag capture_log: true
+  test "each enumerated option takes its atom or the string of its spelling, answers the same layout for both, and an unknown spelling is a fault naming the option, with no atom created",
+    do: layouts_vocabulary_spelling()
+
+  defp layouts_vocabulary_spelling do
+    unheard = "layouts_never_an_atom_#{System.unique_integer([:positive])}"
+
+    for {option, members, call} <- vocabularies() do
+      for member <- members do
+        assert call.(member) == call.(Atom.to_string(member)), "#{option} #{member}"
+        refute match?({:error, _}, call.(member))
+      end
+
+      assert {:error, [{[^option], {:unknown, ^option, ^unheard}}]} = call.(unheard)
+    end
+
+    assert {:raised, %ArgumentError{}} = Total.answer(&String.to_existing_atom/1, [unheard])
+    assert Layout.spell(unheard, [:a]) == :error
+  end
+
+  # layouts-columns-shape
+  @tag verifies: ["spec/08-draw-layouts.md#layouts-columns-shape"]
+  test "every columns function answers string-named lists of one length in output order, a \"row\" column of input rows or nil, and shapes as IR paths",
+    do: layouts_columns_shape()
+
+  defp layouts_columns_shape do
+    for {name, columns} <- outputs() do
+      assert is_map(columns), name
+      assert Enum.all?(Map.keys(columns), &is_binary/1), name
+      assert columns |> Map.values() |> Enum.map(&length/1) |> Enum.uniq() |> length() == 1, name
+      assert Map.has_key?(columns, "row"), name
+      assert Enum.all?(columns["row"], &(is_nil(&1) or (is_integer(&1) and &1 >= 0))), name
+
+      if paths = columns["path"] do
+        assert Enum.all?(paths, &match?(%Path{}, &1)), name
+      end
+    end
+  end
+
+  test "check/2 reads members, nil-or, either and custom checks, and refuses a malformed schema" do
+    schema = [
+      {:tile, :squarify, {:member, [:squarify, :slice]}},
+      {:radius, nil, {:nil_or, {:function, 1}}},
+      {:padding, 0, {:either, [:non_negative_number, {:function, 1}], :padding}},
+      {:pair, nil,
+       {:check, fn v -> if is_tuple(v), do: {:ok, v}, else: {:error, [{[0], :bad}]} end}}
+    ]
+
+    assert {:ok, %{tile: :slice, radius: nil, padding: 3, pair: {1}}} =
+             Layout.check(%{"tile" => "slice", "padding" => 3, "pair" => {1}}, schema)
+
+    assert Layout.check([tile: 3, padding: -1, pair: 1, radius: 2], schema) ==
+             {:error,
+              [
+                {[:padding], {:type, :padding}},
+                {[:pair, 0], :bad},
+                {[:radius], {:type, :function1}},
+                {[:tile], {:type, :spelling}}
+              ]}
+
+    assert Layout.check([], [:bad]) == {:error, [{[1], {:type, :schema}}]}
+    assert Layout.check([1], schema) == {:error, [{[], {:type, :options}}]}
+  end
+end

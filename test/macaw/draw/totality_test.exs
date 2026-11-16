@@ -246,7 +246,12 @@ defmodule Macaw.Draw.TotalityTest do
 
   defp draw_modules do
     {:ok, modules} = :application.get_key(:macaw_frame, :modules)
-    Enum.filter(modules, &String.starts_with?(inspect(&1), "Macaw.Draw"))
+    # The layouts keep their own table (test/macaw/draw/layout/totality_test.exs).
+    Enum.filter(
+      modules,
+      &(String.starts_with?(inspect(&1), "Macaw.Draw") and
+          not String.starts_with?(inspect(&1), "Macaw.Draw.Layout"))
+    )
   end
 
   defp documented?(module, fun, arity) do
