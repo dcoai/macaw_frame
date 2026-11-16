@@ -6,7 +6,19 @@ defmodule Macaw.Draw.Layout.ConventionsTest do
 
   alias Macaw.Draw.IR.Path
   alias Macaw.Draw.Layout
-  alias Macaw.Draw.Layout.{Cluster, Hierarchy, Pack, Partition, Tree, Treemap}
+
+  alias Macaw.Draw.Layout.{
+    Chord,
+    Cluster,
+    Graph,
+    Hierarchy,
+    Pack,
+    Partition,
+    Sankey,
+    Tree,
+    Treemap
+  }
+
   alias Macaw.Frame.Test.{Generators, Total}
 
   doctest Layout
@@ -80,6 +92,44 @@ defmodule Macaw.Draw.Layout.ConventionsTest do
           {[:tile], {:unknown, :tile, "spiral"}}
         ],
         string: {"tile", "binary", :tile, :binary}
+      },
+      %{
+        module: Chord,
+        bad: [
+          pad_angle: -0.1,
+          sort_groups: 1,
+          sort_subgroups: fn _ -> true end,
+          sort_chords: "x",
+          ring: 0
+        ],
+        faults: [
+          {[:pad_angle], {:type, :non_negative_number}},
+          {[:ring], {:type, :ring}},
+          {[:sort_chords], {:type, :function2}},
+          {[:sort_groups], {:type, :function2}},
+          {[:sort_subgroups], {:type, :function2}}
+        ],
+        string: {"ring", 0.5, :ring, 0.5}
+      },
+      %{
+        module: Sankey,
+        bad: [
+          size: [1, -1],
+          node_width: -1,
+          node_padding: nil,
+          iterations: 2.5,
+          node_align: :middle,
+          link_sort: true
+        ],
+        faults: [
+          {[:iterations], {:type, :non_negative_integer}},
+          {[:link_sort], {:type, :function2}},
+          {[:node_align], {:unknown, :node_align, :middle}},
+          {[:node_padding], {:type, :non_negative_number}},
+          {[:node_width], {:type, :non_negative_number}},
+          {[:size], {:type, :size}}
+        ],
+        string: {"node_align", "center", :node_align, :center}
       }
     ]
   end
@@ -95,7 +145,8 @@ defmodule Macaw.Draw.Layout.ConventionsTest do
       {:shape, Macaw.Draw.Layout.Links.shapes(), &Tree.columns(laid, :links, shape: &1)},
       {:orientation, Macaw.Draw.Layout.Links.orientations(),
        &Tree.columns(laid, :links, orientation: &1)},
-      {:tile, Treemap.tiles(), &Treemap.new(tile: &1)}
+      {:tile, Treemap.tiles(), &Treemap.new(tile: &1)},
+      {:node_align, Sankey.alignments(), &Sankey.new(node_align: &1)}
     ]
   end
 
@@ -110,6 +161,11 @@ defmodule Macaw.Draw.Layout.ConventionsTest do
     {:ok, pack} = Pack.new(size: {10, 10}, padding: 1)
     {:ok, partition} = Partition.new(size: {10, 10})
     {:ok, treemap} = Treemap.new(size: {10, 10}, tile: :binary)
+    {:ok, graph} = Graph.new(~w(a b c), ~w(b c a), [1, 2, 3], ~w(c b a z), 0)
+    {:ok, chord} = Chord.new()
+    {:ok, chords} = Chord.generate(chord, Chord.matrix(graph))
+    {:ok, sankey} = Sankey.new()
+    sankey = Sankey.compute(sankey, graph)
 
     [
       {"tree nodes", Tree.columns(laid_tree, :nodes, [])},
@@ -119,7 +175,11 @@ defmodule Macaw.Draw.Layout.ConventionsTest do
       {"pack nodes", Pack.columns(Pack.generate(pack, root), :nodes, [])},
       {"pack links", Pack.columns(Pack.generate(pack, root), :links, [])},
       {"partition nodes", Partition.columns(Partition.generate(partition, root), :nodes, [])},
-      {"treemap nodes", Treemap.columns(Treemap.generate(treemap, root), :nodes, [])}
+      {"treemap nodes", Treemap.columns(Treemap.generate(treemap, root), :nodes, [])},
+      {"chord groups", Chord.columns(chords, :groups, radius: 10, graph: graph)},
+      {"chord chords", Chord.columns(chords, :chords, radius: 10, center: {5, 5})},
+      {"sankey nodes", Sankey.columns(sankey, :nodes)},
+      {"sankey links", Sankey.columns(sankey, :links)}
     ]
   end
 

@@ -8,7 +8,20 @@ defmodule Macaw.Draw.Layout.TotalityTest do
   use ExUnitProperties
 
   alias Macaw.Draw.Layout
-  alias Macaw.Draw.Layout.{Cluster, Graph, Hierarchy, Links, Pack, Partition, Tree, Treemap}
+
+  alias Macaw.Draw.Layout.{
+    Chord,
+    Cluster,
+    Graph,
+    Hierarchy,
+    Links,
+    Pack,
+    Partition,
+    Sankey,
+    Tree,
+    Treemap
+  }
+
   alias Macaw.Frame.Test.{Generators, Total}
 
   # Each public function with a valid argument list and, per position, `{valid, {kind,
@@ -20,6 +33,13 @@ defmodule Macaw.Draw.Layout.TotalityTest do
     {:ok, pack} = Pack.new()
     {:ok, partition} = Partition.new()
     {:ok, treemap} = Treemap.new()
+    {:ok, graph} = Graph.new(["a"], ["b"], [1], nil, 0)
+    {:ok, chord} = Chord.new()
+    {:ok, result} = Chord.generate(chord, [[0, 1], [1, 0]])
+    [group | _] = result.groups
+    [a_chord | _] = result.chords
+    {:ok, sankey} = Sankey.new()
+    laid_sankey = Sankey.compute(sankey, graph)
     laid = Tree.generate(tree, root)
     schema = [{:a, 0, :number}]
 
@@ -69,6 +89,19 @@ defmodule Macaw.Draw.Layout.TotalityTest do
       {Treemap, :generate, [{treemap, {:struct, []}}, {root, {:node, [1]}}]},
       {Treemap, :columns,
        [{laid, {:node, []}}, {:nodes, {:spelling, [1]}}, {[], {:options, [2]}}]},
+      {Chord, :new, [{[], {:options, []}}]},
+      {Chord, :matrix, [{graph, {:graph, []}}]},
+      {Chord, :generate, [{chord, {:struct, []}}, {[], {:list, [1]}}]},
+      {Chord, :arc_path, [{group, {:arc, []}}, {1, {:number, [1]}}, {2, {:number, [2]}}]},
+      {Chord, :ribbon_path, [{a_chord, {:chord, []}}, {1, {:number, [1]}}]},
+      {Chord, :columns,
+       [{result, {:result, []}}, {:groups, {:spelling, [1]}}, {[], {:list, [2]}}]},
+      {Sankey, :new, [{[], {:options, []}}]},
+      {Sankey, :compute, [{sankey, {:struct, []}}, {graph, {:graph, [1]}}]},
+      {Sankey, :cyclic?, [{laid_sankey, {:struct, []}}]},
+      {Sankey, :nodes_by_layer, [{laid_sankey, {:struct, []}}]},
+      {Sankey, :link_path, [{hd(laid_sankey.links), {:link, []}}]},
+      {Sankey, :columns, [{laid_sankey, {:struct, []}}, {:nodes, {:spelling, [1]}}]},
       {Links, :path,
        [
          {:curve, {:spelling, []}},
@@ -91,6 +124,16 @@ defmodule Macaw.Draw.Layout.TotalityTest do
     do: StreamData.filter(Generators.any(), &(not (is_list(&1) or is_map(&1))))
 
   defp wrong(:node), do: Generators.any()
+  defp wrong(:graph), do: Generators.any()
+  defp wrong(:result), do: StreamData.filter(Generators.any(), &(not is_map(&1)))
+  defp wrong(:link), do: StreamData.filter(Generators.any(), &(not is_map(&1)))
+
+  defp wrong(:arc),
+    do: StreamData.filter(Generators.any(), &(not match?(%{start_angle: _, end_angle: _}, &1)))
+
+  defp wrong(:chord),
+    do: StreamData.filter(Generators.any(), &(not match?(%{source: _, target: _}, &1)))
+
   defp wrong(:struct), do: Generators.any()
   defp wrong(:function1), do: StreamData.filter(Generators.any(), &(not is_function(&1, 1)))
 
@@ -228,7 +271,20 @@ defmodule Macaw.Draw.Layout.TotalityTest do
   end
 
   # The network layouts over one generated graph.
-  defp graph_layouts(_graph), do: []
+  defp graph_layouts(graph) do
+    {:ok, chord} = Chord.new(pad_angle: 0.01)
+    {:ok, sankey} = Sankey.new(size: {100, 50})
+
+    [
+      fn ->
+        case Chord.generate(chord, Chord.matrix(graph)) do
+          {:ok, result} -> Chord.columns(result, :chords, radius: 10, graph: graph)
+          {:error, faults} -> {:error, faults}
+        end
+      end,
+      fn -> Sankey.columns(Sankey.compute(sankey, graph), :links) end
+    ]
+  end
 
   test "over generated hierarchies and graphs, cyclic, rootless and dangling, every layout answers a value or faults and never raises" do
     check all({ids, parents} <- rows(), {sources, targets, values, nodes} <- links()) do
