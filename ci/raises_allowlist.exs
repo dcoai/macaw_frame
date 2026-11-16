@@ -7,6 +7,66 @@
 # Prefer answering a value.
 [
   %{
+    at: {Macaw.Draw.Axis, :top!, 1},
+    class: :bang,
+    reason: "top/1's twin: raises the faults top/1 answers, as Macaw.Draw.Error"
+  },
+  %{
+    at: {Macaw.Draw.Axis, :right!, 1},
+    class: :bang,
+    reason: "right/1's twin: raises the faults right/1 answers, as Macaw.Draw.Error"
+  },
+  %{
+    at: {Macaw.Draw.Axis, :bottom!, 1},
+    class: :bang,
+    reason: "bottom/1's twin: raises the faults bottom/1 answers, as Macaw.Draw.Error"
+  },
+  %{
+    at: {Macaw.Draw.Axis, :left!, 1},
+    class: :bang,
+    reason: "left/1's twin: raises the faults left/1 answers, as Macaw.Draw.Error"
+  },
+  %{
+    at: {Macaw.Draw.Axis, :new!, 2},
+    class: :bang,
+    reason: "new/2's twin: raises the faults new/2 answers, as Macaw.Draw.Error"
+  },
+  %{
+    at: {Macaw.Draw.Axis, :generate!, 2},
+    class: :bang,
+    reason: "generate/2's twin: raises the faults generate/2 answers, as Macaw.Draw.Error"
+  },
+  %{
+    at: {Macaw.Draw.Axis, :render!, 2},
+    class: :bang,
+    reason: "render/2's twin: raises the faults render/2 answers, as Macaw.Draw.Error"
+  },
+  %{
+    at: {Macaw.Draw.Format, :for_scale!, 2},
+    class: :bang,
+    reason: "for_scale/2's twin: raises the faults for_scale/2 answers, as Macaw.Draw.Error"
+  },
+  %{
+    at: {Macaw.Draw.Quantity, :display_unit!, 3},
+    class: :bang,
+    reason: "display_unit/3's twin: raises the faults display_unit/3 answers, as Macaw.Draw.Error"
+  },
+  %{
+    at: {Macaw.Draw.Quantity, :ticks!, 3},
+    class: :bang,
+    reason: "ticks/3's twin: raises the faults ticks/3 answers, as Macaw.Draw.Error"
+  },
+  %{
+    at: {Macaw.Draw.Quantity, :formatter!, 3},
+    class: :bang,
+    reason: "formatter/3's twin: raises the faults formatter/3 answers, as Macaw.Draw.Error"
+  },
+  %{
+    at: {Macaw.Draw.Quantity, :suffix!, 1},
+    class: :bang,
+    reason: "suffix/1's twin: raises the faults suffix/1 answers, as Macaw.Draw.Error"
+  },
+  %{
     at: {Macaw.Draw.Scale, :log!, 1},
     class: :bang,
     reason: "log/1's twin: raises the faults log/1 answers, as Macaw.Draw.Error"

@@ -7,7 +7,8 @@ defmodule Macaw.Draw.TotalityTest do
   use ExUnit.Case, async: true
   use ExUnitProperties
 
-  alias Macaw.Draw.{Scale, Ticks}
+  alias Macaw.Draw.{Axis, Format, Quantity, Render, Scale, Ticks}
+  alias Macaw.Draw.IR.{Element, Path, Transform}
 
   alias Macaw.Draw.Scale.{
     Band,
@@ -32,6 +33,8 @@ defmodule Macaw.Draw.TotalityTest do
   # it). A setter's value is its one argument, at `[]` (spec/06 §1.2).
   @setter []
   defp table do
+    lin = Scale.new!(:linear, domain: [0, 10], range: [0, 100])
+    axis = Axis.bottom!(lin)
     t = Time.domain!(Time.new(), [~D[2024-01-01], ~D[2024-02-01]])
 
     continuous = [
@@ -92,6 +95,67 @@ defmodule Macaw.Draw.TotalityTest do
         {Color, :sequential, [{:blues, {:interpolator, []}}]},
         {Color, :diverging, [{:rdbu, {:interpolator, []}}]},
         {Color, :scheme, [{:blues, :any}]},
+        {Ticks, :tick_count, [{600, {:number, []}}, {:bottom, {:orientation, [1]}}]},
+        {Axis, :top, [{lin, :scale}]},
+        {Axis, :right, [{lin, :scale}]},
+        {Axis, :bottom, [{lin, :scale}]},
+        {Axis, :left, [{lin, :scale}]},
+        {Axis, :new, [{lin, :scale}, {:left, {:orientation, [1]}}]},
+        {Axis, :ticks, [{axis, :axis}, {5, {:number, []}}]},
+        {Axis, :tick_values, [{axis, :axis}, {[1], {:values, []}}]},
+        {Axis, :tick_format, [{axis, :axis}, {nil, {:format, []}}]},
+        {Axis, :tick_size_inner, [{axis, :axis}, {5, {:number, []}}]},
+        {Axis, :tick_size_outer, [{axis, :axis}, {5, {:number, []}}]},
+        {Axis, :tick_size, [{axis, :axis}, {5, {:number, []}}]},
+        {Axis, :tick_padding, [{axis, :axis}, {5, {:number, []}}]},
+        {Axis, :offset, [{axis, :axis}, {5, {:number, []}}]},
+        {Axis, :theme, [{axis, :axis}, {nil, {:theme, []}}]},
+        {Axis, :generate, [{axis, :axis}]},
+        {Axis, :generate, [{axis, :axis}, {[], {:list, [1]}}]},
+        {Axis, :render, [{axis, :axis}]},
+        {Axis, :render, [{axis, :axis}, {[], {:list, [1]}}]},
+        {Axis, :tick_position, [{axis, :axis}, {1, :any}]},
+        {Axis, :default_label, [{1.5, :any}]},
+        {Format, :for_scale, [{lin, :scale}]},
+        {Format, :for_scale, [{lin, :scale}, {[], {:list, [1]}}]},
+        {Format, :notation, [{[0, 1], {:list, []}}]},
+        {Format, :time_pattern, [{[1, 2], {:list, []}}]},
+        {Format, :time_pattern, [{[1, 2], {:list, []}}, {[], {:list, [1]}}]},
+        {Format, :write, [{Format.for_scale!(lin), :any}, {1, :any}]},
+        {Element, :new, [{:group, {:atom, []}}, {[], {:list, [1]}}]},
+        {Element, :path, [{Path.new(), {:path, []}}, {%{}, {:map, [1]}}]},
+        {Element, :group, [{[], {:list, []}}, {[], {:list, [1]}}]},
+        {Element, :line,
+         [
+           {0, {:number, []}},
+           {0, {:number, [1]}},
+           {1, {:number, [2]}},
+           {1, {:number, [3]}},
+           {%{}, {:map, [4]}}
+         ]},
+        {Element, :text, [{"a", {:string, []}}, {[], {:list, [1]}}]},
+        {Element, :append, [{Element.group(), {:element, []}}, {[], {:list, [1]}}]},
+        {Path, :move_to, [{Path.new(), {:path, []}}, {0, {:number, [1]}}, {0, {:number, [2]}}]},
+        {Path, :line_to, [{Path.new(), {:path, []}}, {0, {:number, [1]}}, {0, {:number, [2]}}]},
+        {Path, :horizontal_to, [{Path.new(), {:path, []}}, {0, {:number, [1]}}]},
+        {Path, :vertical_to, [{Path.new(), {:path, []}}, {0, {:number, [1]}}]},
+        {Path, :close, [{Path.new(), {:path, []}}]},
+        {Path, :to_string, [{Path.new(), {:path, []}}]},
+        {Path, :format_number, [{1, :any}]},
+        {Transform, :translate, [{0, {:number, []}}, {0, {:number, [1]}}]},
+        {Transform, :to_string, [{Transform.translate(1, 2), {:path, []}}]},
+        {Quantity, :display_unit, [{[0, 1], {:list, []}}, {%{unit: "s"}, {:map, [:measure]}}]},
+        {Quantity, :display_unit,
+         [{[0, 1], {:list, []}}, {%{unit: "s"}, {:map, [:measure]}}, {[], {:list, [2]}}]},
+        {Quantity, :ticks, [{lin, :scale}, {%{unit: "s"}, {:map, [:measure]}}]},
+        {Quantity, :ticks,
+         [{lin, :scale}, {%{unit: "s"}, {:map, [:measure]}}, {[], {:list, [2]}}]},
+        {Quantity, :formatter, [{lin, :scale}, {%{unit: "s"}, {:map, [:measure]}}]},
+        {Quantity, :formatter,
+         [{lin, :scale}, {%{unit: "s"}, {:map, [:measure]}}, {[], {:list, [2]}}]},
+        {Quantity, :suffix, [{"s", {:string, []}}]},
+        {Render, :mode, [{:svg, :any}]},
+        {Render, :to_string, [{Element.group(), {:element, []}}, {[], {:list, [1]}}]},
         {Ticks, :ticks, [{0, {:number, []}}, {1, {:number, [1]}}, {10, {:number, [2]}}]},
         {Ticks, :step, [{0, {:number, []}}, {1, {:number, [1]}}, {10, {:number, [2]}}]},
         {Ticks, :nice, [{0, {:number, []}}, {1, {:number, [1]}}, {10, {:number, [2]}}]},
@@ -141,6 +205,26 @@ defmodule Macaw.Draw.TotalityTest do
   defp range_type(_module), do: :list
 
   defp wrong(:scale), do: Generators.any()
+  defp wrong(:axis), do: Generators.any()
+
+  defp wrong(:values),
+    do: StreamData.filter(Generators.any(), &(not (is_nil(&1) or is_list(&1) or is_tuple(&1))))
+
+  defp wrong(:path), do: Generators.any()
+  defp wrong(:element), do: Generators.any()
+  defp wrong(:atom), do: StreamData.filter(Generators.any(), &(not is_atom(&1)))
+  defp wrong(:map), do: StreamData.filter(Generators.any(), &(not is_map(&1)))
+
+  defp wrong(:orientation),
+    do: StreamData.filter(Generators.any(), &(not (is_atom(&1) or is_binary(&1))))
+
+  defp wrong(:format),
+    do:
+      StreamData.filter(Generators.any(), &(not (is_nil(&1) or is_struct(&1) or is_function(&1))))
+
+  defp wrong(:theme),
+    do: StreamData.filter(Generators.any(), &(not (is_nil(&1) or is_struct(&1))))
+
   defp wrong(:number), do: StreamData.filter(Generators.any(), &(not is_number(&1)))
   defp wrong(:boolean), do: StreamData.filter(Generators.any(), &(not is_boolean(&1)))
 
@@ -306,5 +390,6 @@ defmodule Macaw.Draw.TotalityTest do
   end
 
   defp expectation(:scale), do: {:scale, []}
+  defp expectation(:axis), do: {:axis, []}
   defp expectation({kind, path}), do: {kind, path}
 end

@@ -38,7 +38,7 @@ defmodule Macaw.Draw.Scale.Check do
   # does not hold, the first at `[]`. A type `{:scale, module}` is a struct of the module,
   # its fault `{:type, :scale}`. When every argument has its type, the subject is a struct
   # built by hand whose fields the module cannot read, and that is its fault.
-  @spec types([{term(), atom() | {:scale, module()}}]) :: {:error, [fault()]}
+  @spec types([{term(), atom() | tuple()}]) :: {:error, [fault()]}
   def types(args) do
     faults =
       args
@@ -53,6 +53,7 @@ defmodule Macaw.Draw.Scale.Check do
   end
 
   defp name({:scale, _module}), do: :scale
+  defp name({:struct, _module, name}), do: name
   defp name(type), do: type
 
   defp path(0), do: []
@@ -63,7 +64,11 @@ defmodule Macaw.Draw.Scale.Check do
   def type?(v, :boolean), do: is_boolean(v)
   def type?(v, :list), do: is_list(v)
   def type?(v, :count), do: is_number(v)
+  def type?(v, :atom), do: is_atom(v)
+  def type?(v, :map), do: is_map(v)
+  def type?(v, :string), do: is_binary(v)
   def type?(v, {:scale, module}), do: is_struct(v, module)
+  def type?(v, {:struct, module, _name}), do: is_struct(v, module)
   def type?(_v, _type), do: false
 
   # A tick count read as a hint (spec/06 §1.4): any positive number as it is, zero or

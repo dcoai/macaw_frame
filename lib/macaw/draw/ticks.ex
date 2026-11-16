@@ -153,6 +153,49 @@ defmodule Macaw.Draw.Ticks do
     end
   end
 
+  @doc """
+  The tick count an axis `length` pixels long asks for (spec/06 §16, visualize D-134):
+  `⌊|length| / spacing⌋` held to `2..10`, the spacing Observable Plot's: 80 px a tick
+  across a `:top` or `:bottom` axis, 35 px down a `:left` or `:right` one. The
+  orientation is an atom or its string.
+
+      iex> Macaw.Draw.Ticks.tick_count(600, :bottom)
+      7
+      iex> Macaw.Draw.Ticks.tick_count(300, "left")
+      8
+  """
+  @spec tick_count(number(), atom() | String.t()) :: 2..10 | error
+  def tick_count(length, orient) when is_number(length) do
+    case orientation(orient) do
+      {:ok, o} when o in [:top, :bottom] -> count(length, 80)
+      {:ok, _o} -> count(length, 35)
+      {:error, reason} -> {:error, [{[1], reason}]}
+    end
+  end
+
+  def tick_count(_length, _orient), do: {:error, [{[], {:type, :number}}]}
+
+  defp count(length, spacing), do: (abs(length) / spacing) |> trunc() |> max(2) |> min(10)
+
+  @orientations Macaw.Layers.Vocabulary.table([:top, :right, :bottom, :left])
+
+  @doc false
+  # An orientation read by spelling (spec/06 §1.3): the atom, or its string.
+  @spec orientation(term()) :: {:ok, atom()} | {:error, term()}
+  def orientation(orient) when orient in [:top, :right, :bottom, :left], do: {:ok, orient}
+
+  def orientation(orient) when is_binary(orient) do
+    case Macaw.Layers.Vocabulary.fetch(@orientations, orient) do
+      {:ok, o} -> {:ok, o}
+      :error -> {:error, {:unknown, :orientation, orient}}
+    end
+  end
+
+  def orientation(orient) when is_atom(orient) and orient not in [nil, true, false],
+    do: {:error, {:unknown, :orientation, Atom.to_string(orient)}}
+
+  def orientation(_orient), do: {:error, {:type, :orientation}}
+
   # d3's `tickIncrement`: the step alone.
   defp increment(start, stop, count), do: start |> spec(stop, count) |> elem(2)
 

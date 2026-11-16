@@ -315,6 +315,16 @@ defmodule Macaw.Draw.ScaleTest do
     end
 
     assert Color.sequential("viridis") == Color.sequential(:viridis)
+
+    assert Macaw.Draw.Axis.new(Scale.linear(), "left") ==
+             Macaw.Draw.Axis.new(Scale.linear(), :left)
+
+    side = "side_never_an_atom_#{System.unique_integer([:positive])}"
+
+    assert Macaw.Draw.Axis.new(Scale.linear(), side) ==
+             {:error, [{[1], {:unknown, :orientation, side}}]}
+
+    assert Macaw.Draw.Ticks.tick_count(600, "bottom") == Macaw.Draw.Ticks.tick_count(600, :bottom)
     scheme = "scheme_never_an_atom_#{System.unique_integer([:positive])}"
     assert Color.sequential(scheme) == {:error, [{[], {:unknown, :scheme, scheme}}]}
     assert Color.scheme(scheme) == nil
@@ -324,7 +334,7 @@ defmodule Macaw.Draw.ScaleTest do
     key = "key_never_an_atom_#{System.unique_integer([:positive])}"
     assert Scale.new("linear", %{key => 1}) == {:error, [{[key], :unknown_key}]}
 
-    for name <- [spelling, key, scheme] do
+    for name <- [spelling, key, scheme, side] do
       assert_raise ArgumentError, fn -> String.to_existing_atom(name) end
     end
   end

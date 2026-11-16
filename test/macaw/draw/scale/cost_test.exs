@@ -94,6 +94,35 @@ defmodule Macaw.Draw.Scale.CostTest do
     end
   end
 
+  # {measured, pinned} on 2026-11-16 (macaw_frame#19): the derived format of one axis per
+  # kind, derived and writing its ten ticks.
+  @format_pins %{
+    linear: {1_470, 1_617},
+    log: {4_849, 5_334},
+    power: {1_470, 1_617},
+    sqrt: {1_470, 1_617},
+    symlog: {870, 957},
+    time: {1_019, 1_121},
+    radial: {1_354, 1_489}
+  }
+
+  for kind <- [:linear, :log, :power, :sqrt, :symlog, :time, :radial] do
+    @kind kind
+    test "the #{kind} scale's derived format at 10 ticks counts within its pin" do
+      {scale, _column} = column(@kind)
+      ticks = Scale.ticks(scale, 10)
+
+      {count, _} =
+        Work.gate(fn ->
+          format = Macaw.Draw.Format.for_scale!(scale, count: 10)
+          Enum.map(ticks, &Macaw.Draw.Format.write(format, &1))
+        end)
+
+      {measured, pin} = @format_pins[@kind]
+      assert count <= pin, "#{count} over the pin #{pin} (measured #{measured})"
+    end
+  end
+
   test "Band.apply/2 over 1,000 categories counts within its pin" do
     scale = Scale.new!(:band, domain: Enum.to_list(1..1000), range: [0, 1000])
     {count, _} = Work.gate(fn -> Enum.map(1..1000, &Band.apply(scale, &1)) end)

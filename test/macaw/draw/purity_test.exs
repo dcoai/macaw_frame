@@ -68,6 +68,11 @@ defmodule Macaw.Draw.PurityTest do
     end
   end
 
+  # Elixir's protocols, consolidated into the build rather than read from its library.
+  @protocols [String.Chars, List.Chars, Enumerable, Collectable, Inspect]
+
+  defp allowed?(module) when module in @protocols, do: true
+
   defp allowed?(module) do
     name = inspect(module)
 
