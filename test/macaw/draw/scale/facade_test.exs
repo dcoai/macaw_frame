@@ -5,7 +5,21 @@ defmodule Macaw.Draw.ScaleTest do
   use ExUnitProperties
 
   alias Macaw.Draw.Scale
-  alias Macaw.Draw.Scale.{Linear, Log, Power, Radial, Symlog, Time}
+
+  alias Macaw.Draw.Scale.{
+    Band,
+    Color,
+    Linear,
+    Log,
+    Ordinal,
+    Power,
+    Quantile,
+    Quantize,
+    Radial,
+    Symlog,
+    Threshold,
+    Time
+  }
 
   @continuous [
     {:linear, Linear},
@@ -23,6 +37,11 @@ defmodule Macaw.Draw.ScaleTest do
     end
   end
 
+  defp callbacks do
+    {:ok, specs} = Code.Typespec.fetch_callbacks(Macaw.Draw.Scale.Behaviour)
+    Enum.map(specs, &elem(&1, 0))
+  end
+
   defp domain(:log), do: [1, 1000]
   defp domain(:time), do: [~U[2024-01-01 00:00:00Z], ~U[2024-02-01 00:00:00Z]]
   defp domain(_kind), do: [0, 10]
@@ -34,10 +53,8 @@ defmodule Macaw.Draw.ScaleTest do
   defp scales_protocol do
     for scale <- every_kind() do
       module = scale.__struct__
-      {:ok, specs} = Code.Typespec.fetch_callbacks(Macaw.Draw.Scale.Behaviour)
-      callbacks = Enum.map(specs, &elem(&1, 0))
-      assert length(callbacks) == 9
-      assert Enum.all?(callbacks, fn {f, a} -> function_exported?(module, f, a) end)
+      assert length(callbacks()) == 9
+      assert Enum.all?(callbacks(), fn {f, a} -> function_exported?(module, f, a) end)
 
       assert {_, [Macaw.Draw.Scale.Behaviour]} =
                List.keyfind(module.__info__(:attributes), [Macaw.Draw.Scale.Behaviour], 1)
@@ -55,7 +72,53 @@ defmodule Macaw.Draw.ScaleTest do
 
     radial = Scale.new!(:radial, domain: [0, 360])
     assert Scale.nice(radial) == radial
-    assert Scale.kinds() == [:linear, :log, :power, :sqrt, :symlog, :time, :radial]
+
+    assert Scale.kinds() ==
+             ~w(linear log power sqrt symlog time radial ordinal band quantile quantize threshold sequential diverging)a
+
+    # The discrete, discretizing and color scales: invert nil, nice identity, clamp identity
+    # (but Color's), padding identity (but Band's), bandwidth 0 (but Band's).
+    discrete = [
+      Scale.new!(:ordinal, domain: [:a, :b], range: [1, 2]),
+      Scale.new!(:band, domain: [:a, :b], range: [0, 100]),
+      Scale.new!(:quantile, domain: [1, 2, 3, 4], range: [:lo, :hi]),
+      Scale.new!(:quantize, domain: [0, 10], range: [:lo, :hi]),
+      Scale.new!(:threshold, domain: [5], range: [:lo, :hi]),
+      Scale.new!(:sequential, interpolator: :blues),
+      Scale.new!(:diverging, interpolator: :rdbu)
+    ]
+
+    for scale <- discrete do
+      module = scale.__struct__
+      assert Enum.all?(callbacks(), fn {f, a} -> function_exported?(module, f, a) end)
+      assert Scale.invert(scale, 1) == nil
+      assert Scale.nice(scale) == scale
+      assert is_list(Scale.ticks(scale))
+      assert Scale.apply(scale, 1) != nil or module in [Ordinal, Band]
+    end
+
+    [ordinal, band, quantile, quantize, threshold, sequential, diverging] = discrete
+    assert Scale.ticks(ordinal) == [:a, :b]
+    assert Scale.ticks(band) == [:a, :b]
+    assert Scale.ticks(quantile) == [2.5]
+    assert Scale.ticks(quantize) == [5.0]
+    assert Scale.ticks(threshold) == [5]
+    assert Scale.ticks(sequential, 5) == [0.0, 0.2, 0.4, 0.6, 0.8, 1.0]
+    assert Scale.ticks(diverging, 2) == [0.0, 0.5, 1.0]
+    assert Scale.bandwidth(band) == 50.0
+    assert Scale.padding!(band, 0.5) != band
+
+    for s <- [ordinal, quantile, quantize, threshold, sequential],
+        do: assert(Scale.padding(s, 0.2) == s)
+
+    for s <- [ordinal, band, quantile, quantize, threshold],
+        do: assert(Scale.clamp(s, false) == s)
+
+    refute Scale.clamp(sequential, false).clamp?
+    assert sequential.clamp?
+
+    assert Enum.map(discrete, &Scale.kind/1) ==
+             ~w(ordinal band quantile quantize threshold sequential diverging)a
 
     # A module declaring the behavior and missing a callback warns at compile time.
     source = """
@@ -173,6 +236,53 @@ defmodule Macaw.Draw.ScaleTest do
 
     assert Scale.new(:radial, domain: [0, 360]) == {:ok, Radial.domain!(Radial.new(), [0, 360])}
 
+    assert Scale.new(:ordinal, domain: [:a, :b], range: [1, 2], unknown: 0) ==
+             {:ok,
+              Ordinal.new()
+              |> Ordinal.domain([:a, :b])
+              |> Ordinal.range([1, 2])
+              |> Ordinal.unknown(0)}
+
+    assert Scale.new(:band, domain: [:a, :b], range: [0, 10], padding: 0.1, align: 0, round: true) ==
+             {:ok,
+              Band.new()
+              |> Band.domain([:a, :b])
+              |> Band.range!([0, 10])
+              |> Band.padding!(0.1)
+              |> Band.align!(0)
+              |> Band.round(true)}
+
+    assert Scale.new(:quantile, domain: [3, 1, 2], range: [:a, :b]) ==
+             {:ok, Quantile.new() |> Quantile.domain!([3, 1, 2]) |> Quantile.range([:a, :b])}
+
+    assert Scale.new(:quantize, domain: {0, 9}, range: [:a]) ==
+             {:ok, Quantize.new() |> Quantize.domain!([0, 9]) |> Quantize.range([:a])}
+
+    assert Scale.new(:threshold, domain: [5], range: [:a, :b]) ==
+             {:ok, Threshold.new() |> Threshold.domain!([5]) |> Threshold.range([:a, :b])}
+
+    assert Scale.new("sequential", %{"interpolator" => "viridis", "domain" => [0, 50]}) ==
+             {:ok, :viridis |> Color.sequential!() |> Color.domain!([0, 50])}
+
+    assert Scale.new(:diverging, interpolator: :rdbu, domain: [-1, 0, 1], clamp: false) ==
+             {:ok, :rdbu |> Color.diverging!() |> Color.domain!([-1, 0, 1]) |> Color.clamp(false)}
+
+    assert Scale.new(:band, padding: 1, padding_outer: -1, align: 2) ==
+             {:error,
+              [
+                {[:align], {:range, :align, 2}},
+                {[:padding], {:range, :padding, 1}},
+                {[:padding_outer], {:range, :padding_outer, -1}}
+              ]}
+
+    assert Scale.new(:sequential, domain: [0, 1, 2]) ==
+             {:error, [{[:domain], {:type, :domain, :sequential}}, {[:interpolator], :required}]}
+
+    assert Scale.new(:diverging, interpolator: "nope") ==
+             {:error, [{[:interpolator], {:unknown, :scheme, "nope"}}]}
+
+    assert Scale.new(:ordinal, clamp: true) == {:error, [{[:clamp], :unknown_key}]}
+
     faults = [
       {[:base], {:log_base, 1}},
       {[:clamp], {:type, :boolean}},
@@ -204,12 +314,17 @@ defmodule Macaw.Draw.ScaleTest do
       assert Scale.new(kind, []) == Scale.new(Atom.to_string(kind), [])
     end
 
+    assert Color.sequential("viridis") == Color.sequential(:viridis)
+    scheme = "scheme_never_an_atom_#{System.unique_integer([:positive])}"
+    assert Color.sequential(scheme) == {:error, [{[], {:unknown, :scheme, scheme}}]}
+    assert Color.scheme(scheme) == nil
+
     spelling = "kind_never_an_atom_#{System.unique_integer([:positive])}"
     assert Scale.new(spelling, []) == {:error, [{[], {:unknown, :kind, spelling}}]}
     key = "key_never_an_atom_#{System.unique_integer([:positive])}"
     assert Scale.new("linear", %{key => 1}) == {:error, [{[key], :unknown_key}]}
 
-    for name <- [spelling, key] do
+    for name <- [spelling, key, scheme] do
       assert_raise ArgumentError, fn -> String.to_existing_atom(name) end
     end
   end

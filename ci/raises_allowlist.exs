@@ -12,6 +12,16 @@
     reason: "log/1's twin: raises the faults log/1 answers, as Macaw.Draw.Error"
   },
   %{
+    at: {Macaw.Draw.Scale, :sequential!, 1},
+    class: :bang,
+    reason: "sequential/1's twin: raises the faults sequential/1 answers, as Macaw.Draw.Error"
+  },
+  %{
+    at: {Macaw.Draw.Scale, :diverging!, 1},
+    class: :bang,
+    reason: "diverging/1's twin: raises the faults diverging/1 answers, as Macaw.Draw.Error"
+  },
+  %{
     at: {Macaw.Draw.Scale, :new!, 2},
     class: :bang,
     reason: "new/2's twin: raises the faults new/2 answers, as Macaw.Draw.Error"
@@ -35,6 +45,53 @@
     at: {Macaw.Draw.Scale, :zone!, 2},
     class: :bang,
     reason: "zone/2's twin: raises the faults zone/2 answers, as Macaw.Draw.Error"
+  },
+  %{
+    at: {Macaw.Draw.Scale.Band, :range!, 2},
+    class: :bang,
+    reason: "range/2's twin: raises the faults range/2 answers, as Macaw.Draw.Error"
+  },
+  %{
+    at: {Macaw.Draw.Scale.Band, :padding!, 2},
+    class: :bang,
+    reason: "padding/2's twin: raises the faults padding/2 answers, as Macaw.Draw.Error"
+  },
+  %{
+    at: {Macaw.Draw.Scale.Band, :padding_inner!, 2},
+    class: :bang,
+    reason:
+      "padding_inner/2's twin: raises the faults padding_inner/2 answers, as Macaw.Draw.Error"
+  },
+  %{
+    at: {Macaw.Draw.Scale.Band, :padding_outer!, 2},
+    class: :bang,
+    reason:
+      "padding_outer/2's twin: raises the faults padding_outer/2 answers, as Macaw.Draw.Error"
+  },
+  %{
+    at: {Macaw.Draw.Scale.Band, :align!, 2},
+    class: :bang,
+    reason: "align/2's twin: raises the faults align/2 answers, as Macaw.Draw.Error"
+  },
+  %{
+    at: {Macaw.Draw.Scale.Color, :sequential!, 1},
+    class: :bang,
+    reason: "sequential/1's twin: raises the faults sequential/1 answers, as Macaw.Draw.Error"
+  },
+  %{
+    at: {Macaw.Draw.Scale.Color, :diverging!, 1},
+    class: :bang,
+    reason: "diverging/1's twin: raises the faults diverging/1 answers, as Macaw.Draw.Error"
+  },
+  %{
+    at: {Macaw.Draw.Scale.Color, :domain!, 2},
+    class: :bang,
+    reason: "domain/2's twin: raises the faults domain/2 answers, as Macaw.Draw.Error"
+  },
+  %{
+    at: {Macaw.Draw.Scale.Color, :range!, 2},
+    class: :bang,
+    reason: "range/2's twin: raises the faults range/2 answers, as Macaw.Draw.Error"
   },
   %{
     at: {Macaw.Draw.Scale.Linear, :domain!, 2},
@@ -72,6 +129,16 @@
     reason: "range/2's twin: raises the faults range/2 answers, as Macaw.Draw.Error"
   },
   %{
+    at: {Macaw.Draw.Scale.Quantile, :domain!, 2},
+    class: :bang,
+    reason: "domain/2's twin: raises the faults domain/2 answers, as Macaw.Draw.Error"
+  },
+  %{
+    at: {Macaw.Draw.Scale.Quantize, :domain!, 2},
+    class: :bang,
+    reason: "domain/2's twin: raises the faults domain/2 answers, as Macaw.Draw.Error"
+  },
+  %{
     at: {Macaw.Draw.Scale.Radial, :domain!, 2},
     class: :bang,
     reason: "domain/2's twin: raises the faults domain/2 answers, as Macaw.Draw.Error"
@@ -95,6 +162,17 @@
     at: {Macaw.Draw.Scale.Symlog, :constant!, 2},
     class: :bang,
     reason: "constant/2's twin: raises the faults constant/2 answers, as Macaw.Draw.Error"
+  },
+  %{
+    at: {Macaw.Draw.Scale.Threshold, :domain!, 2},
+    class: :bang,
+    reason: "domain/2's twin: raises the faults domain/2 answers, as Macaw.Draw.Error"
+  },
+  %{
+    at: {Macaw.Draw.Scale.Threshold, :copy_with_domain!, 3},
+    class: :bang,
+    reason:
+      "copy_with_domain/3's twin: raises the faults copy_with_domain/3 answers, as Macaw.Draw.Error"
   },
   %{
     at: {Macaw.Draw.Scale.Time, :domain!, 2},

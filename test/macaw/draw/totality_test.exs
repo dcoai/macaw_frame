@@ -8,7 +8,22 @@ defmodule Macaw.Draw.TotalityTest do
   use ExUnitProperties
 
   alias Macaw.Draw.{Scale, Ticks}
-  alias Macaw.Draw.Scale.{Linear, Log, Power, Radial, Symlog, Time}
+
+  alias Macaw.Draw.Scale.{
+    Band,
+    Color,
+    Linear,
+    Log,
+    Ordinal,
+    Power,
+    Quantile,
+    Quantize,
+    Radial,
+    Symlog,
+    Threshold,
+    Time
+  }
+
   alias Macaw.Frame.Test.{Generators, Total}
 
   # Each public function with a valid argument list and, per position, the type it takes:
@@ -25,19 +40,25 @@ defmodule Macaw.Draw.TotalityTest do
       {Power, Power.new()},
       {Symlog, Symlog.new()},
       {Time, t},
-      {Radial, Radial.new()}
+      {Radial, Radial.new()},
+      {Ordinal, Ordinal.new()},
+      {Band, Band.new()},
+      {Quantile, Quantile.new()},
+      {Quantize, Quantize.new()},
+      {Threshold, Threshold.new()},
+      {Color, Color.sequential!(:blues)}
     ]
 
     protocol =
       for {module, scale} <- continuous,
           {fun, args} <- [
             domain: [{scale, :scale}, {domain_of(module), {:list, @setter}}],
-            range: [{scale, :scale}, {[0, 1], {:list, @setter}}],
+            range: [{scale, :scale}, {range_of(module), {range_type(module), @setter}}],
             apply: [{scale, :scale}, {1, :any}],
             invert: [{scale, :scale}, {1, :any}],
             ticks: [{scale, :scale}, {10, {:number, [1]}}],
             nice: [{scale, :scale}],
-            padding: [{scale, :scale}, {0.1, {:number, [1]}}],
+            padding: [{scale, :scale}, {0.1, {:number, @setter}}],
             bandwidth: [{scale, :scale}],
             clamp: [{scale, :scale}, {true, {:boolean, @setter}}]
           ],
@@ -53,6 +74,24 @@ defmodule Macaw.Draw.TotalityTest do
         {Time, :interval, [{86_400, {:number, []}}, {10, {:number, [1]}}]},
         {Time, :local, [{t, :scale}, {~D[2024-01-02], :any}]},
         {Time, :check_zone, [{"Etc/UTC", :any}]},
+        {Ordinal, :unknown, [{Ordinal.new(), :scale}, {:none, :any}]},
+        {Band, :padding_inner, [{Band.new(), :scale}, {0.1, {:number, @setter}}]},
+        {Band, :padding_outer, [{Band.new(), :scale}, {0.1, {:number, @setter}}]},
+        {Band, :align, [{Band.new(), :scale}, {0.1, {:number, @setter}}]},
+        {Band, :round, [{Band.new(), :scale}, {true, {:boolean, @setter}}]},
+        {Band, :step, [{Band.new(), :scale}]},
+        {Quantile, :invert_extent, [{Quantile.new(), :scale}, {:a, :any}]},
+        {Quantile, :quantiles, [{Quantile.new(), :scale}]},
+        {Quantize, :invert_extent, [{Quantize.new(), :scale}, {:a, :any}]},
+        {Quantize, :thresholds, [{Quantize.new(), :scale}]},
+        {Quantize, :bucket_count, [{Quantize.new(), :scale}]},
+        {Threshold, :invert_extent, [{Threshold.new(), :scale}, {:a, :any}]},
+        {Threshold, :thresholds, [{Threshold.new(), :scale}]},
+        {Threshold, :copy_with_domain,
+         [{Threshold.new(), :scale}, {[1, 2], {:list, [1]}}, {2, {:number, [2]}}]},
+        {Color, :sequential, [{:blues, {:interpolator, []}}]},
+        {Color, :diverging, [{:rdbu, {:interpolator, []}}]},
+        {Color, :scheme, [{:blues, :any}]},
         {Ticks, :ticks, [{0, {:number, []}}, {1, {:number, [1]}}, {10, {:number, [2]}}]},
         {Ticks, :step, [{0, {:number, []}}, {1, {:number, [1]}}, {10, {:number, [2]}}]},
         {Ticks, :nice, [{0, {:number, []}}, {1, {:number, [1]}}, {10, {:number, [2]}}]},
@@ -78,6 +117,8 @@ defmodule Macaw.Draw.TotalityTest do
       {Scale, :zone, [{Time.new(), :scale}, {nil, :any}]},
       {Scale, :kind, [{s, :scale}]},
       {Scale, :log, [{10, {:number, []}}]},
+      {Scale, :sequential, [{:blues, {:interpolator, []}}]},
+      {Scale, :diverging, [{:rdbu, {:interpolator, []}}]},
       {Scale, :new, [{:linear, :any}]},
       {Scale, :new, [{:linear, :any}, {[], {:options, []}}]}
     ]
@@ -93,6 +134,12 @@ defmodule Macaw.Draw.TotalityTest do
   defp domain_of(Time), do: [~D[2024-01-01], ~D[2024-02-01]]
   defp domain_of(_module), do: [0, 1]
 
+  defp range_of(Color), do: :blues
+  defp range_of(_module), do: [0, 1]
+
+  defp range_type(Color), do: :interpolator
+  defp range_type(_module), do: :list
+
   defp wrong(:scale), do: Generators.any()
   defp wrong(:number), do: StreamData.filter(Generators.any(), &(not is_number(&1)))
   defp wrong(:boolean), do: StreamData.filter(Generators.any(), &(not is_boolean(&1)))
@@ -102,6 +149,13 @@ defmodule Macaw.Draw.TotalityTest do
 
   defp wrong(:options),
     do: StreamData.filter(Generators.any(), &(not (is_list(&1) or is_map(&1))))
+
+  defp wrong(:interpolator),
+    do:
+      StreamData.filter(
+        Generators.any(),
+        &(not (is_list(&1) or is_binary(&1) or is_atom(&1) or is_function(&1)))
+      )
 
   defp wrong(:list),
     do: StreamData.filter(Generators.any(), &(not (is_list(&1) or is_tuple(&1))))
@@ -176,7 +230,8 @@ defmodule Macaw.Draw.TotalityTest do
             positive <- Generators.positive_domain(),
             base <- Generators.number(),
             c <- Generators.number(),
-            value <- Generators.any()
+            value <- Generators.any(),
+            samples <- StreamData.list_of(Generators.any(), max_length: 4)
           ) do
       for {setter, scale, arg} <- [
             {&Linear.domain/2, Linear.new(), domain},
@@ -185,7 +240,17 @@ defmodule Macaw.Draw.TotalityTest do
             {&Log.domain/2, Log.new(), positive},
             {&Power.domain/2, Power.new(), List.to_tuple(domain)},
             {&Symlog.constant/2, Symlog.new(), c},
-            {&Radial.range/2, Radial.new(), range}
+            {&Radial.range/2, Radial.new(), range},
+            {&Band.range/2, Band.new(), range},
+            {&Band.padding/2, Band.new(), c},
+            {&Band.padding_inner/2, Band.new(), c},
+            {&Band.padding_outer/2, Band.new(), c},
+            {&Band.align/2, Band.new(), c},
+            {&Quantile.domain/2, Quantile.new(), samples},
+            {&Quantize.domain/2, Quantize.new(), domain},
+            {&Threshold.domain/2, Threshold.new(), samples},
+            {&Color.domain/2, Color.sequential!(:blues), samples},
+            {&Color.range/2, Color.sequential!(:blues), value}
           ] do
         answer = Total.assert_total(setter, [scale, arg])
         assert match?({:ok, _}, answer) or match?({:error, [_ | _]}, answer)
@@ -217,6 +282,25 @@ defmodule Macaw.Draw.TotalityTest do
         assert is_float(answer) or is_nil(answer)
         answer = Total.assert_total(&Scale.apply/2, [scale, base])
         assert is_float(answer) or is_nil(answer) or is_number(answer)
+      end
+
+      for {kind, opts} <- [
+            ordinal: [domain: samples, range: [:a, :b]],
+            band: [domain: samples, range: range],
+            quantile: [domain: domain, range: [:a, :b, :c]],
+            quantize: [domain: domain, range: [:a, :b]],
+            threshold: [domain: domain, range: [:a, :b, :c]],
+            sequential: [interpolator: :viridis, domain: domain],
+            diverging: [interpolator: :rdbu, domain: [c | domain]]
+          ] do
+        scale = Scale.new!(kind, opts)
+
+        for v <- [value, base, c] do
+          answer = Total.assert_total(&Scale.apply/2, [scale, v])
+
+          assert is_nil(answer) or is_number(answer) or answer in [:a, :b, :c] or
+                   Macaw.Layers.Color.literal?(answer)
+        end
       end
     end
   end

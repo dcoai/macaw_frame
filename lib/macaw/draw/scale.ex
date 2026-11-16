@@ -21,11 +21,55 @@ defmodule Macaw.Draw.Scale do
       #=> 250.0
   """
 
-  alias Macaw.Draw.Scale.{Check, Linear, Log, Power, Radial, Symlog, Time}
+  alias Macaw.Draw.Scale.{
+    Band,
+    Check,
+    Color,
+    Linear,
+    Log,
+    Ordinal,
+    Power,
+    Quantile,
+    Quantize,
+    Radial,
+    Symlog,
+    Threshold,
+    Time
+  }
+
   alias Macaw.Layers.Vocabulary
 
-  @modules [Linear, Log, Power, Symlog, Time, Radial]
-  @kinds [:linear, :log, :power, :sqrt, :symlog, :time, :radial]
+  @modules [
+    Linear,
+    Log,
+    Power,
+    Symlog,
+    Time,
+    Radial,
+    Ordinal,
+    Band,
+    Quantile,
+    Quantize,
+    Threshold,
+    Color
+  ]
+
+  @kinds [
+    :linear,
+    :log,
+    :power,
+    :sqrt,
+    :symlog,
+    :time,
+    :radial,
+    :ordinal,
+    :band,
+    :quantile,
+    :quantize,
+    :threshold,
+    :sequential,
+    :diverging
+  ]
   @kind_table Vocabulary.table(@kinds)
 
   # The options each kind takes in `new/2`, in the order they are applied: what a
@@ -37,8 +81,18 @@ defmodule Macaw.Draw.Scale do
     sqrt: [:domain, :range, :clamp],
     symlog: [:constant, :domain, :range, :clamp],
     time: [:zone, :domain, :range, :clamp],
-    radial: [:domain, :range, :clamp]
+    radial: [:domain, :range, :clamp],
+    ordinal: [:unknown, :domain, :range],
+    band: [:domain, :range, :padding, :padding_inner, :padding_outer, :align, :round],
+    quantile: [:domain, :range],
+    quantize: [:domain, :range],
+    threshold: [:domain, :range],
+    sequential: [:interpolator, :domain, :clamp],
+    diverging: [:interpolator, :domain, :clamp]
   }
+
+  # An option a kind cannot be built without.
+  @required %{sequential: [:interpolator], diverging: [:interpolator]}
 
   @option_table Vocabulary.table(Enum.uniq(Enum.flat_map(Map.values(@options), & &1)))
 
@@ -90,6 +144,52 @@ defmodule Macaw.Draw.Scale do
   @spec radial() :: Radial.t()
   def radial, do: Radial.new()
 
+  @doc "An ordinal scale with no domain and no range (spec/06 §9)."
+  @spec ordinal() :: Ordinal.t()
+  def ordinal, do: Ordinal.new()
+
+  @doc "A band scale with no categories over `[0, 1]` (spec/06 §10)."
+  @spec band() :: Band.t()
+  def band, do: Band.new()
+
+  @doc "A quantize scale over `[0, 1]` with no range (spec/06 §12)."
+  @spec quantize() :: Quantize.t()
+  def quantize, do: Quantize.new()
+
+  @doc "A quantile scale with no samples (spec/06 §11)."
+  @spec quantile() :: Quantile.t()
+  def quantile, do: Quantile.new()
+
+  @doc "A threshold scale with no thresholds (spec/06 §13)."
+  @spec threshold() :: Threshold.t()
+  def threshold, do: Threshold.new()
+
+  @doc "A sequential color scale: `Macaw.Draw.Scale.Color.sequential/1` (spec/06 §14)."
+  @spec sequential(term()) :: {:ok, Color.t()} | error
+  def sequential(interpolator), do: Color.sequential(interpolator)
+
+  @doc "`sequential/1`, answering the scale or raising `Macaw.Draw.Error`."
+  @spec sequential!(term()) :: Color.t()
+  def sequential!(interpolator) do
+    case sequential(interpolator) do
+      {:ok, scale} -> scale
+      {:error, faults} -> raise Macaw.Draw.Error, reason: faults
+    end
+  end
+
+  @doc "A diverging color scale: `Macaw.Draw.Scale.Color.diverging/1` (spec/06 §14)."
+  @spec diverging(term()) :: {:ok, Color.t()} | error
+  def diverging(interpolator), do: Color.diverging(interpolator)
+
+  @doc "`diverging/1`, answering the scale or raising `Macaw.Draw.Error`."
+  @spec diverging!(term()) :: Color.t()
+  def diverging!(interpolator) do
+    case diverging(interpolator) do
+      {:ok, scale} -> scale
+      {:error, faults} -> raise Macaw.Draw.Error, reason: faults
+    end
+  end
+
   @doc "The kinds, in the order of spec/06 §2.1."
   @spec kinds() :: [atom()]
   def kinds, do: @kinds
@@ -106,6 +206,13 @@ defmodule Macaw.Draw.Scale do
   def kind(%Symlog{}), do: :symlog
   def kind(%Time{}), do: :time
   def kind(%Radial{}), do: :radial
+  def kind(%Ordinal{}), do: :ordinal
+  def kind(%Band{}), do: :band
+  def kind(%Quantile{}), do: :quantile
+  def kind(%Quantize{}), do: :quantize
+  def kind(%Threshold{}), do: :threshold
+  def kind(%Color{type: :diverging}), do: :diverging
+  def kind(%Color{}), do: :sequential
   def kind(_scale), do: Check.not_scale()
 
   @doc """
@@ -188,7 +295,9 @@ defmodule Macaw.Draw.Scale do
       Enum.reduce(@options[kind], {constructor(kind), []}, fn option, {scale, faults} ->
         case List.keyfind(opts, option, 0) do
           nil ->
-            {scale, faults}
+            if option in Map.get(@required, kind, []),
+              do: {scale, faults ++ [{[option], :required}]},
+              else: {scale, faults}
 
           {^option, value} ->
             case set(kind, scale, option, value) do
@@ -209,6 +318,13 @@ defmodule Macaw.Draw.Scale do
   defp constructor(:symlog), do: Symlog.new()
   defp constructor(:time), do: Time.new()
   defp constructor(:radial), do: Radial.new()
+  defp constructor(:ordinal), do: Ordinal.new()
+  defp constructor(:band), do: Band.new()
+  defp constructor(:quantile), do: Quantile.new()
+  defp constructor(:quantize), do: Quantize.new()
+  defp constructor(:threshold), do: Threshold.new()
+  defp constructor(:sequential), do: %Color{type: :sequential}
+  defp constructor(:diverging), do: %Color{type: :diverging, domain: [0, 0.5, 1]}
 
   defp set(_kind, scale, :domain, value), do: domain(scale, value)
   defp set(_kind, scale, :range, value), do: range(scale, value)
@@ -219,6 +335,13 @@ defmodule Macaw.Draw.Scale do
   defp set(:power, scale, :exponent, e), do: Power.exponent(scale, e)
   defp set(:symlog, scale, :constant, c), do: Symlog.constant(scale, c)
   defp set(:time, scale, :zone, zone), do: Time.zone(scale, zone)
+  defp set(:ordinal, scale, :unknown, value), do: Ordinal.unknown(scale, value)
+  defp set(:band, scale, :padding, p), do: Band.padding(scale, p)
+  defp set(:band, scale, :padding_inner, p), do: Band.padding_inner(scale, p)
+  defp set(:band, scale, :padding_outer, p), do: Band.padding_outer(scale, p)
+  defp set(:band, scale, :align, a), do: Band.align(scale, a)
+  defp set(:band, scale, :round, round?), do: Band.round(scale, round?)
+  defp set(_color, scale, :interpolator, i), do: Color.range(scale, i)
 
   defp under(option, faults),
     do: Enum.map(faults, fn {path, reason} -> {[option | path], reason} end)

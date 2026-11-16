@@ -179,8 +179,8 @@ defmodule Macaw.Draw.Scale.Symlog do
   @spec padding(t(), number()) :: t() | error
   def padding(%__MODULE__{} = scale, padding) when is_number(padding), do: scale
 
-  def padding(scale, padding),
-    do: Check.types([{scale, {:scale, __MODULE__}}, {padding, :number}])
+  def padding(%__MODULE__{}, _padding), do: Check.bad(:number)
+  def padding(_scale, _padding), do: Check.not_scale()
 
   @doc "`0`: a symlog scale has no bandwidth."
   @impl true
