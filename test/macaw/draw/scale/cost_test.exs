@@ -20,6 +20,7 @@ defmodule Macaw.Draw.Scale.CostTest do
   defp linear, do: Scale.new!(:linear, domain: [0, 1000], range: [0, 700])
 
   # scales-cost-apply
+  @tag verifies: ["spec/06-draw-scales.md#scales-cost-apply"]
   test "apply over a 1,000-category band and ordinal domain costs the reductions of one over 10 within 5%; Linear over 100,000 floats is within 1.1x the bare arithmetic and Time.apply_instants over 100,000 integer instants within 1.2x Linear, in reductions, ms reported beside",
     do: scales_cost_apply()
 

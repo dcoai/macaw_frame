@@ -44,7 +44,7 @@ each slot a fixture's document declares is a slot of the Frame's declarations, a
 - **The role's type is what the field means, the schema's** (visualize spec/14 §7.4, D-153): a `:time` field on a numeric scale, a `:number` on a band, a `:color` field through any scale and a `:point` through anything but a projection are refused when the cell binds the slot, by `Macaw.Component.Slot.check/3`, before any data flows (§1.3), each as `{:invalid_for, type}` at its role, `type` the field's schema type: the one fault name for a scale and type that do not pair, as 02 §7.3 and [09-draw-geo.md](09-draw-geo.md) spell it. visualize found these at application and drew `{:invalid, …}`; here the surface's validation finds them.
 - **What a step makes is not a role.** A field a data step produces (a bin's `x0`, a stack's `y1`, a layout's `x`) is the step's output (macaw_data spec/04 §1.1 `outputs/2`), read by the layer after the step and never asked of the source; only fields a layer reads from the slot's own rows, or that a step reads from them, are roles.
 
-```test:data-slot-roles
+```test:data-slot-roles-rule
 for each first-cut layer kind, a fixture's slot declares exactly the roles its channels read with the requirements of this table; two layers requiring different types of one role are refused at the second's channel; a field only a step produces is no role
 ```
 
@@ -55,7 +55,7 @@ for each first-cut layer kind, a fixture's slot declares exactly the roles its c
 - **A document's contract on a slot's facts** (`requires`, a fact a label reads: a unit, a label, an `order`, declared `values`, visualize spec/14 §7.4, D-136) is checked against the slot's schema by the document type when the Frame compiles (02): the schema is in the context (macaw_component spec/02 §2), so a missing fact is the Frame's `invalid` with the fault at `["sources", slot, "requires", field]` before anything draws.
 - **What this replaces:** visualize's `Visualize.Board.Binding` (the connector's binding, its pools and `check/3`, `check_types/3`) and `Visualize.Board.required_sources/3`. A cell's slot bindings are the binding, the surface's validation is the check, and the page's sources are the pool.
 
-```test:data-binding
+```test:data-binding-rule
 on a test surface, binding a fixture's slot to a source whose schema lacks a role's field, gives it another type or misses its window field is each a validation fault at the cell's slot and role, all at once, and the cell renders invalid with nothing fetched; an unbound window role reads the window field; a document requiring a fact the schema lacks is the Frame's invalid at the slot
 ```
 
@@ -67,7 +67,7 @@ on a test surface, binding a fixture's slot to a source whose schema lacks a rol
 - **The layer kind declares the slots and roles** (04), and **the schema's identity relates them**: a `nodes` slot's declared identity field is what a link's ends name, so a pick on a node and a pick on a table row of the same source write one selection.
 - **A link naming no node** is drawn as no edge and counted in the layer's text-summary contribution, never a raise (04, 11).
 
-```test:data-graphs
+```test:data-graphs-rule
 a hierarchy fixture binds one slot with id and parent roles and draws its tree; a network fixture binds links with source, target and value and an optional nodes slot; without nodes the nodes are the links' distinct ends; a link to a missing node draws no edge and is counted, never raised; a pick on a node carries the node slot's declared identity
 ```
 
@@ -108,7 +108,7 @@ for a line over a frame of 560 by 200 with margins 40 and 20, budget/3 answers 2
 - **`:whole`: a layer whose data steps need every row.** A layer that passes its rows through any step but `filter`, `sort`, `window`, `lttb`, `m4` and a projection — a sum, a bin, a stack, a layout — counts, sums or aligns rows, and a reduced input gives it a different answer, not a coarser picture (visualize spec/15 §8.2, #1081). Such a layer needs every row: its slot's budget is `nil` unless the document declares one (§2.3), and the slot is never reduced (§3.3). **A triangulating step is the exception:** a layer through `delaunay` or `voronoi` asks at most 2,000 rows, unreduced below that and drawn `capped` above it ([04-layer-kinds.md](04-layer-kinds.md) §1.10, 09 §9.2).
 - **What `4 × w` holds:** a reduced line's ink stays where the whole line's is, at most 0.08% lost and 0.03% invented within one device pixel by M4 (visualize D-268); an area's fill is not held on a spiked series, and keeps `4 × w` and M4 because more rows do not buy a truer fill (visualize #1081). These are the raster harness's bounds (14).
 
-```test:data-budget-needs
+```test:data-budget-needs-rule
 each first-cut kind's budget hint is this table's; a layer whose data steps include a sum, a bin, a stack or a layout makes its slot whole, budget nil; filter, sort, window, lttb, m4 and projection do not
 ```
 
@@ -116,7 +116,7 @@ each first-cut kind's budget hint is this table's; a layer whose data steps incl
 
 **A document may say otherwise** with its `budget` key (02; visualize spec/14 §2.10): `n`, a positive integer, is every slot's budget whatever its width; `{:per_px, k}` is `ceil(k × w)` with `w` the widest plot width among the slot's layers, at least 1. **Declared intent wins over the derivation, never over the host's ceiling.** A slot whose layers are `:whole` and whose document declares a budget is asked that budget, and still never reduced by a reducer (§3.3): the source caps it, or the ceiling does.
 
-```test:data-budget-document
+```test:data-budget-document-rule
 a document budget of 300 makes every slot's budget 300 at any size; per_px 2 makes it twice the widest plot width; the host's ceiling still clamps both
 ```
 
@@ -127,7 +127,7 @@ a document budget of 300 makes every slot's budget 300 at any size; per_px 2 mak
 - **The budget holds in every mode** (macaw_component spec/02 §5), evaluated at that mode's size: the declared size before the first measurement, the measured container in live, the print box in print. So the Frame never reduces a delivery itself, as visualize's value did outside live (visualize D-226).
 - **A size that moves a budget refetches** (macaw spec/03 §1.4): after `size/2` the host asks `budget/3` again, and a slot whose budget moved is fetched at the new one. A budget that did not move fetches nothing.
 
-```test:data-budget-host
+```test:data-budget-host-rule
 on a test surface with a ceiling of 1000, a line slot whose budget is 2000 is fetched at 1000 with reduced_by runtime and drawn whole; two Frames over one source are fetched once at the larger budget and each handed its own; in print the budget is the print box's
 ```
 
@@ -135,7 +135,7 @@ on a test surface with a ceiling of 1000, a line slot whose budget is 2000 is fe
 
 **The needs count device pixels** where the host knows them (visualize D-266): `w` is the plot width times the display's pixel ratio, rounded up, so a line in a 500-pixel plot on a 2× display needs `4 × 1000` rows. The contract's context carries no pixel ratio (01 §9), so **until it does, `budget/3` counts CSS pixels, resolution 1**, which is what visualize read before its first push and in every static render; a live display at 2× then draws a line from half the rows its pixels could show, its picture coarser in proportion, never wrong.
 
-```test:data-budget-resolution
+```test:data-budget-resolution-rule
 with the context carrying no ratio, budget/3 counts CSS pixels; given a ratio of 2 through the test hook that stands for the contract addition, the same line slot's budget doubles
 ```
 
@@ -206,7 +206,7 @@ for a three-slot fixture and generated deliveries, handing a pulse's slots in an
 - **Readers:** a layer reads a column through `Macaw.Data.Table`'s column readers and `Macaw.Data.Table.Chunk.instants/4` for a time column, which read the packed buffers as they lie (macaw_data spec/01 §1.1.5); a scale's domain is the chunks' extremes from the cache. **`Table.get/2`, `Table.rows/1` and `Delivery.named_rows/1` are read only at the edges:** an event's row is never read (the wire carries identity, 01 §5.3), and the data table of 11 reads its rows once per drawing at most.
 - **A table sorted by its window field** (`Table.sorted/1`) is read so: its newest reading is its last row, and a window over it is a binary search (macaw_data spec/01 §2.4).
 
-```test:data-delivery-columns
+```test:data-delivery-columns-rule
 a delivery holding a table is held as that very table; a tick of a line, an area and a symbol over a 100,000-row table calls no Table.get/2, Table.rows/1 or Delivery.named_rows/1 (traced) and costs no more reductions than a pinned bound per row; rows that do not pack are a fault at the slot with the drawing kept
 ```
 
@@ -238,7 +238,7 @@ a time scale following the window reads served.window; rows past complete_until 
 
 The layer kinds' channels and the drawing are 04's; this is the data rule they read.
 
-```test:data-gaps
+```test:data-gaps-rule
 a line over readings a minute apart with continuity 90 seconds breaks exactly where two readings are further apart; served resolution of 300 seconds raises the threshold to 300; series break independently; a number window field breaks in its own units; no row is added to the table
 ```
 
@@ -261,7 +261,7 @@ a line over readings a minute apart with continuity 90 seconds breaks exactly wh
 - **A data step is never re-implemented in the frame.** A step a layer's pipeline names that `macaw_data`'s registry holds is run through `Macaw.Data.Operations` by its name, with the node a document writes (macaw_data spec/04 §6: "options are the nodes a design writes"), so a step moves between a document and a derived source unchanged.
 - **A spatial step is never reachable from a derived source.** Each declares what it needs (`needs: [:frame]`, `[:projection]`, `[:text]`, macaw_data spec/04 §1.1), and a derived source has no frame, so its checker refuses it by name (macaw_data spec/04 §6.1).
 
-```test:data-operations-line
+```test:data-operations-line-rule
 every data step of the table, written in a layer's pipeline, runs through Macaw.Data.Operations and answers the table the operation answers on the same node; every spatial step is a registered transform declaring its need, and a derived source's function naming one is refused at its line
 ```
 
@@ -274,7 +274,7 @@ every data step of the table, written in a layer's pipeline, runs through Macaw.
 - **A frame-bound option** (`lttb`'s `n`, `m4`'s `width`) written `"plot"` is the layer's plot width in whole pixels, resolved before the step runs, so a reduction follows the plot when it is resized (macaw_data spec/04 §3.2).
 - **A step's fault over its input is a value** (`{:error, faults}` at the step's index, macaw_data spec/04 §3.1): the value holds it at `["layers", i, "data", j | path]` and draws `invalid` over its held drawing (01 §4.3). No step raises on data.
 
-```test:data-steps
+```test:data-steps-rule
 a pipeline's nodes are checked once at init and a delivery runs none of the checks; a step refusing its input (a window over a column of no time) is a fault at the layer's step path with the drawing kept; m4 with width plot resolves to the layer's plot width
 ```
 
@@ -295,7 +295,7 @@ a pipeline's nodes are checked once at init and a delivery runs none of the chec
 - **Stacking is spatial** (macaw#334 §7): a stacked area or bar stacks its series in the frame's `y` coordinates, in the order and with the offset its layers declare, through `Macaw.Data.Stack`, the one stacking routine of the family (`Macaw.Data.Stack.generate/2`, ported from `Visualize.Shape.Stack`, macaw_data spec/04 §4.8). The layer calls it at draw over its packed columns; it never writes its own. A `stack` step written in a pipeline is still `macaw_data`'s operation and answers the same.
 - **A spatial step's output is a table** (`outputs/2` its columns: a layout's `x`, `y`, `x0`, `y1`, a path), so a data step may follow it and the layer reads it as columns.
 
-```test:data-spatial
+```test:data-spatial-rule
 each spatial member declares its need, is refused without it, and lays out its fixture as the Macaw.Draw layout it calls; a stacked area's baselines equal Macaw.Data.Stack.generate/2's over the same series under every order and offset; two layers over one force graph read one simulation
 ```
 
@@ -307,7 +307,7 @@ each spatial member declares its need, is refused without it, and lays out its f
 - **How it is bounded:** after each delivery, `Cache.prune/2` given the slot's table drops the parts of chunks that left it; compaction keeps every part, since it changes no digest.
 - **It is carried across a re-layout** (01 §3.4), since a part depends on a chunk and the context it resolved under, not on the plot.
 
-```test:data-cache
+```test:data-cache-rule
 over a 50,000-row holding with one chunk appended per delivery, each delivery reuses every unchanged chunk's part and computes only the new chunk's, its layers' rows equal a run without a cache, and the cache holds no part of a chunk that left the table; a resize keeps the parts
 ```
 
@@ -318,7 +318,7 @@ over a 50,000-row holding with one chunk appended per delivery, each delivery re
 - **Joined fields** (a per-identity source's output on its input's rows, `"<id>.<field>"`, macaw_data spec/02 §1.4) are fields of the slot's schema like any other, which a layer's style or `choose` reads by name (visualize spec/15 §14.7).
 - **What this replaces:** visualize's virtual sources (`Visualize.VirtualSource`, run by `Visualize.VirtualSource.Engine` in the board process) and their context's variables (visualize D-228, D-229).
 
-```test:data-derived
+```test:data-derived-rule
 a slot bound to a derived source draws its output; two Frames over one derived source cost one evaluation per pulse; a joined field is styled by name; a derived source whose function reads a variable is refused by its checker
 ```
 
@@ -334,7 +334,7 @@ a slot bound to a derived source draws its output; two Frames over one derived s
 - **Rapid brushes are coalesced by the page's pulse**, debounced and ranked (macaw spec/03 §6), not by a Frame: visualize's board debounce (`debounce:`, visualize spec/15 §13.1) is the DAG's.
 - **Clearing a band changes nothing:** a click on the plot is a brush too small to keep, and must not throw away a window a person chose (visualize spec/15 §13.1). **A double-click is the deliberate reset:** it emits `"reset"`, `value: nil`, which clears `window` by macaw's rule (03 §5.3); a page control may also reset the window by a cell action on its own state (macaw spec/03 §1.7, `moved`).
 
-```test:data-brush
+```test:data-brush-rule
 on a test surface of two Frames over time sources, a brush event on one writes window and both Frames' time slots are re-fetched for the band and drawn from it; a band under five pixels emits nothing; a Frame over a category-only source is neither fetched nor redrawn
 ```
 
@@ -344,7 +344,7 @@ on a test surface of two Frames over time sources, a brush event on one writes w
 - **A pick that names nothing** (a row with no declared identity) writes nothing (01 §5.3).
 - **Escape, or a click on no item, emits `"pick"` with identity `nil` and value `[]`**, a pick of nothing, which writes nothing by itself; a placement maps it to clearing the selection (`set: "selection", value: {event: identity}`), so the page decides whether a background click clears.
 
-```test:data-pick
+```test:data-pick-rule
 on a test surface of a Frame and the built-in table over one source with a declared identity, a pick on a datum writes selection with that identity, and the table renders the row selected; a pick of nothing mapped by a cell action clears it
 ```
 
@@ -352,7 +352,7 @@ on a test surface of a Frame and the built-in table over one source with a decla
 
 **A zoom is a client transform until it needs more detail** (01 §5.3): within the served window, at a span of at least half of it, the drawn rows already hold what the zoomed plot shows, and the client scales what it drew. Past that — a span under half, or reaching outside the served window — the hook emits `"zoom"`, `value: %{from, to}`, which writes `window` as a brush does, and the slots are fetched at their budgets for the narrower window: a narrower window is served at a finer resolution, so the zoomed plot draws real detail rather than stretched pixels.
 
-```test:data-zoom
+```test:data-zoom-rule
 a zoom to 60% of the served span emits nothing and redraws on the client; a zoom to 40% emits zoom with the domain, writes window, and the slot is re-fetched at its budget over the narrower window
 ```
 
@@ -362,7 +362,7 @@ a zoom to 60% of the served span emits nothing and redraws on the client; a zoom
 - **Until the standard `window` takes a box** (01 §9), the Frame declares no `window` write for it, and a placement maps `"view"` to a declared state source the slot's request param is bound to, so a map still fetches what it shows.
 - **Tiles are assets, never data:** a basemap follows the viewport through its proxy route (10), never a slot.
 
-```test:data-pan
+```test:data-pan-rule
 a view event carries the viewport's box, across the antimeridian too; mapped by a cell action to a state bound into the request, the point slot is fetched for the box and the tiles follow without a fetch of data
 ```
 
@@ -372,7 +372,7 @@ a view event carries the viewport's box, across the antimeridian too; mapped by 
 - **A value that changes while the page runs is a state source** (macaw_data spec/02 §2.3): a panel's bounds, a threshold a slider moves, the series a legend hides. A Frame reads it through a bound parameter or variable (01 §5.4) or a slot bound to the state, and a control writes it through an event and a cell action.
 - **What this replaces:** visualize's interaction holder (`Visualize.Interaction`: its selection, window, variables and links), the board's shared state on its process (visualize spec/15 §13), and board and cell variables (visualize spec/15 §5).
 
-```test:data-linking
+```test:data-linking-rule
 a Frame's value holds no reference to another instance, and two Frames on one surface share a selection only through Macaw.State; a threshold bound to a state source moves a rule layer when a control's event sets the state
 ```
 
@@ -392,7 +392,7 @@ a Frame's value holds no reference to another instance, and two Frames on one su
 - **The selection is never applied to a fetch by the Frame.** A page that wants a filtered fetch binds a request param to the state (macaw spec/03 §1.4).
 - **Until the core hands the selection to cells** (macaw spec/03 §1.7, 01 §9), a Frame draws none.
 
-```test:data-selection
+```test:data-selection-rule
 handed a single-field selection, rows whose field holds the value draw selected and the rest muted; a composite selection is held only by rows holding every field; a linked field holds it as the canonical one does; a selection no row holds leaves the drawing byte for byte as before; the state column is computed from the packed columns without Table.get/2
 ```
 
@@ -414,7 +414,7 @@ handed a single-field selection, rows whose field holds the value draw selected 
 
 A change of any is a new context; the host initializes the value again (01 §9's carry).
 
-```test:data-preferences
+```test:data-preferences-rule
 a time axis with no zone of its own labels in the context's zone, one naming its own keeps it, and the rows stay UTC; a latency in milliseconds is shown in the context's unit system
 ```
 
@@ -430,7 +430,7 @@ a time axis with no zone of its own labels in the context's zone, one naming its
 
 **A frame with a viewport** (a scale windowed to the newest span of its slot's data, 02, 03; visualize spec/14 §12.5) reads the window field's newest reading from the packed column — the last row of a table sorted by it (§4.2) — and the rows inside the span by a binary search over the sorted chunks, so its cost follows the chunks the span touches, not the rows held. **A 16× window adds under 60,000 reductions to a delivery** of a viewport chart against the same chart over its plain window (macaw#334 §9, macaw_data#294), pinned in 12 with the milliseconds reported beside it.
 
-```test:data-viewport
+```test:data-viewport-rule
 a viewport line over a holding 16 times its span costs at most 60,000 reductions more per delivery than over a holding of its span alone, reported with milliseconds; reading the newest reading touches the last chunk only
 ```
 
@@ -442,7 +442,7 @@ The data path of a Frame is held to visualize's measured budgets (visualize spec
 - **packed columns:** no per-row read on a delivery's path (§4.2);
 - **parity:** the same designs on the same data cost no more through `macaw_frame` than through visualize (12).
 
-```test:data-carried-budgets
+```test:data-carried-budgets-rule
 over the parity fixtures, a delivery compiles nothing at an unchanged size and schema, and the 2,500-item grid's move stays under 100 ms of server work and 200 KB of changed dynamics, measured as 12 says
 ```
 

@@ -84,6 +84,7 @@ defmodule Macaw.Draw.PurityTest do
     do: Enum.any?(list, fn {lm, lf} -> lm == m and lf in [nil, f] end)
 
   # scales-draw-pure
+  @tag verifies: ["spec/06-draw-scales.md#scales-draw-pure"]
   test "a scan of every Macaw.Draw module's remote calls finds none outside Macaw.Draw, Macaw.Layers, Macaw.Data, Elixir's standard library and Erlang's, and none to the process dictionary, :rand's implicit state, ETS, :persistent_term, Application or the system clock; Port and System.find_executable appear in Macaw.Draw.Render.Raster alone",
     do: scales_draw_pure()
 

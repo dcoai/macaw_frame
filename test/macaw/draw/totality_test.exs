@@ -283,6 +283,27 @@ defmodule Macaw.Draw.TotalityTest do
   end
 
   # scales-errors-values
+  @tag verifies: [
+         "spec/06-draw-scales.md#scales-errors-values",
+         "spec/06-draw-scales.md#scales-axis-render",
+         "spec/06-draw-scales.md#scales-axis-setters",
+         "spec/06-draw-scales.md#scales-facade-functions",
+         "spec/06-draw-scales.md#scales-families",
+         "spec/06-draw-scales.md#scales-formats-functions",
+         "spec/06-draw-scales.md#scales-quantity-functions",
+         "spec/06-draw-scales.md#scales-band",
+         "spec/06-draw-scales.md#scales-linear",
+         "spec/06-draw-scales.md#scales-log",
+         "spec/06-draw-scales.md#scales-ordinal",
+         "spec/06-draw-scales.md#scales-power",
+         "spec/06-draw-scales.md#scales-quantile",
+         "spec/06-draw-scales.md#scales-quantity",
+         "spec/06-draw-scales.md#scales-quantize",
+         "spec/06-draw-scales.md#scales-radial",
+         "spec/06-draw-scales.md#scales-symlog",
+         "spec/06-draw-scales.md#scales-threshold",
+         "spec/06-draw-scales.md#scales-time"
+       ]
   test "over generated arguments of the right types, every refusable setter and constructor of every scale answers {:ok, scale} or {:error, faults} and never raises, its ! twin raising Macaw.Draw.Error with exactly those faults; apply/2 of every scale over generated terms answers a number, a range element or nil and never raises; every public function of every Macaw.Draw module, given a generated term of the wrong type in each argument position, answers {:error, faults} with a type fault at that position and never raises",
     do: scales_errors_values()
 

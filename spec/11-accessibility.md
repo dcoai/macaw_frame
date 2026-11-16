@@ -25,7 +25,7 @@ This file is visualize's accessibility (visualize spec/14 §21, #546, #557–#56
 
 **Keyboard reach needs a socket** (visualize #943): a reader's moves are answered by the server (§5). A Frame rendered without one, or in the neutral mode, has no keyboard navigation, and its summary and data table remain the accessible path. A raster (PNG) carries no text of its own: a host that shows one shows the summary beside it as its alternative text, `Macaw.Frame.Summary.text/1`.
 
-```test:a11y-socketless
+```test:a11y-socketless-rule
 a Frame rendered :socketless holds its accessible root with the summary in its description and the hidden data table, and declares no keyboard hook; the same Frame live adds the keyboard hook
 ```
 
@@ -40,7 +40,7 @@ a Frame rendered :socketless holds its accessible root with the summary in its d
 - **It is re-derived on each realization** that changes its rows, its domains or its extremes, and never on a hover or a move: a delivery re-maps one slot and the summary of the next render reads it ([05-data-and-state](05-data-and-state.md)).
 - **Its values are written as their axes write them** (§2.4), in the viewer's unit system and zone, read from the context's preferences ([macaw_component 02 §2](https://github.com/dcoai/macaw_component/blob/main/spec/02-rendering.md)).
 
-```test:a11y-summary-what
+```test:a11y-summary-what-rule
 a Frame with no meta.name is named by its kind; a delivery that moves the maximum changes the summary's extremes on the next render; the summary of a design with a registered test kind uses that kind's contribution
 ```
 
@@ -61,7 +61,7 @@ Each layer kind contributes to the summary through its kind module's `summary/3`
 
 **The kind is the first rule that holds:** a `"geographic"` model is a `"map"`; a data layer whose kind contributes `"gauge"` (the needle) makes a gauge; a layout step's phrase; in a `"polar"` model the first data layer's polar phrase (`"radar chart"`, `"radial bar chart"`); the first data layer's phrase; otherwise `"chart"`.
 
-```test:a11y-contribution
+```test:a11y-contribution-rule
 an area layer over a stack step is a stacked area chart; a treemap step names a treemap; a polar line is a radar chart; a frame whose only layers are auxiliary is a chart; every first-cut kind answers its contribution
 ```
 
@@ -73,7 +73,7 @@ an area layer over a stack step is a stacked area chart; a treemap step names a 
 - **The extremes** are one highest and one lowest per value the Frame draws, with where each is; layers that draw the same value name through the same scale are one value. A value of one row says that row alone.
 - **The panels** of a `"facet"` model are counted with the field they are by (`4 panels by host`).
 
-```test:a11y-summary-parts
+```test:a11y-summary-parts-rule
 a two-series line names both series in order, its bottom axis from its least to greatest time, its left axis's title from the bound field's schema label, and one highest and one lowest y with their x; a 26-category band axis says 26 categories with the first and last
 ```
 
@@ -85,7 +85,7 @@ A value is written **as its axis writes it**, to four significant digits rather 
 - a value with no axis, and anything not a number, as plain text;
 - **a category value is written by its declared name** where the slot's schema gives one (the `names` fact, [02-document](02-document.md) §7.3), so the summary, the data table, the readout and the legend name a value alike.
 
-```test:a11y-values
+```test:a11y-values-rule
 an extreme of 1,234.5678 on an axis in ms under :metric reads 1.235 s; a time extreme reads in the context's zone; a category value with a declared name reads by its name in the summary, the table and the readout
 ```
 
@@ -93,7 +93,7 @@ an extreme of 1,234.5678 on an axis in ms under :metric reads 1.235 s; a time ex
 
 `text/1` writes, in order: the kind with its series — `Line chart, 1 series (y) of 51 points.`, `Line chart, 4 series: a, b, c and d.` (ten at most, then `and n more`), `Map, 127 shapes.` — then one per axis — `Bottom axis x, from 0 to 50.`, `Left axis day, 7 categories: Mon, …`, in a polar model `Angle axis` and `Radius axis` — then one per extreme — `Highest y 101 at x 41; lowest y 15.96 at x 50.` A design of several frames says each frame's name first (`History: Area chart, …`). The words are English; a host that needs another language supplies its own text through the root's `summary:` option (§3).
 
-```test:a11y-sentences
+```test:a11y-sentences-rule
 text/1 of a fixture line chart is exactly "Line chart, 1 series (y) of 51 points. Bottom axis x, from 0 to 50. Left axis y, from 15.96 to 101. Highest y 101 at x 41; lowest y 15.96 at x 50."
 ```
 
@@ -106,7 +106,7 @@ The element that stands for the Frame says its name and its description (visuali
 - **Options** of the render: `title:`, `description:` and `summary:` (`true` by default; a string replaces the generated text; `false` leaves the design's description alone), so a host may speak another language.
 - **Visually hidden** text is hidden by a class of the Frame's generated stylesheet, never a `style` attribute ([macaw_component 02 §5](https://github.com/dcoai/macaw_component/blob/main/spec/02-rendering.md)).
 
-```test:a11y-root
+```test:a11y-root-rule
 an SVG Frame's root is role img with aria-label the name and aria-describedby its desc holding the description and summary, and has no title child; a canvas Frame's container is the one role img element and its layers are aria-hidden; two instances of one design have different description ids
 ```
 
@@ -121,7 +121,7 @@ an SVG Frame's root is role img with aria-label the name and aria-describedby it
 - **It reads the delivery's packed columns**, never rows through `Table.get/2`, and holds at most `limit:` rows a table (`1000` by default).
 - Options: `hidden:` (default `true`), `caption:`, `limit:`.
 
-```test:a11y-table
+```test:a11y-table-rule
 a two-layer Frame's table is two tables beside the root, each captioned with its slot, headed by schema labels, its values written as the summary writes them; a 5,000-row layer's table holds 1,000 rows and says so in its caption; table/2 reads no row through Table.get/2
 ```
 
@@ -136,7 +136,7 @@ The points are, per series in the summary's order (§2.3), the rows of the data 
 - **A point's readout** is `<series>, <i> of <n>: <where>, <value name> <value>` — `y, 3 of 51: x 2, y 54.3` — every value written as §2.4 writes it.
 - **A point's position** is the center of what it draws in the Frame's own pixels: its `x` and `y` through the frame's scales (the middle of `x0` and `x1` and `y1` for a bar), moved by the margin. A point in a polar or geographic model, or one whose channels do not place it, has no position: it is read and not marked.
 
-```test:a11y-points
+```test:a11y-points-rule
 a 50,000-row line has 50,000 points and the 3rd reads "y, 3 of 50000: x …, y …"; a point in a polar Frame has no position and is still read
 ```
 
@@ -144,7 +144,7 @@ a 50,000-row line has 50,000 points and the 3rd reads "y, 3 of 50000: x …, y �
 
 A data layer that draws no number — a grid of states, a status strip, a row of glyphs — is reached by its rows' **identity**: the slot's declared identity, never an inferred one, since a pick never infers ([01-components](01-components.md) §5.3; visualize #765, D-198 inferred one, which is not carried over). A slot that declares none is read by the layer's tooltip fields alone. Its rows are a series of their own, named by the layer's `id`, else its slot, else its kind, every row in data order. Each point's position is the center of what it draws; its readout is `<series>, <i> of <n>: <identity>, <tooltip>`, the identity as `field value` (a composite's fields in name order) followed by the layer's tooltip template with the row's fields in it, trimmed — `cells, 41 of 81: col 4, row 4, hidden`.
 
-```test:a11y-identity
+```test:a11y-identity-rule
 a band × band grid of states with a declared identity is one series named by the layer's id, each readout naming its cell's identity and its tooltip text
 ```
 
@@ -152,7 +152,7 @@ a band × band grid of states with a declared identity is one series named by th
 
 A series whose layer places both axes on band scales in a cartesian model is a **grid**: each point carries its cell, its column among the series' distinct x positions and its row among its distinct y positions, and the arrows move by column and row (§5.6). **A point of a layer that declares an event carries its key** — the event, the layer's position and the item's key in the drawing, which the reach uses to find the element and never sends — and Enter on it is that click: it emits what a click on the element emits, the row's declared identity and declared fields, never an ordinal ([01-components](01-components.md) §5.3, [02-document](02-document.md) §5.6).
 
-```test:a11y-grid
+```test:a11y-grid-rule
 in a 9×9 band grid ArrowRight moves to the next cell of the row skipping empty cells and stays at the edge; Enter on a point of a layer with event "cell_click" emits the event a click on that cell emits
 ```
 
@@ -188,7 +188,7 @@ in a 9×9 band grid ArrowRight moves to the next cell of the row skipping empty 
 
 **Its cost is bounded** ([12-performance](12-performance.md)): over a 50,000-row line, indexing reads each row's value once (visualize measured 168k reductions), an answer is about 0.9k reductions wherever the point is, and finding a row again about 5k. **A Frame indexes its reach only while its keyboard is armed**: the hook arms it on focus and disarms it on blur (§5.6), so a page of Frames pays nothing for points nobody reads, and an armed reach follows each realization by `find/2`.
 
-```test:a11y-reach
+```test:a11y-reach-rule
 over a 50,000-row line, new/2 builds no point, point/2 builds one, move/3 of [:next, :next, :last] lands where three key presses would, find/2 follows a row into a reach with ten more rows, and nearest/2 snaps as the crosshair does; an unarmed Frame holds no reach
 ```
 
@@ -200,7 +200,7 @@ indexing a 50,000-row series stays within the reductions bound 12-performance pi
 
 A point's position is the pixels the drawing places its item at, so a realization that draws the Frame and answers the keyboard places each item once (visualize #811, #1064, D-202): `Macaw.Frame.Placements` holds, for every data layer the keyboard reads in a cartesian model, the layer, its rows and each row's pixels, made as the layer is drawn, and the reach reads positions from it by index. A reader uses an entry only for the same layer over the same rows, and places anything else itself (a facet's panels, a polar model, a layer drawn on the canvas this frame), so the placement is a saving and never a different answer.
 
-```test:a11y-placements
+```test:a11y-placements-rule
 a realization that draws a 2,500-cell grid and answers a keyboard move places each cell once; the points read through the placements equal the points placed again
 ```
 
@@ -217,7 +217,7 @@ a realization that draws a 2,500-cell grid and answers a keyboard move places ea
 - **Arming:** the hook sends the `arm` request on focus and `disarm` on blur, and the Frame indexes its reach only while armed (§5.4).
 - **Selection is state.** A pick writes the `selection` state source when the design declares `pick` ([02-document](02-document.md) §2.8), through an event the host applies, as a pointer's pick does; Enter on a keyed point emits that layer's event as a click does.
 
-```test:a11y-hook
+```test:a11y-hook-rule
 the hook sends key requests with joined moves while a request is in flight and applies only the newest answer; request/1 refuses a payload with an unknown move string and makes no atom; Enter on a keyed point emits the layer's event with the identity and declared fields a click sends, and no ordinal
 ```
 
@@ -231,7 +231,7 @@ the hook sends key requests with joined moves while a request is in flight and a
 - **It renders no live region** and sets no `aria-live` on any of its own elements.
 - **The neutral mode has no announcer**: no hook runs, and the summary and the table are the reading.
 
-```test:a11y-announcer
+```test:a11y-announcer-rule
 a Frame declares announces ["point"] and renders it as data-mw-announces; focusing it requests the counts and moving requests the readout through the client's announce under the name point; the Frame's markup holds no aria-live element
 ```
 
@@ -242,7 +242,7 @@ A reader who asks the system for less motion (`prefers-reduced-motion: reduce`) 
 - **A style's motion** — transitions, animations, enter and exit ([02-document](02-document.md) §3.10–§3.12) — runs in the browser and is stopped there: the Frame's generated stylesheet ends with `prefers-reduced-motion: reduce` rules that make every transition instant and stop every animation and entrance, `!important` so no design beats them; the exit hook plays no exit, and the canvas hooks read the media query at each draw and move nothing while it matches. **A design cannot turn this off.**
 - **Server easing** — a scale's or a layer's `transition` drawn over successive frames — exists only once the contract carries an easing clock ([01-components](01-components.md) §3.6, §9); until then all motion is the client's and the rule above stops it. Once it exists, it is eased with a duration of `0` under `motion: :reduce`, its states kept so turning motion back on eases on from where the Frame stands. The page's reduced-motion preference reaches the Frame as the context's `motion:` (`:full` or `:reduce`), a contract addition ([01-components](01-components.md) §9); a viewport's scroll is not easing and scrolls under either.
 
-```test:a11y-motion
+```test:a11y-motion-rule
 the generated stylesheet of a Frame with a transition and an animation holds the reduced-motion rules with !important; under motion: :reduce a moving domain draws its target on the tick it changes and resumes easing when motion returns to :full
 ```
 
@@ -262,7 +262,7 @@ A role is a meaning, and its color one way of saying it. **Each role carries a c
 
 **A layer draws them through the role its datum has**: a field binding on a marker's `shape` or a stroke's `dash` reads the field and passes it through the layer's color scale; a reading the scale maps to a role draws that role's glyph or dash, any other reading the key's own value, and on a shape a reading that is neither a circle ([02-document](02-document.md) §3.2). In a polar model a symbol keeps its glyph at its bent point. Under forced colors the theme's stylesheet maps the furniture to the user's palette, and a role still reads by its dash and glyph (macaw_layers 04 §6).
 
-```test:a11y-cues
+```test:a11y-cues-rule
 a symbol layer with marker shape {:field, "zone"} through an ordinal color scale onto good, warning and bad draws a circle, a triangle and a cross; a stroke dash bound the same way draws the roles' dashes; a polar symbol keeps its glyph
 ```
 
@@ -270,7 +270,7 @@ a symbol layer with marker shape {:field, "zone"} through an ordinal color scale
 
 A data color — a `:color` field, or a schema's value color — is shown only with a non-color cue (a glyph, a label or a dash) and under a contrast guard (macaw_layers 04 §4; visualize D-233): `Macaw.Layers.Theme.data_color/2` answers the literal where it reaches 3:1 against the theme's background, else a fault the Frame reports in its compiled value's faults and draws the theme's neutral in its place. A layer kind that draws a data color declares the cue it draws beside it ([04-layer-kinds](04-layer-kinds.md)), which the layer kit checks.
 
-```test:a11y-data-colors
+```test:a11y-data-colors-rule
 a rect layer coloring by a :color field whose value is under 3:1 on the background draws neutral and reports the fault at the layer; the kit refuses a kind that draws a data color with no declared cue
 ```
 
@@ -281,7 +281,7 @@ What a feed declares about its values is read, never repeated (visualize #643, #
 - **Declared measures** (a field's `unit`, `quantity` and `label`) title an axis and write its values, so a reader hears `request time, 0.4 s`, not `latency 0.4`.
 - **Coverage.** A mapping by a field — a style chosen by a field's value, a choice of glyph by a field's value — must cover every value the field declares ([02-document](02-document.md) §7.3, `{:uncovered, field, missing}`). A value with nothing to draw would have no cue at all; coverage is what guarantees every declared state reads beyond hue.
 
-```test:a11y-coverage
+```test:a11y-coverage-rule
 a status strip whose style mapping covers ok and warning but the schema also declares down is {:uncovered, "state", ["down"]}; with a declared name "Degraded" for "degraded", the summary, the table and the readout say Degraded
 ```
 
@@ -294,7 +294,7 @@ A registered layer kind ([04-layer-kinds](04-layer-kinds.md)) passes the layer k
 - **declares the cue** beside any data color it draws (§8.2);
 - **carries its items' keys** where its layer declares an event, so Enter is a click (§5.3).
 
-```test:a11y-kind-contract
+```test:a11y-kind-contract-rule
 the layer kit fails a test kind that answers no summary contribution, and passes every first-cut kind's fixtures on all five checks
 ```
 
@@ -313,7 +313,7 @@ the layer kit fails a test kind that answers no summary contribution, and passes
 | `Macaw.Frame.Keyboard.answer/3` | `answer(reach, seq, at)`: `%{seq, at, point, series, points}` |
 | `Macaw.Frame.Keyboard.payload/1` | the answer as the hook reads it |
 
-```test:a11y-functions
+```test:a11y-functions-rule
 every function of the table answers its documented shape for a fixture Frame and never raises on generated malformed input
 ```
 

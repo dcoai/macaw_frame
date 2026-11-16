@@ -15,6 +15,7 @@ defmodule Macaw.Draw.Scale.BandTest do
   end
 
   # scales-band-math
+  @tag verifies: ["spec/06-draw-scales.md#scales-band-math-rule"]
   test "bands follow d3's rescale for every padding, align and round, a descending range reversing the order with positive step and bandwidth; an empty domain places nothing; a padding out of its bounds is a fault; apply over a 1,000-category domain costs the reductions of one over 10, a repeated category keeps its first slot and 1 finds 1.0",
     do: scales_band_math()
 

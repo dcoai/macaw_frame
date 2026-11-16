@@ -22,6 +22,7 @@ defmodule Macaw.Draw.TicksTest do
   defp same?(_ours, _theirs), do: false
 
   # scales-ticks-nice
+  @tag verifies: ["spec/06-draw-scales.md#scales-ticks-nice"]
   test "ticks/3 picks the 1-2-5-10 step by d3's thresholds and answers whole numbers of steps inside the span with no rounding pass (0.3, never 0.30000000000000004), [] when none lies inside, [start] for a zero span and descending values for a reversed one; a count between 0.5 and 2 that finds none retries with twice the count",
     do: scales_ticks_nice()
 
@@ -48,6 +49,7 @@ defmodule Macaw.Draw.TicksTest do
   end
 
   # scales-ticks-golden
+  @tag verifies: ["spec/06-draw-scales.md#scales-ticks-golden"]
   test "Ticks.ticks/3, Ticks.nice/3, Linear.ticks/2, Linear.nice/1 and Log.ticks/2 equal every row of the d3 golden copied from visualize's ticks_golden.jsonl, hand-picked and seeded random domains and counts alike; nice settles within ten passes or answers the span unchanged, and keeps a descending span descending",
     do: scales_ticks_golden()
 
@@ -108,6 +110,7 @@ defmodule Macaw.Draw.TicksTest do
   end
 
   # scales-counts-hint
+  @tag verifies: ["spec/06-draw-scales.md#scales-counts-hint"]
   test "a count of 0 or a negative count gives the ticks of count 1 on every continuous scale and from Ticks.ticks/3; a positive fractional count follows d3's rule; Radial.ticks/2 gives [] below 1",
     do: scales_counts_hint()
 
@@ -143,6 +146,7 @@ defmodule Macaw.Draw.TicksTest do
   end
 
   # scales-ticks-one-rule
+  @tag verifies: ["spec/06-draw-scales.md#scales-ticks-one-rule"]
   test "a scan of Macaw.Draw finds the step thresholds only in Macaw.Draw.Ticks; Time's year step for 24 years at count 10 is 2 and for three centuries 20, each equal to Ticks.step(0, span_years, count)",
     do: scales_ticks_one_rule()
 

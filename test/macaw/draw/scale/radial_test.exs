@@ -7,6 +7,7 @@ defmodule Macaw.Draw.Scale.RadialTest do
   @tau 2 * :math.pi()
 
   # scales-radial
+  @tag verifies: ["spec/06-draw-scales.md#scales-radial-rule"]
   test "a radial scale maps linearly to radians clockwise from 12 o'clock, clamps when asked; its ticks are exactly count divisions, the end omitted on a full turn and kept on a partial one, [] below 1; nice is identity",
     do: scales_radial()
 

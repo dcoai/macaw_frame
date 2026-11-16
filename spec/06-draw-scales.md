@@ -332,7 +332,7 @@ The transform is `S(x) = sign(x) · ln(1 + |x| / c)`, inverse `S⁻¹(y) = sign(
 - **`nice/1`:** `Linear.nice/1`'s domain.
 - **`ticks/2`** (count `n`): with `lo = min(d0, d1)` and `hi = max(d0, d1)`, the ascending, de-duplicated union of: negated decades `−c · 10^k` for `k` in `0, s, 2s, … ≤ ⌈log10(−lo / c)⌉` (only when `lo < 0`); `0` when `lo ≤ 0 ≤ hi`; and decades `c · 10^k` for `k` up to `⌈log10(hi / c)⌉` (only when `hi > 0`), every candidate filtered to `[lo, hi]`. The stride is `s = max(1, ⌊⌈log10(bound / c)⌉ / n⌋)`. The decades start at `c`, where the log region begins; with `c = 1` they are the powers of ten. A domain that contains no decade yields `[]`.
 
-```test:scales-symlog
+```test:scales-symlog-rule
 symlog maps and inverts through its transform with zero and negatives in the domain; its ticks are the signed decades of the constant and zero, strided to about the count; a constant at or below zero is refused
 ```
 
@@ -365,7 +365,7 @@ Any other value applies to `nil` (visualize D-306). `invert/2`, `ticks/2` and `n
 
 **A column maps in one call.** `apply_instants(scale, instants)` maps a list of integer microseconds, `nil` where a reading is missing, to a list of positions and `nil`s, each exactly `apply/2` of that instant, the domain's ends reduced once for the list rather than once per value (visualize's `apply_instants/2`, D-262, without its flooring). It is not part of the protocol: it is what a layer's channel reads a packed time column through ([04-layer-kinds.md](04-layer-kinds.md)).
 
-```test:scales-time-values
+```test:scales-time-values-rule
 DateTime, NaiveDateTime, Date and integer microseconds reduce to the same Unix microseconds for the same instant and map alike; two instants 400 ms apart map to distinct positions; any other value applies to nil; invert, ticks and nice answer DateTime in the scale's zone, UTC without one, invert at microsecond precision
 ```
 
@@ -424,7 +424,7 @@ the interval is the bracketing row closer in ratio, {:second, 1} below a second 
 
 `local(scale, value)` is a value as the scale shows it: a time value reduced as §8.2 says and shifted to the zone, or the value itself when the scale has none. An axis that formats explicit tick values passes them through it, so its labels read local time like the ticks it computes (§18.1).
 
-```test:scales-time-zone
+```test:scales-time-zone-rule
 a zoned scale applies exactly as the unzoned one; its hour ticks follow local hours across both DST transitions and in half-hour zones, its day ticks fall on local midnights with 23- and 25-hour days, nice extends to local boundaries, invert answers a DateTime in the zone; an unknown name and a UTC-only database are faults naming the zone, never a fallback to UTC
 ```
 
@@ -463,7 +463,7 @@ a zoned scale applies exactly as the unzoned one; its hour ticks follow local ho
 
 **The lookup is a map, built once.** `domain/2` stores, beside the list, each category's first index in a map keyed by the category (an integral float keyed as its integer, as `==` equates them), and a second map keyed by `Macaw.Layers.Names.category/1` of each category for the spelling match, so `apply/2` costs two map reads at most whatever the domain's length, as `Band`'s does (§10.3). visualize's ordinal searched the list linearly per call, twice on a miss.
 
-```test:scales-ordinal
+```test:scales-ordinal-rule
 apply finds the first equal domain element and cycles the range; an absent value and an empty range give unknown; ticks are the domain; 1 finds 1.0; apply over a 1,000-category domain costs the reductions of one over 10
 ```
 
@@ -516,7 +516,7 @@ d3-scale's `rescale` (visualize spec/03 §9.3, D-17). With `n = length(domain)`,
 
 **`apply/2`, `bandwidth/1` and `step/1` cost the same whatever the domain's length** (visualize #809): `apply/2` reads the category's slot from `slots` and answers `start + slot · step`; nothing of the domain is walked and nothing of the layout recomputed per call. A category repeated in the domain keeps its first index's slot, and categories equal by `==` are one category: an integral float is looked up as its integer, so `1` finds `1.0` and `-0.0` finds `0`. `apply/2` answers `nil` for a value not in the domain. `ticks/2` is the domain; `invert/2` is `nil`; `nice/1` and `clamp/2` are identity. Under `round?` the rounded start plus the rounded bandwidth may overshoot the range by under one unit, as in d3.
 
-```test:scales-band-math
+```test:scales-band-math-rule
 bands follow d3's rescale for every padding, align and round, a descending range reversing the order with positive step and bandwidth; an empty domain places nothing; a padding out of its bounds is a fault; apply over a 1,000-category domain costs the reductions of one over 10, a repeated category keeps its first slot and 1 finds 1.0
 ```
 
@@ -552,7 +552,7 @@ bands follow d3's rescale for every padding, align and round, a descending range
 - **`invert_extent/2`:** `nil` when the domain or range is empty or the value is not in the range; otherwise `{lo, hi}`, `lo` the first sample (bucket 0) or `t_{k−1}`, `hi` the last sample (last bucket) or `t_k`.
 - `quantiles/1` is the thresholds; `ticks/2` the same (count ignored). `invert/2` is `nil`; `nice/1`, `padding/2`, `clamp/2` identity; `bandwidth/1` `0`.
 
-```test:scales-quantile
+```test:scales-quantile-rule
 thresholds are the interior quantiles by linear interpolation; apply counts thresholds at or below the value; invert_extent gives the sample bounds of a bucket and nil for an element not in the range; a non-number sample is a fault at its index
 ```
 
@@ -587,7 +587,7 @@ With `n = length(range)` and `step = (d1 − d0) / n` (visualize spec/03 §11.2)
 - **`thresholds/1`:** `[]` for an empty or one-element range; else `d0 + k·step` for `k` in `1 … n−1`.
 - **`bucket_count/1`** is `length(range)`.
 
-```test:scales-quantize
+```test:scales-quantize-rule
 apply buckets uniformly and always clamps; thresholds are the n−1 interior boundaries, [] for fewer than two elements; invert_extent gives a bucket's sub-interval
 ```
 
@@ -621,7 +621,7 @@ apply buckets uniformly and always clamps; thresholds are the n−1 interior bou
 - **`thresholds/1`** is the domain.
 - **`copy_with_domain/3`** (`scale, data, n`; `n` read as at least 1, §1.4) sorts the numbers of `data` and sets the domain to the de-duplicated values at indices `⌊i · len / (n + 1)⌋` (capped at `len − 1`) for `i` in `1 … n`; `[]` for empty data. The range is untouched. A non-number in `data` is `{[i], {:type, :number}}`.
 
-```test:scales-threshold
+```test:scales-threshold-rule
 apply counts thresholds at or below the value by binary search, equal falling upper; a short range gives nil for the top buckets; invert_extent gives infinite ends; copy_with_domain picks n de-duplicated thresholds at even ranks
 ```
 
@@ -677,7 +677,7 @@ The 25 schemes, their stops d3-compatible and held as literal colors; the count 
 
 A categorical scheme is a stop list like any other: under `sequential/1` it is interpolated, not indexed. To pick categorical colors discretely, give `Color.scheme(name)` as the range of an `Ordinal` scale (§9). These are the data schemes of a scale; a theme's own ramps and series colors are `macaw_layers`' (spec/04 §2.3), and a frame document that wants a theme's colors names its ramp, not a scheme ([02-document.md](02-document.md)).
 
-```test:scales-color
+```test:scales-color-rule
 a sequential and a diverging scale interpolate their stops per channel, clamped, the pivot at 0.5; unclamped values extrapolate the end segments with channels clamped; every scheme's stops to_hex to d3's strings and apply answers visualize's colors to_hex byte for byte; an unknown scheme, a stop that is no literal and a wrong-length domain are faults; a function interpolator's non-color answer applies to nil
 ```
 
@@ -717,7 +717,7 @@ A radial scale maps a cyclic quantity (a compass bearing, an hour of the day, a 
 - **`ticks/2`** (count `n`): `n` equal divisions from `d0`, `d0 + i · (d1 − d0) / n` for `i` in `0 … n − 1` when the range spans a full turn (`|r1 − r0| ≥ 2π − 1e−9`, where `d1` coincides with `d0` on the circle), and `i` in `0 … n` otherwise. `n < 1` gives `[]`. Unlike `Linear.ticks/2` the count is exact and the values are not rounded to a nice step: a compass asks for 4, 8 or 16 and gets them.
 - **`nice/1`:** identity. The domain of a cyclic quantity is its period, already round; extending it would break the cycle.
 
-```test:scales-radial
+```test:scales-radial-rule
 a radial scale maps linearly to radians clockwise from 12 o'clock, clamps when asked; its ticks are exactly count divisions, the end omitted on a full turn and kept on a partial one, [] below 1; nice is identity
 ```
 
@@ -978,7 +978,7 @@ When the display unit differs from the scale's unit (a family scaled, 0–100 `s
 
 `ticks/3` is `{:ok, nil}`, the scale's own ticks, when the display unit is the unit; when the measure has no unit or quantity; for a `:currency`, which never converts; and on any scale but `Linear`, `Power` and `Radial`: a `Log` or `Symlog` scale keeps its powers of ten and gives each its own unit (§19.3).
 
-```test:scales-quantity-ticks
+```test:scales-quantity-ticks-rule
 ticks are round numbers in the display unit placed back in the scale's unit, as the kg-to-lb and s-to-min examples give; nil when the display unit is the unit, with no unit or quantity, for a currency, and on scales other than linear, power and radial
 ```
 

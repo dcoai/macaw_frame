@@ -53,7 +53,7 @@ reductions/2 with native: :elixir counts the Elixir path's work in the counted p
 - **One test per scene and target.** No gate test carries the work of several fixtures (visualize #735); a failure names the scene and the target.
 - **Raising a bound** is a change to this spec: the bound and its measured count move together, with the reason.
 
-```test:perf-pinning
+```test:perf-pinning-rule
 every gate test counts twice and fails on a disagreement over 0.5 % with both numbers; every pinned bound carries its measured count and date; no gate test covers more than one scene and target
 ```
 
@@ -152,7 +152,7 @@ a scroll tick of 20 px on a 1,000-row window over 100 px encodes the strip's row
 
 **Every catalog fixture's still render at 700 × 450 counts within 4,000,000 reductions** (visualize spec/14 §12.6, #469): `init/2`, the deliveries and a render in socketless mode. A fixture whose purpose is to be expensive declares it in its fixture (`cost: :heavy`) and is held within **40,000,000**, and must exceed the light bound, so a class that no longer describes its fixture fails too.
 
-```test:perf-still
+```test:perf-still-rule
 each catalog fixture's still render counts within 4,000,000 reductions, a heavy one within 40,000,000 and over 4,000,000, one test per fixture
 ```
 
@@ -222,7 +222,7 @@ on a 50,000-row line a followed keyboard point costs under 300,000 reductions a 
 
 A layer drawn once per part would be twice its plain count or more, so the first two rows catch it.
 
-```test:perf-provisional
+```test:perf-provisional-rule
 over 50,000 rows a claim at 45,000 costs a line under 2x and an area, circle, symbol and rect under 1.5x their plain counts; the cost scales under 5.5x for 5x the rows; a claim past every row costs an area under 15 reductions a row more
 ```
 

@@ -28,6 +28,7 @@ defmodule Macaw.Draw.AxisTest do
   end
 
   # scales-ticks-count
+  @tag verifies: ["spec/06-draw-scales.md#scales-ticks-count"]
   test "tick_count is floor(length / 80) across and floor(length / 35) down, held to 2..10: 600 across is 7, 240 is 3, 300 down is 8, 800 across and 350 down reach 10",
     do: scales_ticks_count()
 
@@ -46,6 +47,7 @@ defmodule Macaw.Draw.AxisTest do
   end
 
   # scales-axis-golden
+  @tag verifies: ["spec/06-draw-scales.md#scales-axis-golden"]
   test "the rendered SVG of every orientation over a linear, a band and a rounded band scale matches visualize's axis golden byte for byte with --mw- property names; the domain line, tick lines and label offsets follow the tables; a tick the scale places nowhere is not drawn",
     do: scales_axis_golden()
 
@@ -67,6 +69,7 @@ defmodule Macaw.Draw.AxisTest do
   end
 
   # scales-axis-positional
+  @tag verifies: ["spec/06-draw-scales.md#scales-axis-positional"]
   test "top/1, right/1, bottom/1, left/1 and new/2 answer an axis for every continuous scale, a band and a numeric ordinal, and {:not_positional, kind} for quantile, quantize, threshold, color and a non-numeric ordinal",
     do: scales_axis_positional()
 
@@ -101,6 +104,7 @@ defmodule Macaw.Draw.AxisTest do
   end
 
   # scales-axis-theme
+  @tag verifies: ["spec/06-draw-scales.md#scales-axis-theme"]
   test "an axis in css mode carries var(--mw-axis, …), var(--mw-text, …) and the font slots with literal fallbacks, in literal mode the plain values, never currentColor; the group is aria-hidden",
     do: scales_axis_theme()
 
@@ -127,6 +131,7 @@ defmodule Macaw.Draw.AxisTest do
   end
 
   # scales-axis-default-label
+  @tag verifies: ["spec/06-draw-scales.md#scales-axis-default-label"]
   test "the default label rounds a float to six decimals in plain notation with no trailing zeros, no exponent and no -0, and prints any other value with to_string; each format struct and a function label the ticks, a function's non-string answer falling back to the default label",
     do: scales_axis_default_label()
 

@@ -47,6 +47,7 @@ defmodule Macaw.Draw.ScaleTest do
   defp domain(_kind), do: [0, 10]
 
   # scales-protocol
+  @tag verifies: ["spec/06-draw-scales.md#scales-protocol"]
   test "every kind is built through the facade and answers all nine operations; the operations that do not apply are identity, nil or 0 as the table says; a module missing a callback fails to compile under warnings-as-errors",
     do: scales_protocol()
 
@@ -136,6 +137,7 @@ defmodule Macaw.Draw.ScaleTest do
   end
 
   # scales-collapsed
+  @tag verifies: ["spec/06-draw-scales.md#scales-collapsed"]
   test "on every continuous scale a domain with d0 == d1 maps every value to the range's midpoint and a range with r0 == r1 inverts every value to the domain's midpoint; descending domains and ranges map and invert by the same formulas",
     do: scales_collapsed()
 
@@ -178,6 +180,7 @@ defmodule Macaw.Draw.ScaleTest do
   end
 
   # scales-clamp-forms
+  @tag verifies: ["spec/06-draw-scales.md#scales-clamp-forms"]
   test "with clamping on, a value past either end of the domain maps to the nearer end of the range on every clamping scale, by t for Linear, Log, Time, Radial and Color and by the output for Power and Symlog; invert never clamps",
     do: scales_clamp_forms()
 
@@ -211,6 +214,7 @@ defmodule Macaw.Draw.ScaleTest do
   end
 
   # scales-new-builder
+  @tag verifies: ["spec/06-draw-scales.md#scales-new-builder"]
   test "new/2 builds each kind from its options, a string kind and string keys read by spelling, and equals the setters' result; every bad option is a fault at its key in one answer, an option the kind does not take is unknown_key, and new!/2 raises exactly those faults",
     do: scales_new_builder()
 
@@ -306,6 +310,7 @@ defmodule Macaw.Draw.ScaleTest do
   end
 
   # scales-names-spelling
+  @tag verifies: ["spec/06-draw-scales.md#scales-names-spelling"]
   test "every function that takes a kind, a scheme, an orientation or an interval accepts the atom and its string alike; an unknown spelling is {:unknown, vocabulary, string} and no atom is created reading it",
     do: scales_names_spelling()
 

@@ -13,6 +13,7 @@ defmodule Macaw.Draw.QuantityTest do
   end
 
   # scales-quantity-display-unit
+  @tag verifies: ["spec/06-draw-scales.md#scales-quantity-display-unit"]
   test "display_unit picks the largest member the magnitude fills to at least 1, else the smallest, for each example of the section under as_posted and us; a unit no family holds, a unit with no factor and a measure with no quantity keep the unit; M = 0 keeps a member unit; a refused measure and an unknown system are faults",
     do: scales_quantity_display_unit()
 
@@ -48,6 +49,7 @@ defmodule Macaw.Draw.QuantityTest do
   end
 
   # scales-quantity-ticks
+  @tag verifies: ["spec/06-draw-scales.md#scales-quantity-ticks-rule"]
   test "ticks are round numbers in the display unit placed back in the scale's unit, as the kg-to-lb and s-to-min examples give; nil when the display unit is the unit, with no unit or quantity, for a currency, and on scales other than linear, power and radial",
     do: scales_quantity_ticks()
 
@@ -70,6 +72,7 @@ defmodule Macaw.Draw.QuantityTest do
   end
 
   # scales-quantity-formatter
+  @tag verifies: ["spec/06-draw-scales.md#scales-quantity-formatter"]
   test "the formatter writes ticks in the display unit with its suffix and one notation, a count by SI from a thousand, log ticks each in its own unit at round numbers, currency as money by the locale's symbol or the code after; a placed tick of ticks/3 is labeled with its round number; every case of visualize's Quantity.formatter tests writes byte for byte what visualize wrote",
     do: scales_quantity_formatter()
 

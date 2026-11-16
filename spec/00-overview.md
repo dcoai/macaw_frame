@@ -60,7 +60,7 @@ The package's specification amends macaw's spec where it touches the core, by it
 | macaw spec/03 | `window` accepting a numeric range and a `:point` box (01 §9, 03 §5) |
 | macaw_component spec/01–02 | the contract additions 01 §9 and 05 §9 name, each with its fallback there: qualified parameters of a document parameter, a slot's reducer, the request transition and its transport, an easing clock, carrying across a re-initialization, the device pixel ratio, the reduced-motion preference (`motion:`), the tick callbacks (`tick_interval/1`, `tick/2`, macaw_live spec/02 §2.1), a hook's measured size through `macaw:size` (macaw_live spec/05 §7), observation's transport, and the selection in a cell's fields |
 
-```test:overview-amendments
+```test:overview-amendments-rule
 every row of the amendments table names a section of this specification that states the need, and every contract addition a decisions section names is in the table
 ```
 
@@ -138,7 +138,7 @@ The work comes in two cuts. **The first cut is copied from visualize along the n
 | **The mark data pipeline, split** | visualize's `chart/transform`: data steps (filter, bin, aggregate, sort, take, window, fold, spectrum, stack, the reducers) are `macaw_data` operations; spatial steps (layouts, projection, pixel binning) stay in the frame, and a stacked layer computes its baselines at draw through `macaw_data`'s `Macaw.Data.Stack`, the family's one stacking implementation | 04, 05 §5 |
 | **Test infrastructure, from day one** | SVG goldens; raster goldens with the bundled font; gallery round-trips through composites; the color-positions test; the layer kit's checks; never-raise properties; the benchmark harness behind the gates | 12, 14 |
 
-```test:overview-first-cut
+```test:overview-first-cut-rule
 every first-cut item of this table is named by a section of the spec file the table points to, and that section carries at least one test hint
 ```
 
@@ -216,7 +216,7 @@ every statistic a first-cut layer kind or catalog fragment computes is reached t
 | the board's window and zone keys | `window`, `zone` of `%Visualize.Board{}` | the standard `window` state source; the `zone` preference in the context | 05 §6–§7 |
 | the board's `stale_after` | `Visualize.Board.State.of/3` | the host's drawn state, from `served.stale` and the source's continuity (macaw_component spec/02 §6) | 01 §4.3 |
 
-```test:overview-not-carried
+```test:overview-not-carried-rule
 no module under lib/ is named for or copies a module of the "not carried over" table: a grep of lib/ for Board, Feed, VirtualSource, Interaction, TileProxy, Snapshot and sync-group names finds none, and no function component renders a preset
 ```
 
@@ -228,7 +228,7 @@ Not needed for Macaw at this time (the owner, 2026-11-16), and not part of this 
 - **a Macaw examples or gallery app.** The parity gate's scenes come from the frame's own test fixtures (12);
 - **visualize's deprecation path:** visualize's own decision. visualize may itself depend on `macaw_frame`.
 
-```test:overview-out-of-scope
+```test:overview-out-of-scope-rule
 no module under lib/ reads a visualize design's map or JSON form, a board, or a board snapshot
 ```
 
@@ -253,7 +253,7 @@ no module under lib/ reads a visualize design's map or JSON form, a board, or a 
 
 **What each step waits on:** steps 1–4 on nothing beyond the released `macaw_layers`, `macaw_data` and `macaw_component`; step 5 on the contract additions of 01 §9 and 05 §9 for the parts that need them (each part has a stated behavior until then); step 6's end-to-end wiring and wire budget on `macaw_live` (macaw#335) and the web plans (macaw#167); printouts on macaw#165 and macaw_data#308; linked hover and selection on macaw#164.
 
-```test:overview-order
+```test:overview-order-rule
 every spec file of this package is named by at least one step of the order of work, and every step names the files it implements
 ```
 

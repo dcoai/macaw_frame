@@ -222,7 +222,7 @@ each and each_after visit pre- and post-order, descendants and leaves are pre-or
 
 **Scaling.** With neither, coordinates are raw: `x` in separation units with the root at 0 (so `x` may be negative), `y` in depth levels. With `size {w, h}`, `x` is normalized so the leftmost node is at 0 and the rightmost at `w`, and `y` so the root is at 0 and the deepest level at `h`; a zero extent maps to 0. With `node_size {dx, dy}`, `x` and `y` are multiplied by `dx` and `dy`, not normalized.
 
-```test:layouts-tree-options
+```test:layouts-tree-options-rule
 size and node_size scale as stated and together are a fault; raw coordinates put the root at 0 with negative x allowed; a zero extent maps to 0
 ```
 
@@ -230,7 +230,7 @@ size and node_size scale as stated and together are a fault; raw coordinates put
 
 `Tree.generate(tree, root) :: Hierarchy.t()` sets `x` and `y` on every node. `y` is the depth, before scaling. `x` is assigned by the Reingold–Tilford tidy-tree algorithm in the linear-time form of Buchheim, Jünger and Leipert, ported from d3-hierarchy's `tree` (visualize D-41): a post-order walk computes preliminary positions and modifiers, comparing the contours of each subtree with those to its left through threads and pushing the subtree right by the greatest violation of `separation`, the shift spread evenly over the intermediate siblings; a pre-order walk then accumulates the modifiers. Children of one parent are placed left to right with the gap `separation` gives, each parent centered over its first and last child, and no two nodes at one depth closer than `separation` allows: for `root -> [A -> [A1, A2], B -> [B1, B2]]` the leaves are at `-2, -1, 1, 2`.
 
-```test:layouts-tree-tidy
+```test:layouts-tree-tidy-rule
 the tidy tree matches the golden of two fixed trees in raw, size and node_size modes (visualize's tree_golden), places the four-leaf example's leaves at -2, -1, 1, 2, centers parents over their children and keeps every depth's nodes at least their separation apart
 ```
 
@@ -238,7 +238,7 @@ the tidy tree matches the golden of two fixed trees in raw, size and node_size m
 
 `Cluster.generate(cluster, root) :: Hierarchy.t()` places every leaf first, left to right in pre-order, at `x = 0, s1, s1 + s2, …`, each `s` being `separation.(leaf, previous_leaf)`. Every internal node is placed at the midpoint of its first and last child. `y` is `root.height` for every leaf and `depth` for every internal node, so the leaves share the bottom row. Scaling then applies as §3.1 says. Leaves are matched to their positions by `{data, depth}`; with `stratify/3`'s rows as data, no two leaves share one.
 
-```test:layouts-tree-cluster
+```test:layouts-tree-cluster-rule
 cluster leaves share the deepest row in pre-order spaced by separation, internal nodes sit at the midpoint of their first and last child, and scaling applies as for the tree
 ```
 
@@ -304,7 +304,7 @@ pack matches visualize's five-leaf golden with and without padding, is the same 
 
 `Partition.generate(partition, root)`: the root occupies `x0 = 0`, `x1 = w`, `y0 = 0`, `y1 = dy`. Each child receives a share of the parent's horizontal extent, less `padding · (n − 1)` for its `n` children, proportional to `weight(child) / Σ weights`, laid left to right in child order one level lower, `weight` being the child's `value` when that is a number above 0 and 0 otherwise. **Every child is retained** (visualize D-41): a child of weight 0 receives a zero-width rectangle at the position it would occupy (`x0 = x1` at the running offset, so the zero-width children of a weightless parent sit `padding` apart), and its own children are laid out below it the same way.
 
-```test:layouts-partition
+```test:layouts-partition-rule
 partition splits each parent by weight with padding between siblings, keeps zero-weight children as zero-width rectangles at their running offset, rounds when asked, and reads {2π, r} as a sunburst's angles
 ```
 
@@ -359,7 +359,7 @@ every tiling and the partition over visualize's six-node hierarchy with a zero-v
 
 With `total` the sum of every entry, each unit of value spans `k = (2π − n · pad_angle) / total` radians (0 when `total` is 0). Groups are laid out consecutively in sorted order (input order without `sort_groups`), each spanning `row_sum · k` followed by `pad_angle`. A group is `%{index, start_angle, end_angle, value}`, `value` the row sum. Within group `i`, entry `j` occupies a subgroup arc of `matrix[i][j] · k`, in column order or `sort_subgroups` order. One chord is produced for every pair `i ≤ j` with `matrix[i][j] > 0` or `matrix[j][i] > 0`, in row-major order: `%{source: %{index: i, start_angle, end_angle, value: matrix[i][j]}, target: %{index: j, start_angle, end_angle, value: matrix[j][i]}}`, each end's angles the subgroup arc of the other index within its group; `i == j` is a self-loop.
 
-```test:layouts-chord-generate
+```test:layouts-chord-generate-rule
 groups span their row sums at k radians per unit with pad angles between, subgroups follow column or sort order, one chord per pair with any flow in row-major order, a self-loop when i == j, and a ragged or negative matrix is a fault
 ```
 
@@ -372,7 +372,7 @@ Both shapes are about the origin: where the circle sits is the caller's.
 
 **Columns.** `Chord.columns(result, output, radius: r, center: {cx, cy})`, with `r` the outer radius and the center the point the layout's coordinate model is about ([03-coordinates.md](03-coordinates.md)): **the radius sets the size, never the center** (visualize #488), so a ring and ribbons sized differently share one center. `:groups` (the default) answers one row per group in index order: `"row"` (the group node's nodes-slot row, or `nil`), `"index"`, `"id"`, `"start_angle"`, `"end_angle"`, `"value"`, `"path"` (the sector between `ring · r` and `r`, translated to the center). `:chords` answers one row per chord: `"source"`, `"target"` (the ids), `"source_value"`, `"target_value"`, `"path"` (the ribbon at `ring · r`, translated).
 
-```test:layouts-chord-shapes
+```test:layouts-chord-shapes-rule
 arc and ribbon paths match visualize's for every group and chord including a self-loop and a span over π; a ribbon's ends at ring times r lie on the group sector's inner arc at the group's angles whatever radius the columns are given, about one center
 ```
 
@@ -412,7 +412,7 @@ a five-node graph under every alignment matches visualize's sankey golden; link 
 
 `Sankey.columns(sankey, :nodes)` answers one row per node in node order: `"row"`, `"id"`, `"index"`, `"depth"`, `"height"`, `"layer"`, `"value"`, `"x0"`, `"x1"`, `"y0"`, `"y1"`. `columns(sankey, :links)` one row per link in input order: `"row"`, `"source"`, `"target"`, `"value"`, `"width"`, `"x0"` (the source's right edge), `"y0"`, `"x1"` (the target's left edge), `"y1"`, `"path"`.
 
-```test:layouts-sankey-paths
+```test:layouts-sankey-paths-rule
 the link path is the two cubics and two verticals of the ribbon, node and link columns follow node and input order with their rows
 ```
 
@@ -448,7 +448,7 @@ Integration: after every force has been applied, each free coordinate is updated
 
 The default force list is `[{:center, x: 0, y: 0}, {:many_body, strength: -30}, {:link, distance: 30}]`. The Frame's force layer builds `[{:center, x: w / 2, y: h / 2}, {:many_body, strength: s}, {:link, distance: d}]` from its `strength` (`-30`) and `distance` (`30`) options and the plot size (visualize spec/14 §5.4.3).
 
-```test:layouts-force-forces
+```test:layouts-force-forces-rule
 each force moves velocities or positions exactly as its row says on fixed fixtures; collision is order-independent with zero net momentum; an unknown force type or option is a fault from new/1
 ```
 
@@ -471,7 +471,7 @@ each force moves velocities or positions exactly as its row says on fixed fixtur
 
 visualize's GenServer invariants (spec/06 §8.5) become properties of the value: `alpha` and `alpha_target` stay in `[0, 1]` and setting them clamps rather than raises (its invariant 3); `running?/1` is true while a step would change `alpha` toward a target at or above `alpha_min`, so a target at or above `alpha_min` keeps it running (its invariant 4). Its invariants 1, 2, 5 and 6 and its tagged tick messages are about a timer, which this value does not have: whatever holds it owns the clock, and `macaw_live` drives the Frame's value through its contained cell.
 
-```test:layouts-force-value
+```test:layouts-force-value-rule
 new then run with defaults matches visualize's cold run node for node; step(sim, 0) is identity; step is deterministic; alpha and its target clamp to [0, 1]; running? follows alpha and the target; pin and unpin an unknown id answer an error
 ```
 
@@ -490,7 +490,7 @@ new then run with defaults matches visualize's cold run node for node; step(sim,
 
 **One simulation per graph per frame** (visualize D-132): two layers reading the same links and nodes slots with equal force options share one `%Force{}`, so a link's ends are its nodes' positions in every frame. The Frame keys simulations by the slots read and the options other than `output`.
 
-```test:layouts-force-warm
+```test:layouts-force-warm-rule
 warm keeps known nodes' motion, seeds unknown seeded nodes, places other new nodes about their laid-out neighbors offset by their spiral, forgets gone nodes, reheats to alpha with d3's decay, and is cold when nothing is known; two layers over one graph share one simulation
 ```
 
@@ -515,7 +515,7 @@ rescale maps positions and velocities by the size ratio, moves the center force,
 
 `points` holds input positions rather than the points themselves, so `:points` output is a gather by row, and two equal points in different rows stay two rows (visualize's map from point to cell merged them).
 
-```test:layouts-hexbin
+```test:layouts-hexbin-rule
 points bin to the nearest lattice center in row-then-column order, the hexagon has the stated vertices, a non-positive radius is a fault, nil points are skipped, and two equal points in different rows stay two rows of the points output
 ```
 
@@ -556,7 +556,7 @@ The layout is computed for `:tb`; `:lr` and `:rl` swap each node's width and hei
 3. **Cycle breaking.** A depth-first search over the nodes in node order, following each node's out-edges in edge order, reverses every edge to a node on the current search stack. Reversed edges are laid out as their reverse and drawn in their own direction: the result marks them `reversed: true` and their route runs from the original source to the original target. The set reversed is a function of node and edge order alone.
 4. **Edge labels.** When any edge has a label, every `min_length` is doubled and `rank_sep` halved, so every edge spans at least two ranks and a labeled edge's middle rank exists; the label is placed on the dummy node at rank `rank(source) + floor(span / 2)` of its edge, sized to the label's box (dagre's approach).
 
-```test:layouts-layered-normalize
+```test:layouts-layered-normalize-rule
 self-loops and parallel edges are set aside and merged for ranking; DFS cycle breaking reverses exactly the back edges in node and edge order and marks them reversed; labels double min lengths and halve rank_sep
 ```
 
@@ -569,7 +569,7 @@ Each connected component is ranked on its own, its least rank normalized to 0.
 
 **Components** are placed side by side across the rank axis in the order of their first node, `node_sep` apart.
 
-```test:layouts-layered-rank
+```test:layouts-layered-rank-rule
 every edge spans at least its min length; network simplex reaches the known optimum on fixtures and never exceeds the longest-path cost; ties follow order; a pivot bound keeps a feasible ranking and reports bounded; components sit side by side in first-node order
 ```
 
@@ -583,7 +583,7 @@ An edge spanning `k > 1` ranks is split into `k − 1` **dummy nodes** of width 
 - **Counting**: crossings between two adjacent ranks are counted by Barth, Jünger and Mutzel's accumulator tree, O(E log V), weighted by edge weight.
 - **Stopping**: after `crossing_passes` sweeps, or four consecutive sweeps without improvement. The best order seen, by total weighted crossings, is kept; of equal ones, the first.
 
-```test:layouts-layered-order
+```test:layouts-layered-order-rule
 long edges become dummies; a graph with a crossing-free drawing gets one on fixtures; the kept order is the best seen and the first of equals; the result is the same on every run and independent of map ordering
 ```
 
@@ -593,7 +593,7 @@ long edges become dummies; a graph with a crossing-free drawing gets one on fixt
 - **Along ranks** (y in `:tb`): rank `r` is a band whose thickness is its tallest node; band `r + 1` begins `rank_sep` after band `r` ends. A node sits at its band's center (`rank_align: :center`), start or end.
 - **Normalization**: the drawing is translated so its least x and y are `margin`; `width` and `height` are the extent plus `margin` on each side.
 
-```test:layouts-layered-coordinates
+```test:layouts-layered-coordinates-rule
 no two nodes of a rank overlap or come closer than their gap; balanced places a node at the average of its median candidates; ranks are rank_sep apart by their tallest node; the drawing starts at the margin; lr and bt are the tb drawing swapped and flipped
 ```
 
@@ -617,7 +617,7 @@ Every route starts and ends on its node's boundary: the point where the segment 
 
 `Layered.columns(result, :nodes)` answers `"row"`, `"id"`, `"x"`, `"y"`, `"x0"`, `"y0"`, `"x1"`, `"y1"`, `"rank"`, `"order"`; `:edges` answers `"row"`, `"source"`, `"target"`, `"path"`, `"reversed"`, `"label_x"`, `"label_y"`, and the arrowhead's place and bearing at the target end, `"end_x"`, `"end_y"`, `"end_angle"`, so an edge kind draws its marker without reading the path.
 
-```test:layouts-layered-routing
+```test:layouts-layered-routing-rule
 every route starts and ends on its nodes' boxes; orthogonal routes have axis-parallel segments only, distinct ports and never share a track over an overlapping span; spline routes pass through the clamped ends; a reversed edge is drawn source to target; labels sit at their dummy; columns carry arrowhead place and bearing
 ```
 
@@ -727,7 +727,7 @@ events advance the cursor as stated; activations nest with offset and arrows end
 
 `%Swimlanes.Result{}` is §11.8's with `lanes`: `%{id, x0, y0, x1, y1, label_x, label_y}`, the band and its label's center in the header. `Swimlanes.columns(result, :lanes | :nodes | :edges)`.
 
-```test:layouts-swimlanes
+```test:layouts-swimlanes-rule
 every node lies inside its lane's band with lane_pad around it; lanes are at least lane_min and stacked in order; ranks are the whole graph's; a cross-lane edge's dummies change lane once; an unknown lane is a fault
 ```
 
@@ -774,7 +774,7 @@ every node lies inside its lane's band with lane_pad around it; lanes are at lea
 
 `%Gantt.Result{}` holds `rows`, `bars`, `milestones`, `dependencies` (with `path`), `grid` (`%{x, tick}`), `shades`, `now`, `sections` (`%{name, y0, y1}`) and `height`. `Gantt.columns/2` answers each as columns, `"row"` the task's input row.
 
-```test:layouts-gantt
+```test:layouts-gantt-rule
 starts resolve from start, after or the previous end, days add in UTC, milestones are diamonds at their start, dependency arrows leave ends and enter starts and route around a backward start, grid lines are the scale's ticks, now is drawn only when given and in range, and unknown, cyclic or inverted tasks are faults at their paths
 ```
 
@@ -815,7 +815,7 @@ Every node gains `angle`, `radius`, `x` and `y`.
 
 `Radial.columns(root, :nodes)` answers `"row"`, `"id"`, `"depth"`, `"value"`, `"angle"`, `"radius"`, `"x"`, `"y"`, and a label's suggested `"anchor"`: `"start"` for an angle in `[0, π)`, `"end"` otherwise, so labels read outward; `:links` answers `"row"`, `"source"`, `"target"`, `"path"`.
 
-```test:layouts-radial
+```test:layouts-radial-rule
 a full circle leaves one separation between the last and first leaves; a partial span reaches both ends; the root sits at the center at inner radius 0; radial curve, elbow and line links match their definitions; anchors flip at pi
 ```
 

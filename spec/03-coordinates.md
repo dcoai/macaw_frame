@@ -46,7 +46,7 @@ visualize had four frame kinds, `:cartesian`, `:polar`, `:geo` and `:facet`, bui
 | `gesture(model, gesture) :: {:ok, Macaw.Component.Event.t()} \| :none` | a finished gesture (a brush, a zoom, a pan) as the event the Frame emits, `value` in domain units (§5.3); `:none` for a gesture the model does not take |
 | `summary(model) :: map()` | the model's part of the text summary: its kind word and each axis's description ([11-accessibility.md](11-accessibility.md)) |
 
-```test:coords-callbacks
+```test:coords-callbacks-rule
 each of the five models implements every callback; every callback is pure (equal arguments, equal answers, no process started, no clock read); every refusal is a fault value with a path, and over generated frame nodes and inputs no callback raises
 ```
 
@@ -87,7 +87,7 @@ a delivery to a slot no inferring scale, fit or layout reads leaves the realized
 
 Models are members of packages, as layer kinds are ([04-layer-kinds.md](04-layer-kinds.md#layers-registry)): a package's `__members__/0` lists them and the registry is the Frame module's, built from the packages it names in `use Macaw.Frame.Component, packages: [...]`, `macaw_frame`'s own always in ([04-layer-kinds.md](04-layer-kinds.md#layers-registry)); it is never carried in the component context. `Macaw.Frame.Coordinates.fetch(registry, name)` answers `{:ok, module}` or `:error`; two members naming one model are `{[:coordinates, name], {:named_twice, module, other}}` when the registry is built. The five models of this file are `macaw_frame`'s.
 
-```test:coords-registry
+```test:coords-registry-rule
 the registry holds the five models of macaw_frame's package and the models of the packages listed and no others; a second module naming a model is a fault at build naming both; fetch resolves a name by spelling
 ```
 
@@ -95,7 +95,7 @@ the registry holds the five models of macaw_frame's package and the models of th
 
 A frame's pixel box is resolved before its model is realized, the same way for every model (visualize spec/14 §4.2, #383, #384): `box: [x, y, w, h]` as fractions of the Frame component's measured size (`[0, 0, 1, 1]` by default), or `cell: [column, row]` with `span: [columns, rows]` in the document's `layout` grid of weights (normalized over their sum; the `gap` in pixels taken from the cells, not the grid's outer edges). The pixel box is `[x·W, y·H, w·W, h·H]`; the margins come out of it, so each frame has its own plot. **Margins are pixels and do not scale**: the plot flexes with the size and the furniture's text does not. `Macaw.Frame.Coordinates.box_of(frame, layout, size)` is the one place a cell becomes a box (visualize's `Visualize.Chart.Frame.box_of/3`). Frames draw in `z` order, ties broken by name.
 
-```test:coords-box
+```test:coords-box-rule
 a frame's box is its fractions of the size; a cell resolves through normalized weights with the gap taken from the cells; equal weights in two scales give one layout; z orders frames with ties by name; the same design at two sizes draws identical furniture text and two plots
 ```
 
@@ -107,7 +107,7 @@ A frame **owns its scales** (visualize spec/14 §4.3, D-60): a scale name belong
 
 Each scale node is realized once: its kind's constructor; the kind's parameters (`base`, `exponent`, `constant`, `padding`, `padding_inner`, `padding_outer`, `align`, `round`, `unknown`, `zone`); then the domain (§2.3), the range (§2.4), `nice` and `clamp`. On the scale named `color`, and on any scale whose range is a map of colors, an `unknown` the node leaves out is the theme's `axis` role, so a category the domain lacks draws a visible neutral (visualize D-122). A node the constructor refuses (a ramp range on a quantize scale, a color map on a non-ordinal scale, an empty range) is a fault at the node's path, `{:range, reason}`, found at validation where the node alone decides it and at realization otherwise; nothing raises.
 
-```test:coords-scales-realize
+```test:coords-scales-realize-rule
 each of the thirteen scale kinds realizes from its node with its parameters; an unknown on color defaults to the axis role; a range the kind cannot take is a fault at the range's path from validation or realization, never a raise
 ```
 
@@ -127,7 +127,7 @@ A layer kind declares each channel's **role** ([04-layer-kinds.md](04-layer-kind
 
 A `{:field, f}` color in a layer's style reads `color`, renamed by the layer's `scales` like any channel (visualize #565, D-143). A channel whose family the frame does not declare is read as pixels. The table is the model's `channel_scale/3`; nothing else in the frame holds it.
 
-```test:coords-channel-scale
+```test:coords-channel-scale-rule
 each model maps each channel role to the family of the table; a layer's scales rename moves every channel of the family and its style's color; an undeclared rename is a fault at the layer; a channel whose family is undeclared reads pixels
 ```
 
@@ -145,7 +145,7 @@ A domain of `:auto`, or an extent with `:auto` at one end, is **inferred** from 
 - **A row a projection clips is still inferred over** (visualize D-130): its other columns feed their domains, so a color domain does not depend on the view.
 - **Declared colors.** An `:ordinal` `color` scale with `range: :auto` whose domain is a slot field's declared `values` takes each value's declared color from the slot's schema, else the palette position of the value (visualize §4.3, D-224, D-225).
 
-```test:coords-inference
+```test:coords-inference-rule
 an auto domain is the extent, the diverging triple, the time extent, the samples or the distinct values by kind; one end can be fixed; a collapsed extent stays collapsed; nothing bound gives each unit domain; fixed scales read no column; inference reads columns and calls Table.get/2 zero times; a clipped row still feeds its other domains; declared colors fill an auto ordinal color range by position
 ```
 
@@ -167,7 +167,7 @@ A `range: :auto` follows the scale's name in the model (`auto_range/3`):
 
 A color range of `{:ramp, name}` spreads an ordinal domain end to end over the ramp, `i / (n − 1)`; `polarity` reorders it (`:higher_is_better` reverses, `:neutral` folds about the middle) (visualize D-143). A range given as a list or a color map is used as it is.
 
-```test:coords-ranges
+```test:coords-ranges-rule
 each auto range is as the table gives per model and name; a band y lists its first category at the top; a size scale with an auto range is a fault at its range; a ramp spreads an ordinal domain end to end and polarity reverses or folds it; an offset scale ranges over its outer band's width; a given range wins
 ```
 
@@ -175,7 +175,7 @@ each auto range is as the table gives per model and name; a band y lists its fir
 
 A frame may **adopt** another frame's scale (visualize #384): under a scale name it writes a reference to `frame`'s `scale` ([02-document.md](02-document.md) gives the form), and that name is the same scale. The node is the owner's (kind, `nice`, ticks, declared domain said once); the **domain is shared**, inferred over the channels of every frame taking part; the **range is each frame's own**. A chain resolves to the first declared scale; a cycle is `{:cycle, :scale, name}`; an undeclared frame or scale is `{:undeclared, :frame, f}` or `{:undeclared, :scale, s}`. Resolution is two passes: every frame realizes over its own layers, then each adoption group's domains are united (by extent for continuous, by first appearance for discrete) and its frames realize again with the union in `domains`. Adoption is within one Frame component's document; scales are never shared between components (a page's linked charts share **state**, §5, never scales).
 
-```test:coords-adoption
+```test:coords-adoption-rule
 four frames adopting one y share its inferred domain over all their layers and keep their own ranges; a chain resolves to its owner; a cycle and an undeclared reference are faults at the adopting scale's path; two Frame components never share a scale
 ```
 
@@ -193,7 +193,7 @@ every model draws grid, layers (beneath-kinds first), axes, legend, labels in th
 
 `grid: true` on an axis draws a line at each of its ticks across the plot (cartesian: the plot's height for a top or bottom axis, its width for a left or right one), in the `grid` style, in one group `class="mw-grid"` behind every layer. Polar grids are §7.3's. Geographic and layout models draw no grid: a graticule is a layer.
 
-```test:coords-grid
+```test:coords-grid-rule
 a grid line per tick spans the plot across its axis, all in one hidden group behind the layers, in the grid style
 ```
 
@@ -205,7 +205,7 @@ An axis's identity in a stack is `{scale, side}`: two axes on one scale and side
 
 Which axes each model takes: cartesian, any side; polar, on `angle` (an arc) and on `r` (a spoke), §7.3, and on any other scale as cartesian; geographic and layout, only on a declared non-position scale (a color scale's axis, rarely wanted), else `{:axis, :model, name}` at the axis's path; facet, the inner model's, drawn per panel.
 
-```test:coords-axes
+```test:coords-axes-rule
 a cartesian axis sits at its side's translation; the derived count is the axis's length at 80 or 35 pixels a tick clamped to 2..10; the derived format follows the scale; a measure scales ticks into the fitting display unit under the viewer's system; an axis whose ticks can't carry the unit draws the measure's title unless a label anchors there; an axis on a position scale in a geographic or layout frame is refused at its path
 ```
 
@@ -229,7 +229,7 @@ A legend that cannot be laid out in its room is **omitted, not a fault** (visual
 
 The realized model carries `legend_fit` (§1.2) and `Macaw.Frame.Legend.extent/1` answers `%{width, height}` excluding the 8. The Frame exposes both through its drawn state's facts ([01-components.md](01-components.md)), so a page that places a shared Legend ([01-components.md](01-components.md)) when a frame's own is omitted reads them rather than re-estimating text. The legend group is `class="mw-legend"`; each entry `class="mw-legend-item"`.
 
-```test:coords-legend
+```test:coords-legend-rule
 entries follow the scale's ticks or the declared values; declared names label entries and data-series carries the value; corners stack right to left inside and swatch-first outside; top and bottom rows wrap at the plot's width and grow their margin, realizing once more; max_label cuts with the full label kept; each omission reason holds in its order with no group and no margin; legend_fit and extent come from the one layout
 ```
 
@@ -253,7 +253,7 @@ A frame label is one text at its anchor (visualize spec/14 §6.3). With `w`, `h`
 
 The model supplies the two points that differ by model: the **center** (the plot's middle; the polar origin) and **`place/2`** for a data anchor (through `x` and `y`; through `angle` and `r`; through the projection, `[longitude, latitude]`, a clipped point not drawn; through the layout by node identity, `[id]`). An axis title follows the first axis naming its scale (`x` taken as bottom, `y` as left, others bottom when none does). A label's style may set `vertical_align`, `margin_x`, `margin_y` and `text_angle`, applied along the anchor's **outward direction** (away from the plot for titles and captions, into the plot for corners, none for center and data) by `Macaw.Frame.Labels`. `rotate` turns the text about its point, `:tangent` and `:radial` about the model's center with the upright flip.
 
-```test:coords-labels
+```test:coords-labels-rule
 each anchor lands where the table says in each model; center is the plot's middle and the polar origin; a data anchor goes through each model's place and a clipped point draws nothing; the position keys move along the outward direction; tangent and radial rotate about the center with the upright flip
 ```
 
@@ -261,7 +261,7 @@ each anchor lands where the table says in each model; center is the plot's middl
 
 Layers are **not clipped by default**. With `clip: true` every layer of the frame, its elements and its inline labels, draws only inside `clip(model)`: `[0, 0, w, h]` in cartesian, geographic and layout; `[−w/2, −h/2, w, h]` in the polar model's centered group; each panel's own in a facet (visualize D-212). The clip is on each layer's group (a layer group carrying its own transform is wrapped in a plain group that carries the clip, since a clip is in its element's own user space, visualize D-211), so it travels with every split of a layer across renderers. A clipped frame **culls** before drawing (`Macaw.Frame.Clip`, visualize #839): of a run of path points beyond one edge it keeps the first and last; a shape whose box (widened by twice its stroke width and one pixel) is outside is dropped; what cannot be bounded (a non-translate transform, an effect, a non-numeric width, a moving element) is kept. The culled picture is pixel for pixel the clipped one. A layer kind that clips itself (the tiles) is left as it is.
 
-```test:coords-clip
+```test:coords-clip-rule
 clip reaches every layer group and its labels and no furniture; the polar clip is centered and a facet's per panel; a transformed layer group is wrapped so the clip stays the plot's; culling keeps run ends, drops shapes wholly outside and keeps what it cannot bound; the culled raster equals the clipped raster
 ```
 
@@ -273,7 +273,7 @@ A pointer over a frame is answered **on the client for hover** and **on the serv
 
 Every element a layer draws from a row carries its key: the layer group's `data-frame` (the frame's name) and `data-layer` (its position among the frame's layers), and the element's `data-row` (its row's ordinal in the layer's realized rows, before a facet's panel is taken) (visualize D-170). The Frame resolves a key on the server against the realized rows its contained value holds, typed as the delivery holds them, never from the strings the attributes print. A key the value no longer holds (a click on a previous drawing) answers `:none`, and the Frame emits nothing.
 
-```test:coords-hit-keys
+```test:coords-hit-keys-rule
 every element drawn from a row carries frame, layer and row keys; resolving a key answers the typed row of the realized rows, never the attribute text; a stale key answers none and emits nothing
 ```
 
@@ -289,7 +289,7 @@ A canvas has no element per datum, so the drawing carries a **hit index** built 
 
 The hit index is **model-independent**: a polar bend, a projection or a layout has already turned every element into plot pixels by the time it is built, so one builder serves every model. The topmost item holding the point wins (the last entry, its last item). The client side lives in the hit-testing hook ([10-rendering.md](10-rendering.md)).
 
-```test:coords-hit-index
+```test:coords-hit-index-rule
 the hit index lists exactly the keyed elements of the scene in drawing order with their shapes in frame units, composed through transforms, rectangles and discs grown by half the stroke; a bent, projected and laid-out scene index the same way; the topmost holding item wins
 ```
 
@@ -297,7 +297,7 @@ the hit index lists exactly the keyed elements of the scene in drawing order wit
 
 `invert/2` answers the domain point under a plot pixel where the model's position scales invert: cartesian `x` and `y` that are continuous (`linear`, `time`, `log`, `power`, `sqrt`, `symlog`); polar `angle` and `r` when both are continuous; geographic through the projection's inverse (`[longitude, latitude]`, `:none` outside the sphere); layout and band or ordinal scales `:none`. The model writes the inversion's parameters onto the frame group so hover can run on the client: `data-mw-x="d0,d1,x0,x1,width"` for a linear or time `x` (time in milliseconds since the epoch, the pixels in the component's coordinates including the frame's box offset and left margin), the same for `y` as `data-mw-y`, and `data-mw-plot="x0,y0,x1,y1"` (visualize D-116, `sync_attrs/1`, `brush_attrs/1`). Only a linear or a time scale writes its parameters, because the client interpolates linearly; any other scale's hover is by item (§4.2) alone.
 
-```test:coords-invert
+```test:coords-invert-rule
 invert answers the domain point for continuous cartesian and polar scales and through the projection's inverse, none outside or for discrete scales and layouts; data-mw-x and data-mw-y carry exactly the linear interpolation the scale applies, in component pixels, and only for linear or time scales
 ```
 
@@ -317,7 +317,7 @@ A Frame is a citizen of its surface ([01-components.md](01-components.md)): it c
 
 `writes(model)` answers the map for the realized model: a cartesian frame whose `x` is a band scale writes no `window`; a frame no layer of which reads a slot with a declared identity writes no `selection`. The Frame component's `writes` declaration is the union over its frames at its settings ([01-components.md](01-components.md)).
 
-```test:coords-writes-standard
+```test:coords-writes-standard-rule
 each model's writes are the table's for a realized frame; a band x writes no window; no declared identity writes no selection; the Frame declares the union over its frames
 ```
 
@@ -336,7 +336,7 @@ The keys are **named by the cell's `sync` setting** ([01-components.md](01-compo
 
 A frame **follows** the keys of its group: a `<group>` value draws the crosshair at `place` of that value, a `<group>.item` outlines every element whose row has that identity, a `<group>.brush` draws the band, a `<group>.view` moves a geographic frame's view without a round trip. `:local` keys are page state (macaw spec/03 §2).
 
-```test:coords-writes-local
+```test:coords-writes-local-rule
 a frame with a sync group declares the group's keys of the table with their domain types and one without sync declares none; no key's value is a pixel; a hover from a frame of another width lands on the same domain value; following a key draws the crosshair, the outline, the band or the view
 ```
 
@@ -355,7 +355,7 @@ a frame with a sync group declares the group's keys of the table with their doma
 
 The names are the runtime's own and are **reserved**: a layer's declared event may not use them ([04-layer-kinds.md](04-layer-kinds.md#layers-events)). By macaw's rule, an event with an identity writes `selection` and one with no identity and a map or `nil` value writes `window`, each only where the Frame declares the write. A gesture whose extent cannot be inverted (a band `x`, a point off the sphere) is `:none`: nothing is emitted. A brush narrower than one pixel is a pick, not a brush.
 
-```test:coords-gestures
+```test:coords-gestures-rule
 each gesture becomes its event with the value in domain units, ascending; picks carry the declared identity; a gesture that cannot invert emits nothing; a sub-pixel brush is a pick; the five names are reserved
 ```
 
@@ -369,7 +369,7 @@ Position scales `x` and `y`, their offsets `x_offset` and `y_offset`, `color`, a
 
 `place(model, {a, b})` is `{x(a), y(b)}`. Through a `band` scale a position channel lands at the band's center, an edge channel `x0` at the band's start and `x1` at its end (start plus bandwidth); an offset adds the inner band inside it (visualize D-109). A reading a scale cannot place (a `nil`, a category outside a band domain) places nothing: a per-row layer drops the row, a path layer breaks there. The default margin is `%{top: 20, right: 20, bottom: 30, left: 40}`.
 
-```test:coords-cartesian-place
+```test:coords-cartesian-place-rule
 position channels land at band centers and edge channels at band edges, offsets inside; unplaceable readings drop a row or break a path; the default margin is 20, 20, 30, 40
 ```
 
@@ -379,7 +379,7 @@ position channels land at band centers and edge channels at band edges, offsets 
 
 Carried budget: a viewport 16× wider than its plot adds under 60,000 reductions to a delivery transition (about 2 ms on the reference machine), measured on the gate of [12-performance.md](12-performance.md) (visualize spec/12, D-202).
 
-```test:coords-cartesian-viewport
+```test:coords-cartesian-viewport-rule
 a viewport scale's domain is the newest reading less the span per delivery and is never inferred; only its furniture redraws; a viewport on an undeclared or discrete scale is a fault; a 16x window adds under 60k reductions to a delivery
 ```
 
@@ -387,7 +387,7 @@ a viewport scale's domain is the newest reading less the span per delivery and i
 
 A frame takes a brush when its document's interaction says so ([02-document.md](02-document.md)) and its `x` is `linear` or `time`, else `{:brush, :x_scale, kind}` at the interaction's path. The brush covers the plot (`data-mw-plot`) and is inverted on the client by `data-mw-x`. A finished brush emits `"brush"` (§5.3); while it moves only `<group>.brush` travels. **Zoom and pan** change the frame's displayed `x` extent on the client (a transform of the plot group, as visualize's zoom hook, visualize spec/10 §5) and reach the server only as intent that changes what is asked: when the new extent reaches outside the delivery's served window, or narrows below half of its span (where the drawn rows, at a budget of `4 × w`, no longer hold two rows a pixel column; [05-data-and-state.md](05-data-and-state.md) §6.3), the Frame emits `"zoom"` with the extent, which writes `window`. A double-click emits `"reset"` (§5.3). A zoom inside what the delivery already holds re-renders nothing on the server.
 
-```test:coords-cartesian-gestures
+```test:coords-cartesian-gestures-rule
 a brush on a band or log x is refused at the interaction's path; a moving brush sends only the group's brush key; a finished brush emits brush; a zoom within the served window and resolution emits nothing, one beyond it emits zoom with the extent
 ```
 
@@ -395,7 +395,7 @@ a brush on a band or log x is refused at the interaction's path; a moving brush 
 
 Items by the hit index (§4.2); the crosshair's **nearest datum** per series by `x`, from the data arrays the Frame writes for the crosshair hook (each series' `x` values and `y` values in domain units, visualize spec/10 §13.2). The summary names the model "chart" until a layer kind names it ([04-layer-kinds.md](04-layer-kinds.md#layers-summary)) and describes each axis by its title, scale kind and range.
 
-```test:coords-cartesian-hit
+```test:coords-cartesian-hit-rule
 the crosshair's nearest datum per series is found by x from the series arrays in domain units; the summary describes each axis by title, kind and range
 ```
 
@@ -409,7 +409,7 @@ the crosshair's nearest datum per series is found by x from the series arrays in
 
 The `angle` scale's range is a **sweep from a start**: `start` (degrees clockwise from 12 o'clock, `0`) and `sweep` (degrees, `360`; negative is counter-clockwise; `0` or beyond a full turn is `{:sweep, value}` at its path), as `[start, start + sweep]` in radians (visualize #390). A **categorical angle** (a `band` scale) widens its range by half a step at each end so band **centers** span the sweep: on a full turn, `step = sweep / n`, range `[start − step/2, start + sweep − step/2]`, so the ring closes with nothing overlapping; on a partial sweep, `step = sweep / (n − 1)`, range `[start − step/2, start + sweep + step/2]`, ends inclusive (visualize #393). An `arc` layer's `start` and `end` read through `angle` when declared, raw radians otherwise, so a partition's angles land where they were computed.
 
-```test:coords-polar-angle
+```test:coords-polar-angle-rule
 the angle range is the sweep from the start in radians; a zero or over-full sweep is a fault; a categorical angle's band centers span a full turn without overlap and a partial sweep ends-inclusive; arc angles read raw radians without an angle scale
 ```
 
@@ -417,7 +417,7 @@ the angle range is the sweep from the start in radians; a zero or over-full swee
 
 An axis on `angle` draws an **arc**: the domain line is the arc of the range at the axis's `radius` (a fraction of `R` when at most 1, else user units; `R` when absent), one `A` command with the large-arc flag past a half turn, a circle on a full turn; at each tick a line outward by the tick size and its label beyond it, anchored `middle`, `dy 0.32em`; `grid: true` adds a spoke per tick from `r`'s inner radius to its outer. An axis on `r` draws a **spoke** in the direction its `side` names or its `at` gives (degrees clockwise from 12 o'clock, winning over `side`), ticks across the spoke, and `grid: true` adds an arc over the sweep at each tick's radius (a circle on a full turn). Groups are `mw-axis-angle` and `mw-axis-r`. Every polar coordinate is rounded to six decimals with negative zero folded, so a right angle lands on the axis, and a grid ring of zero radius is not drawn (visualize D-6). An axis on another scale draws as cartesian outside the centered group.
 
-```test:coords-polar-furniture
+```test:coords-polar-furniture-rule
 an angle axis is an arc at its radius, a circle on a full turn, ticks outward and spokes as its grid; an r axis is a spoke by side or at, ticks across and arcs as its grid; coordinates are rounded to six decimals with negative zero folded; a zero-radius ring is not drawn
 ```
 
@@ -433,7 +433,7 @@ Every ordinary layer is laid out as in cartesian (`x` through `angle`, `y` throu
 
 Layer kinds that are polar already (`arc`, `rose`, `needle`) and `path` (geometry in plot pixels) declare `bend: false` and are drawn as they are ([04-layer-kinds.md](04-layer-kinds.md#layers-callbacks)). An area's default baseline is `r`'s zero clamped to the `r` range. A `line` or `area` over a categorical full-turn angle closes by default (`closed`).
 
-```test:coords-polar-bend
+```test:coords-polar-bend-rule
 points, sampled segments, curves, sectors, circles, symbols and texts bend as listed; straight segments over a categorical angle are chords and H runs are arcs; polar-native kinds and paths are not bent; the bend is identical on every renderer
 ```
 
@@ -441,7 +441,7 @@ points, sampled segments, curves, sectors, circles, symbols and texts bend as li
 
 A ring labeled outside itself (`outward` labels, [04-layer-kinds.md](04-layer-kinds.md#layers-label-anchors)) must leave its labels room inside the plot, and nothing in a layer knows where the plot ends (visualize #489). An `r` scale may therefore state its range as **`ring`**, with an optional inner radius (`%{ring: inner}`, `0` by default; written forms in [02-document.md](02-document.md)): the polar model resolves it at realization to `[inner, min(w, h) / 2 − (4 + dr + t + 4)]`, where `dr` is the outward label's `dr` and `t` is `Macaw.Draw.Text.width/2` of the longest label any `outward` label of the frame draws, at its font size. With no outward label it is `[inner, min(w, h) / 2]`. visualize computed this in its gallery (`Examples.Charts.Design.ring_radius/4`); here the model owns it, so a catalog fragment sized for no particular plot keeps its labels inside every plot. Catalog rings state radii as constants through `r` over the domain `[0, 1]`, so `inner: 0.6` is six tenths of the ring.
 
-```test:coords-polar-ring
+```test:coords-polar-ring-rule
 a ring range resolves to the inner radius and the half-plot less 4, dr, the longest outward label's estimated width and 4; without outward labels it is the half-plot; every catalog ring's labels lie inside the plot measured on the raster with the bundled font
 ```
 
@@ -449,7 +449,7 @@ a ring range resolves to the inner radius and the half-plot less 4, dr, the long
 
 Items by the hit index after the bend. `invert/2` answers `(angle, r)` from `atan2` and the distance from the center when both scales invert. A polar frame writes `selection` by a pick and never `window`; it shares its group's `.item` key. The summary's kind word comes from its layers ("pie chart", "donut chart", "rose chart", "radar chart", "radial bar chart", "gauge", [04-layer-kinds.md](04-layer-kinds.md#layers-summary)).
 
-```test:coords-polar-hit
+```test:coords-polar-hit-rule
 a pick on a bent sector resolves its row; invert answers angle and radius about the center; a polar frame declares selection and its group's item key and no window
 ```
 
@@ -459,7 +459,7 @@ a pick on a bent sector resolves its row; invert answers angle and radius about 
 
 A **projection** and a **view**. Keys beyond the common ones: `projection` (`type`, required, one of `Macaw.Draw.Geo.Projection`'s types; `scale`, `translate`, `center`, `rotate`, `parallels`, `clip_angle`; defaults the projection's own except `translate`, the plot's center), and `fit` (§8.3). It owns no position scales: positions come from the `projection` spatial step ([04-layer-kinds.md](04-layer-kinds.md#layers-pipeline)), which reads the model's projection through its context. It owns `color` and any other non-position scale. It was visualize's `:geo` kind (visualize spec/14 §4.6).
 
-```test:coords-geographic-owns
+```test:coords-geographic-owns-rule
 a geographic frame realizes its projection from its node with translate defaulting to the plot's center; a projection type the drawing library lacks is a fault at its path; it declares no position scale
 ```
 
@@ -467,7 +467,7 @@ a geographic frame realizes its projection from its node with translate defaulti
 
 The projection clips: the orthographic drops the far hemisphere and closes its paths along the horizon; a projection without a clip angle cuts at the rotated antimeridian and closes along the map's edge ([09-draw-geo.md](09-draw-geo.md)). **A clip hides a row; it does not drop it** (visualize D-130): the row keeps its place with `nil` positions, so inference and the summary read every row whatever the view, and the layers draw nothing for it.
 
-```test:coords-geographic-clip
+```test:coords-geographic-clip-rule
 a row clipped by the projection keeps its row with nil positions, feeds inference and draws nothing; a turning globe keeps each region's inferred color
 ```
 
@@ -475,7 +475,7 @@ a row clipped by the projection keeps its row with nil positions, feeds inferenc
 
 `fit` sets the projection's `scale` and `translate` to the plot inset by `padding` (pixels, `0`), over the points of a slot's rows **before** any layer's steps: `fields` (`[longitude, latitude]` roles) or `field` (a geometry role, GeoJSON as `Macaw.Draw.Geo.Path` reads it, every position at any depth). One of `fields` and `field` is required: neither is `{:required, "fields"}`, both `{:invalid_for, :fit}` at `field`. `center` and `rotate` are kept, so a tile-aligned Mercator stays tile-aligned. **`min_span`** (meters, `0`): the fitted points gain four more about their bounds' center, half the span north, south, east and west on a sphere of radius 6,371,008.8 m, so the view shows at least that much ground (visualize D-212). A slot not delivered, or with no point, leaves the projection as its keys give it. The fit is re-run on every delivery to its slot and on `size`.
 
-```test:coords-geographic-fit
+```test:coords-geographic-fit-rule
 a fit by points and by geometry sets scale and translate to the inset plot over every position; neither or both keys is a fault; center and rotate survive; min_span widens coincident points to the span on the mean-Earth sphere; no rows leave the projection unchanged; a delivery refits
 ```
 
@@ -485,7 +485,7 @@ A geographic frame's **view** is its projection's `scale` and `translate` after 
 
 The server's next realization reads the new view from the Frame's bound state ([05-data-and-state.md](05-data-and-state.md)), never from the hook's transform: the hook's transform is reset when the server's render arrives.
 
-```test:coords-geographic-view
+```test:coords-geographic-view-rule
 a finished pan emits view with the box enclosing the inverted corners and midpoints, crossing the antimeridian as west east of east; window is written only over a point window field; corners off the sphere contribute nothing and a view of empty space emits nothing; the next render is the server's view and resets the client transform
 ```
 
@@ -493,7 +493,7 @@ a finished pan emits view with the box enclosing the inverted corners and midpoi
 
 A frame holding a `tiles` layer ([04-layer-kinds.md](04-layer-kinds.md#layers-tiles)) must be tile-aligned: `type: "mercator"`, `center` latitude `0`, `rotate` tilt and roll `0`; otherwise `{:tiles, :projection, what}` at the layer's `kind`. The zoom the tiles are drawn at is the projection's scale's (`Macaw.Draw.Geo.Tiles`, [09-draw-geo.md](09-draw-geo.md)).
 
-```test:coords-geographic-tiles
+```test:coords-geographic-tiles-rule
 a tiles layer under a non-Mercator, offset-center or tilted projection is refused at the layer's kind naming what; a Mercator view's tile zoom follows its scale
 ```
 
@@ -501,7 +501,7 @@ a tiles layer under a non-Mercator, offset-center or tilted projection is refuse
 
 Items by the hit index; `invert/2` through the projection's inverse, which the Frame writes to the client as the projection's parameters (`data-mw-projection`, the type and its numbers) so the hover's `[longitude, latitude]` is computed there for the `<group>.item` key. A geographic frame writes `selection` and `window` (§5.1) and shares its group's `.item` and `.view` keys. Its summary's kind is "map", its extent the fitted box in degrees.
 
-```test:coords-geographic-hit
+```test:coords-geographic-hit-rule
 the client's inverse from data-mw-projection equals the server's for the five projection families; the summary names a map and its box
 ```
 
@@ -513,7 +513,7 @@ A **layout** assigns the positions: a hierarchy (`tree`, `cluster`, `pack`, `par
 
 Key beyond the common ones: `layout`, a node of `op` (a spatial transform's name), its options, and its slots: `nodes` (a hierarchy's single slot, or a graph's node slot, optional for a graph) and `links` (a graph's flows). The roles are the proposal's (frame proposal §12): a hierarchy's rows carry `id` and `parent` roles (and `value`); a network's `links` slot carries `source`, `target` and `value`; its optional `nodes` slot carries `id`. The schema's declared identity relates them. The default margin is zero.
 
-```test:coords-layout-owns
+```test:coords-layout-owns-rule
 a layout frame declares its layout's slots with the roles of the table; a hierarchy reads id and parent from one slot and a graph source, target and value from links and id from nodes; a layout op the registry lacks is a fault at its path
 ```
 
@@ -523,7 +523,7 @@ a layout frame declares its layout's slots with the roles of the table; a hierar
 
 **A warm layout** (a force simulation) is server work the contained value computes and carries ([01-components.md](01-components.md)): the value keeps each node's `x`, `y`, `vx`, `vy` by identity, and each realization starts from it, reheated to the step's `alpha` (`0.3`) and run at most `ticks` (`3`) iterations at d3's decay, a new node starting at the mean of its laid-out neighbors offset by its spiral position, a gone node forgotten (visualize D-132). A cold realization (a printout, a static render) runs the default 300 iterations from `alpha` 1, a pure function of the input.
 
-```test:coords-layout-run
+```test:coords-layout-run-rule
 the layout runs once per realization and every layer reading its outputs sees one result; links end at their nodes' positions; a render runs nothing; a warm force run continues from the carried positions for at most ticks iterations and a cold one is the same graph twice
 ```
 
@@ -531,7 +531,7 @@ the layout runs once per realization and every layer reading its outputs sees on
 
 Positions are plot pixels, so every positional channel is `:pixels` (§2.2), and `place(model, [id])` is a node's position by identity (for a data label at a node). The model draws no axes on positions and no grid; it draws a legend on `color` and labels. A layout's own sizing is the plot: `size` defaults to `[plot.width, plot.height]` and a ring's center is the plot's center (visualize #488: size sets a chord's radius, never its center).
 
-```test:coords-layout-place
+```test:coords-layout-place-rule
 a data label at a node id lands on that node; layout positions are pixels in the plot; size defaults to the plot and a chord's center stays the plot's whatever its size
 ```
 
@@ -539,7 +539,7 @@ a data label at a node id lands on that node; layout positions are pixels in the
 
 Items by the hit index; a pick on a node or a link resolves the output row and emits its declared identity (a link's identity is its `source` and `target` pair when the links slot declares none). `invert/2` is `:none`. With a sync group the model shares `<group>.item`, so hovering a node outlines its links in every layer whose rows carry the node's identity as `source` or `target`. Its summary's kind is the layout's ("tree diagram", "dendrogram", "circle packing", "icicle" or "sunburst" by the layer drawing it, "treemap", "chord diagram", "Sankey diagram", "network graph"), its counts of nodes and links, and for a hierarchy its depth.
 
-```test:coords-layout-hit
+```test:coords-layout-hit-rule
 a pick on a node emits its identity and on a link its source and target; the group's item key on a node outlines its links; the summary names the layout's kind with node and link counts and a hierarchy's depth
 ```
 
@@ -549,7 +549,7 @@ a pick on a node emits its identity and on a link its source and target; the gro
 
 An **arrangement over any model**: small multiples by a field. Key: `facet`, a node of `by` (a role every faceted slot binds, `:category` or `:text`), `columns` (an integer at least 1, `nil` for one row) and `model` (the inner model's name, `"cartesian"` by default; a facet inside a facet is `{:invalid_for, :facet}`). visualize's facet repeated a cartesian frame only (visualize spec/14 §4.6); here the inner model is any registered model, so a grid of small maps or of small pies is the same key.
 
-```test:coords-facet-owns
+```test:coords-facet-owns-rule
 a facet names by, columns and an inner model defaulting to cartesian; any registered model can be the inner one; a facet of a facet is refused at its path
 ```
 
@@ -557,7 +557,7 @@ a facet names by, columns and an inner model defaulting to cartesian; any regist
 
 The panels are the distinct values of `by` over every faceted slot's delivery, in order of first appearance (read from the packed column's dictionary for a category column); a frame with nothing delivered has one panel. They tile the plot in `columns` columns and as many rows as they need, each `w / columns` by `h / rows`. The inner model realizes once **per panel plot** with **shared domains**: every inferring scale infers over all panels' rows (the adoption machinery of §2.5 with the panels as its frames), so every panel is drawn to the same axes. A geographic inner model fits all panels' points once and translates per panel. Each panel is a group `class="mw-panel"` translated to its cell, holding the inner model's grid, layers and axes, and its value written at its top-left in the `label` style, by its declared name where the schema has one. The legend and the frame's labels are drawn once over the whole plot. A layer's rows in a panel are those whose `by` reading is the panel's value; the row keys (§4.1) are the layer's realized rows' ordinals, before the panel is taken.
 
-```test:coords-facet-panels
+```test:coords-facet-panels-rule
 panels are the distinct by values in first-appearance order, one with nothing delivered; they tile in columns; every panel shares inferred domains; a geographic facet fits once; each panel holds its inner furniture and layers and its title by declared name; the legend is drawn once; row keys are ordinals before the panel is taken
 ```
 
@@ -565,7 +565,7 @@ panels are the distinct by values in first-appearance order, one with nothing de
 
 A point is first resolved to its panel by cell, then to the inner model at the panel's origin. Writes and local keys are the inner model's (§5.1), shared by every panel: a brush on one panel writes one window, drawn on all. The summary says "small multiples of" the inner kind, by the field, and how many panels.
 
-```test:coords-facet-hit
+```test:coords-facet-hit-rule
 a point resolves to its panel then to the inner model; a brush on one panel writes the one window and draws on all; the summary names small multiples, the field and the count
 ```
 

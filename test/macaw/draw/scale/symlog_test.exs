@@ -9,6 +9,7 @@ defmodule Macaw.Draw.Scale.SymlogTest do
     do: Symlog.new() |> Symlog.constant!(c) |> Symlog.domain!(domain) |> Symlog.range!(range)
 
   # scales-symlog
+  @tag verifies: ["spec/06-draw-scales.md#scales-symlog-rule"]
   test "symlog maps and inverts through its transform with zero and negatives in the domain; its ticks are the signed decades of the constant and zero, strided to about the count; a constant at or below zero is refused",
     do: scales_symlog()
 

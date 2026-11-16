@@ -9,6 +9,7 @@ defmodule Macaw.Draw.Scale.LogTest do
     do: base |> Log.new!() |> Log.domain!(domain) |> Log.range!(range)
 
   # scales-log-map
+  @tag verifies: ["spec/06-draw-scales.md#scales-log-map"]
   test "a log scale maps positive values by the log of its base, clamps when asked, inverts by the power; a non-positive domain bound is a fault at its index and a non-positive value applies to nil",
     do: scales_log_map()
 
@@ -40,6 +41,7 @@ defmodule Macaw.Draw.Scale.LogTest do
   end
 
   # scales-log-ticks
+  @tag verifies: ["spec/06-draw-scales.md#scales-log-ticks"]
   test "within fewer decades than the count the ticks are the multiples k·base^e inside the domain, falling back to linear ticks when they number under half the count; across many decades they thin to about count powers; 0.3 prints as 0.3; nice extends to integer powers",
     do: scales_log_ticks()
 

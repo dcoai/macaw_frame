@@ -40,6 +40,7 @@ defmodule Macaw.Draw.Scale.ColorTest do
   }
 
   # scales-color
+  @tag verifies: ["spec/06-draw-scales.md#scales-color-rule"]
   test "a sequential and a diverging scale interpolate their stops per channel, clamped, the pivot at 0.5; unclamped values extrapolate the end segments with channels clamped; every scheme's stops to_hex to d3's strings and apply answers visualize's colors to_hex byte for byte; an unknown scheme, a stop that is no literal and a wrong-length domain are faults; a function interpolator's non-color answer applies to nil",
     do: scales_color()
 
@@ -104,6 +105,7 @@ defmodule Macaw.Draw.Scale.ColorTest do
   end
 
   # scales-color-collapsed
+  @tag verifies: ["spec/06-draw-scales.md#scales-color-collapsed"]
   test "a sequential scale over a collapsed domain answers the interpolator's middle for every value; a diverging scale with d0 == d1 answers its first stop below the pivot and with d2 == d1 its last stop above it; none divides by zero; stops with alpha interpolate an 8-bit opacity and two opaque stops answer opacity exactly 1.0",
     do: scales_color_collapsed()
 

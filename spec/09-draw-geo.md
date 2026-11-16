@@ -87,7 +87,7 @@ Each type's raw formulas are visualize's, ported from d3-geo and d3-geo-projecti
 every type's project and invert at both poles, the antimeridian, one ulp to either side of each, and each projected point moved one ulp in x and y answer a point or nil and never raise; no family calls math asin, acos or sqrt on a sphere quantity directly
 ```
 
-```test:geo-projection-types
+```test:geo-projection-types-rule
 types/0 lists the 38 types in family order; new reads a type by atom or spelling and refuses an unknown one as a fault; every type matches d3-geo's projected points on visualize's projection golden within 1e-9
 ```
 
@@ -110,7 +110,7 @@ A **path** does not project its vertices one by one: it takes them through the r
 
 `center` is subtracted from the rotated coordinates in degrees before the raw projection. For cylindrical types this shifts the map; for others it re-centers the sphere rather than translating the plane.
 
-```test:geo-projection-rotation
+```test:geo-projection-rotation-rule
 invert(project(p)) recovers p under any lambda, phi and gamma for every type but transverse Mercator; rotated points and their inverses match d3-geo's on the rotation cases of visualize's clip golden within 1e-9 where the inverse is closed-form
 ```
 
@@ -118,7 +118,7 @@ invert(project(p)) recovers p under any lambda, phi and gamma for every type but
 
 A point is clipped when its angular distance `c` from the projection center, after rotation and centering, `cos c = cos lat · cos lon`, exceeds `clip_angle`: the test is `cos c < cos(clip_angle) − 1e-9`, and `project/3` answers `nil`. `nil` disables it; 180 clips nothing. `new/2` sets d3-geo's defaults (visualize #510): `:orthographic` `90 + 10⁻⁶`, `:stereographic` 142, `:gnomonic` 60, `:azimuthal_equal_area` and `:azimuthal_equidistant` `180 − 10⁻³`; every other type `nil`. The orthographic's horizon lies a hair past 90° and the whole-sphere azimuthals' a hair short of the antipode, so the circle a path is clipped by (§3) is never degenerate. A point is placed by this test; a line or polygon is clipped by the circle on the sphere (§3).
 
-```test:geo-projection-clip-test
+```test:geo-projection-clip-test-rule
 a point beyond clip_angle projects to nil with the 1e-9 tolerance; nil and 180 clip nothing; each azimuthal type starts with d3-geo's default angle
 ```
 
@@ -133,7 +133,7 @@ a point beyond clip_angle projects to nil with the 1e-9 tolerance; nil and 180 c
 
 `Geo.Path.positions(geojson) :: [{lon, lat}]` answers every position of a geometry at any depth of its `coordinates`, `geometries` or `features`, a `nil` or non-numeric coordinate skipped, so a frame fits a slot of geometries as it fits one of points ([03-coordinates.md](03-coordinates.md)).
 
-```test:geo-projection-fit
+```test:geo-projection-fit-rule
 bounds and sphere match visualize's for every type; fit centers the points' projected bounds in the padded box filling the tighter axis, keeps center and rotate, handles one point and none; min_span adds the four points so the view spans at least the span in meters; fit_extent is the approximate fit
 ```
 
@@ -200,7 +200,7 @@ Its numbers are the projected coordinates unrounded; `Macaw.Draw.IR.Path.to_stri
 - `bounds(geo_path, geojson) :: [x0, y0, x1, y1] | nil` over every vertex of the drawn path, the clipped lines and rings and the edge samples included.
 - `centroid(geo_path, geojson) :: {x, y} | nil`: the arithmetic mean of the drawn path's vertices, not area-weighted.
 
-```test:geo-path-draw
+```test:geo-path-draw-rule
 points, lines, polygons, multi-geometries, collections, features and the sphere draw as stated; a nil-projected point and a nil geometry draw nothing; malformed parts are skipped and reported by check/1; area, bounds and centroid match visualize's; path_and_centroid equals path and centroid
 ```
 
@@ -268,7 +268,7 @@ in that order. Every line is sampled at `range(start, end − ε, precision)` fo
 | `Graticule.outline(g) :: map` | the `Polygon` bounding the major extent: the meridian at `X0` up, the parallel at `Y1` east, the meridian at `X1` down and the parallel at `Y0` west, each sampled at `precision`, shared corners once |
 | `Graticule.ten() :: map` | the defaults' `multi_line`: d3's `geoGraticule10` |
 
-```test:geo-graticule
+```test:geo-graticule-rule
 the default lines are d3-geo's meridians and parallels in order with meridians sampled at precision; minor lines skip major positions; the outline is the closed major extent; extent and step set both and the minor; an inverted extent is a fault
 ```
 
@@ -284,7 +284,7 @@ A tile is a square of 256 pixels at its own zoom: at zoom `z` the world is `2^z`
 
 Tiles exist in one plane only, Web-Mercator's. A projection is **tile-aligned** when its `type` is `:mercator`, its `center` latitude is 0, and its `rotate` tilt `phi` and roll `gamma` are both 0. Such a projection with scale `k` and translate `{tx, ty}` places a point at `x = tx + k · rad(lon − m)`, `m = lambda + center_lon` the central meridian, and `y = ty − k · ln(tan(π/4 + rad(lat) / 2))`: the Web-Mercator plane scaled and shifted. A non-zero center latitude is subtracted before projecting, a different map, and a tilt or roll turns the sphere; neither has tiles. `Tiles.aligned(proj) :: :ok | {:error, {:type, type} | :center | :rotate}`, checked in that order.
 
-```test:geo-tiles-aligned
+```test:geo-tiles-aligned-rule
 aligned is ok for a mercator with zero center latitude, tilt and roll, and names the type, the center or the rotation otherwise, in that order
 ```
 
@@ -300,7 +300,7 @@ The world's top-left corner (longitude −180°, latitude 85.0511°) lies at `x0
 
 **A point lands where its tile says.** For `(lon, lat)` the slippy-map formulas give its tile `X = floor((lon + 180) / 360 · 2^z)`, `Y = floor((1 − ln(tan φ + sec φ) / π) / 2 · 2^z)` and its fractions `fx`, `fy` within it; the tile's `left + fx · t`, `top + fy · t` is the point's `Projection.project/3`, to floating point, because the aligned plane and the tile grid are one plane at two scales. That is what puts data drawn through the projection on the roads of the basemap.
 
-```test:geo-tiles-cover
+```test:geo-tiles-cover-rule
 zoom rounds to the nearest level clamped to max_zoom; cover answers the tiles of the stated column and row ranges in row-then-column order with wrapped columns, refuses an unaligned projection and a cover over max_tiles as values, and a point's slippy-map tile and fraction land on its projected pixel
 ```
 
@@ -308,7 +308,7 @@ zoom rounds to the nearest level clamped to max_zoom; cover answers the tiles of
 
 `Tiles.values(tile, subdomains) :: %{String.t() => String.t()}` answers the values the proxy route's placeholders take: `"z"`, `"x"` (wrapped) and `"y"` as decimal integers, and, when `subdomains` is non-empty, `"s"`, `subdomains[rem(x + y, n)]` for the `n` given (Leaflet's rule, so neighboring tiles go to different upstream hosts). `Tiles.check_template(template, subdomains) :: :ok | {:error, faults}` is what the tile layer kind runs when its document compiles: a template holding `{s}` with no subdomains is `{[:subdomains], :required}`, and a placeholder other than `{z}`, `{x}`, `{y}` and `{s}` is `{[:url], {:placeholder, name}}`. Every other character of the template is the provider's own and is the proxy's to fetch, never escaped or rewritten here.
 
-```test:geo-tiles-values
+```test:geo-tiles-values-rule
 values answers z, wrapped x and y as decimal strings and s by the rem(x + y, n) rule when subdomains are given; check_template refuses {s} without subdomains and an unknown placeholder
 ```
 
@@ -316,7 +316,7 @@ values answers z, wrapped x and y as decimal strings and s by the rem(x + y, n) 
 
 **Every output keeps the proxy path.** A tile's `<image href>` is the same-origin path `Macaw.Component.Proxy.path/3` answers in every output the Frame writes: the page, a standalone SVG ([10-rendering.md](10-rendering.md)) and a printout's SVG. visualize's strict pages already fetched tiles through its same-origin tile proxy (visualize spec/07 §8, spec/09 §10.5, #1105); here a standalone SVG is opened where that proxy route is served, and a viewer elsewhere sees no basemap rather than a provider's URL. **Inlining tiles as `data:` URIs is not specified**: no output fetches a tile on the server to embed it. The raster target's handling of a tile is [10-rendering.md](10-rendering.md)'s.
 
-```test:geo-tiles-standalone
+```test:geo-tiles-standalone-rule
 a standalone SVG of a tiled map writes each tile's image href as the proxy route's same-origin path, never a provider URL and never a data: URI
 ```
 
@@ -338,7 +338,7 @@ a standalone SVG of a tiled map writes each tile's image href as the proxy route
 
 Option `margin` (degrees, `0`) widens the box further on every side, for a frame that prefetches around its view.
 
-```test:geo-viewport-box
+```test:geo-viewport-box-rule
 a tile-aligned view answers its exact box, every longitude past 360 degrees and a crossing box when west exceeds east; a sampled view inverts the 33 by 33 grid, keeps only round-tripping pixels, includes a pole in view with every longitude, covers its longitudes by the shortest arc (an equirectangular map at scale 800 rotated -170 on a 600 by 300 plot crosses the antimeridian, west about 169 and east about -149 before padding, visualize's doctest), answers every longitude when no gap exceeds 22.5 degrees, pads outward by one grid step, and is empty when nothing is in view; every answer satisfies macaw_data's box?/1
 ```
 
@@ -352,7 +352,7 @@ a geographic frame's point slot is asked the viewport box; a slot whose window f
 
 `Viewport.fit_box(projection, {width, height}, box, opts) :: t` sets the view to show a box: `Projection.fit/4` over the box's four corners and the midpoints of its four edges, with `east + 360` when the box crosses the antimeridian, and `padding` as `fit/4` takes it. For a tile-aligned projection the central meridian is first moved to the box's middle longitude by `rotate`'s `lambda`, so a crossing box is shown whole. This is what a selection written elsewhere on the page (a linked map's box, a table's bound) uses to bring this frame's view to it.
 
-```test:geo-viewport-fit
+```test:geo-viewport-fit-rule
 fit_box shows the box's corners and edge midpoints inside the padded plot, a crossing box whole, and box of the fitted view contains the given box
 ```
 
@@ -383,7 +383,7 @@ No input point lies strictly inside any triangle's circumcircle; the triangles c
 
 **Algorithm.** Incremental insertion (Bowyer–Watson) with ghost triangles in place of a super-triangle: each hull edge `u → v` carries a ghost `{v, u, ∞}` for the region beyond it, so a new point's cavity is the real triangles whose circumcircle strictly contains it and the ghosts whose hull edge it lies beyond (or on, between the endpoints); the cavity's boundary is the directed edges whose reverse is not also one, and the new triangles join each to the point, which keeps them counter-clockwise. The in-circle determinant is multiplied by the triangle's orientation sign, so it is positive exactly for a point strictly inside. The seed is the first three distinct non-collinear points in input order; distinct points collinear with the first two are inserted afterwards. Predicates are floating point without adaptive precision, so the guarantees hold for points in general position and for exactly representable collinear or cocircular configurations. Each insertion scans every triangle, so construction is quadratic (§13).
 
-```test:geo-delaunay-guarantees
+```test:geo-delaunay-guarantees-rule
 for random and grid inputs the triangulation is Delaunay, covers the hull, has 2n - 2 - h counter-clockwise triangles with halfedges paired and unpaired exactly on the hull; fewer than three, collinear, duplicate and empty inputs answer as stated
 ```
 
@@ -393,7 +393,7 @@ for random and grid inputs the triangulation is Delaunay, covers the hull, has 2
 
 **The second cut replaces the construction when the bound is exceeded.** When the pinned count no longer fits the frame budget, or a catalog design needs more points than the pinned count, the construction becomes a **sweep-hull** triangulation in the style of Delaunator (the construction under d3-delaunay): points sorted by distance from a seed circumcenter, each added to an advancing convex hull kept in a hash on angle, with Lawson edge flips restoring the Delaunay condition, O(n log n). The replacement changes no public function: it answers the same struct, `triangles`, `halfedges` and `hull` in the forms of §9, and every guarantee of §9.1; only which of several cocircular triangulations results, and the triangles' order, may differ. Nothing else replaces it: not a native library, not a cap lowered below what the catalog draws.
 
-```test:geo-delaunay-bound
+```test:geo-delaunay-bound-rule
 the cost gate pins Delaunay.new reductions at 1,000 points and at the triangulating steps' budget-hint cap, with ms beside, and fails over 10%; the cap's construction fits one frame's render budget; any replacement construction passes geo-delaunay-guarantees and geo-delaunay-queries unchanged and grows no faster than n log n (four times the points stays under 5 times the reductions)
 ```
 
@@ -412,7 +412,7 @@ the cost gate pins Delaunay.new reductions at 1,000 points and at the triangulat
 
 `rows` maps a point's position in the list to its input row, since the Frame drops `nil` points before triangulating.
 
-```test:geo-delaunay-queries
+```test:geo-delaunay-queries-rule
 neighbors, find with nil outside, hull order and the triangle and hull columns answer as stated, vertices naming input rows; the hull column has no row for fewer than three hull points
 ```
 
@@ -435,7 +435,7 @@ neighbors, find with nil outside, hull order and the triangle and hull columns a
 
 `Voronoi.columns(v, :cells, rows)`: one row per site in input order: `"row"`, `"index"`, `"path"` (the closed clipped cell, empty for a site without one). `columns(v, :edges, rows)`: one row per edge, `"x0"`, `"y0"`, `"x1"`, `"y1"`, `"path"`.
 
-```test:geo-voronoi
+```test:geo-voronoi-rule
 interior cells are their circumcenters clipped; hull cells are complete and every point of the bounds lies in the cell of its nearest site; collinear, one-site and duplicate inputs answer as stated; edges are in the stated order and match visualize's for interior edges; inverted bounds are a fault
 ```
 
@@ -461,7 +461,7 @@ One map per threshold, `%{value: threshold, type: "MultiPolygon", coordinates: p
 
 **The grid layer's columns.** A slot holding one value per grid cell in row-major order, with the grid's `{columns, rows}` an option of the layer, is stretched over the plot: `Contour.columns(contours, {w, h}, {columns, rows})` answers one row per ring of every threshold, `"value"` and `"path"` (closed), each `[x, y]` mapped to `{x · w / max(columns − 1, 1), y · h / max(rows − 1, 1)}`. An empty slot draws nothing: no contours, no rows, never a grid of zeros (visualize #1111, D-303).
 
-```test:geo-contour
+```test:geo-contour-rule
 thresholds by list or count, inside-at-or-above, the padded border closing edge regions, saddles as two segments, no crossing on a corner, rings closing exactly on their start with at least four points; a grid of the wrong length is a fault; nil cells read below every threshold; columns stretch rings over the plot; an empty slot answers no rows
 ```
 
@@ -490,7 +490,7 @@ The grid has `div(w, cell_size) + 1` columns and `div(h, cell_size) + 1` rows. E
 
 `Density.columns(contours)` answers one row per ring of every threshold: `"value"`, `"path"`.
 
-```test:geo-density
+```test:geo-density-rule
 density over a handful of points matches visualize's contours; nil coordinates are skipped and nil weights are 1; the surface is the same whatever the point order; rings are in pixels and closed
 ```
 

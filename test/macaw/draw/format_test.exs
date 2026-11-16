@@ -11,6 +11,7 @@ defmodule Macaw.Draw.FormatTest do
   defp writer(scale, opts \\ []), do: &Format.write(Format.for_scale!(scale, opts), &1)
 
   # scales-format-time
+  @tag verifies: ["spec/06-draw-scales.md#scales-format-time"]
   test "time_pattern names the units the span and interval need, per the table, with seconds when the interval is; one pattern serves every tick; a zoned time scale's format writes each tick in the zone's wall clock",
     do: scales_format_time()
 
@@ -44,6 +45,7 @@ defmodule Macaw.Draw.FormatTest do
   end
 
   # scales-format-number
+  @tag verifies: ["spec/06-draw-scales.md#scales-format-number"]
   test "notation is plain below 1,000, grouped below a million and one SI prefix from a million; for_scale writes linear, power and radial ticks by the domain's notation, log and symlog by per-value SI when the domain reaches a million, and answers nil for band, ordinal and the discretizing scales; every case of visualize's Format.Auto tests writes byte for byte what visualize wrote",
     do: scales_format_number()
 

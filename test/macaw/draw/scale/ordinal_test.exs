@@ -15,6 +15,7 @@ defmodule Macaw.Draw.Scale.OrdinalTest do
   end
 
   # scales-ordinal
+  @tag verifies: ["spec/06-draw-scales.md#scales-ordinal-rule"]
   test "apply finds the first equal domain element and cycles the range; an absent value and an empty range give unknown; ticks are the domain; 1 finds 1.0; apply over a 1,000-category domain costs the reductions of one over 10",
     do: scales_ordinal()
 
@@ -42,6 +43,7 @@ defmodule Macaw.Draw.Scale.OrdinalTest do
   end
 
   # scales-ordinal-spelling
+  @tag verifies: ["spec/06-draw-scales.md#scales-ordinal-spelling"]
   test "over a domain of strings, an atom of the same name applies as the string does, and over a domain of atoms a string does; an exact match wins over a spelling match when both are in the domain; nil, true and false match only themselves",
     do: scales_ordinal_spelling()
 

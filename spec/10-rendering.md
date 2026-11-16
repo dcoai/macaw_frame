@@ -255,7 +255,7 @@ a layer that may move writes data-mw-id on every element before any row chooses 
 
 `Macaw.Draw.Render.render/3` dispatches a node, a path or a list of nodes to the target, every other option passing through to it (visualize spec/02 §4). There is **no configured default target** and no per-process override (visualize D-2): the caller names the target, and for a Frame the target is the budget's (§2.7). A target is `@behaviour Macaw.Draw.Render.Target` with `render_node/2`, `render_path/2`, `render_scene/2` and optional `wrap_root/2`.
 
-```test:rendering-dispatch
+```test:rendering-dispatch-rule
 render/3 sends a path, a node and a list to the target's three callbacks with the options; to_string/3 is render/3 as a binary; no configuration changes the target
 ```
 
@@ -281,7 +281,7 @@ a 0.5 circle in a 0.5 group in a 0.5 group draws at alpha 0.125 on the canvas co
 
 A target is a pure function of its scene and options: equal inputs write equal bytes. A definition id derived from content (a clip's `<h>`, a paint's id, a root's default id) is the lower-case base-36 `:erlang.phash2/1` of the content, never a counter or a clock, so a drawing's ids are the same across renders and two drawings of different content never share one (macaw_component 02 §5).
 
-```test:rendering-determinism
+```test:rendering-determinism-rule
 two renders of one scene on each target are byte-equal, and ids are content hashes that differ for different content
 ```
 
@@ -300,7 +300,7 @@ A renderer never raises on a scene. A node it cannot write is a fault `{path, re
 
 `Macaw.Draw.Render.format_fault/1` words one as a line. The canvas JSON serializer, which visualize let raise on an unknown command, refuses it the same way.
 
-```test:rendering-faults
+```test:rendering-faults-rule
 a scene with an unknown type, a missing attribute, a non-number coordinate and a bad command answers every fault by path and raises nothing, on every target, for generated malformed scenes
 ```
 
@@ -368,7 +368,7 @@ Each type maps to one tag (visualize spec/09 §2.3): `:path` → `path` (attrs, 
 
 **A clipped node** is its definition followed by the node: `:inside` a `<clipPath id="mw-clip-<h>">` of the shape (style dropped) and `clip-path="url(#mw-clip-<h>)"`; `:outside` a `<mask id="mw-mask-<h>" maskUnits="userSpaceOnUse" x="-100000" y="-100000" width="200000" height="200000">` of a white rectangle of that extent and the shape in black, and `mask="url(#mw-mask-<h>)"`; `<h>` the base-36 `phash2` of the shape, so equal shapes share a definition. The shape is written without a transform, in the node's user space (D-211).
 
-```test:rendering-svg-tags
+```test:rendering-svg-tags-rule
 each node type writes its tag with its attributes and children, the self-closing tags close themselves, and a clipped node writes its clip or mask beside it in its own user space
 ```
 
@@ -376,7 +376,7 @@ each node type writes its tag with its attributes and children, the self-closing
 
 One serializer writes tags, attributes and text for every SVG the package writes (visualize D-34): a `nil` attribute is left out; a key's SVG name is its atom with `_` as `-`, except the camel-cased SVG names (`view_box` → `viewBox`, D-11); a string key is written as given; attributes are written **sorted by SVG name**; a string value escapes `&`, `"`, `<`, `>`; numbers and atoms are `to_string/1`, unescaped; a color term in any attribute is `Macaw.Layers.Color.to_css/1`, unescaped, since its text has no character to escape (visualize #1004); text content escapes `&`, `<`, `>`. Path data, transforms and points go through `format_number/1`; other numeric attributes print with `to_string/1` (visualize spec/09 §1.3).
 
-```test:rendering-svg-attributes
+```test:rendering-svg-attributes-rule
 attributes are sorted by SVG name, nil ones dropped, camel-cased names spelled as SVG spells them, values and text escaped, for generated attribute maps
 ```
 
@@ -388,7 +388,7 @@ attributes are sorted by SVG name, nil ones dropped, camel-cased names spelled a
 - **`:blend`** is the class `mw-blend-<word>` (`:color_dodge` → `mw-blend-color-dodge`), added after the node's own `class`, whose rule `mix-blend-mode: <word>` is in the Frame's static stylesheet (§3.6); `:normal`, and a word outside the fifteen of §4.3.19, write nothing, as the latter draws nothing on a canvas (visualize #1103). The SVG builder's elements (07) write the blend the same way, the blend's class joined to the element's own (D-211). visualize wrote `style="mix-blend-mode: …"` before #1103.
 - **The motion keys** (`:transition`, `:animation`, `:enter`, `:exit`) are never attributes. In `:css` resolution the node carries the motion classes of §5; in `:literal` resolution nothing is written and the node draws its end state.
 
-```test:rendering-svg-style
+```test:rendering-svg-style-rule
 every style key writes its SVG attribute or class; a blend is a class with its rule in the static stylesheet; motion keys write no attribute; no render writes a style attribute or a style element
 ```
 
@@ -404,7 +404,7 @@ a transform with operations is written as its string and an empty one is not; po
 
 `Macaw.Draw.IR.Element` implements `String.Chars` (the SVG renderer's output) and, when `Phoenix.HTML.Safe` is loaded, `Phoenix.HTML.Safe` (`to_iodata/1` the same), so a scene interpolates into HEEx as SVG (visualize spec/10 §11). A scene with faults renders as the Frame's `invalid` drawn state when the Frame draws it (01); interpolated by hand, it renders the nodes it can and nothing for the faulted ones, since the protocol cannot answer a fault.
 
-```test:rendering-svg-heex
+```test:rendering-svg-heex-rule
 a scene interpolated into HEEx is its SVG, unescaped; a faulted node is left out of the interpolation and reported by render/3
 ```
 
@@ -463,7 +463,7 @@ a text under a group of font size 20 sets font 20px sans-serif and an em dy is r
 - **Transforms**: `translate`, `rotate` (radians), `rotate_around`, `scale`, `transform` for skews and matrices.
 - **Motion spans** (D-176): a node with `"data-mw-id"` is drawn between `motion(id, box, transitions [, animation [, enter, exit]])` and `motionEnd`, `box` its tight box as drawn, `transitions` `[[property, duration, samples], …]`, empty when nothing moves (the span is written anyway, so the hook knows what the identity shows before it moves). A reader that ignores spans draws the end state.
 
-```test:rendering-canvas-commands
+```test:rendering-canvas-commands-rule
 each node type writes visualize spec/09 §3.3's commands; a leaf with setup is scoped by save and restore and one without writes neither; every command but the seven named is a Canvas 2D method or property
 ```
 
@@ -771,7 +771,7 @@ The path record is chosen from the commands after `expand_smooth/1` (visualize D
 
 **No Nx.** Every record is written by the binary constructor (`<<v::little-float-32>>`, `<<v::little-float-64>>`). visualize wrote its f64 point list through an Nx tensor, which made the encoder conditional on an optional dependency (`available?/0`, `{:error, :nx_not_available}`); here the encoder is always available, and the byte layout is the same.
 
-```test:rendering-binary-precision
+```test:rendering-binary-precision-rule
 decode(encode(path)) is the path with every argument rounded to its nearest f32 under f32 and exact under f64, for generated paths; a value under 16,384 rounds within 0.0005; the form chosen follows the three rules
 ```
 
@@ -1018,7 +1018,7 @@ a click on an item emits the layer's declared event, else pick, with the item's 
 
 A hook draws a view state (hover, focus) in an overlay outside the patched subtree, so the style stack cannot reach it; the server resolves the state's style and hands it as data (visualize spec/10 §4.4, D-171). `Macaw.Frame.Hooks.States.attrs(frame, state)` answers `data-mw-hover` or `data-mw-focused`: a JSON object from an SVG presentation attribute to its value, the palette's `hover` or `focused` style looked up as every palette name is (the document's own style, then the theme's palette), resolved `:literal`, only the keys an overlay draws (`fill`, `fill-opacity`, `stroke`, `stroke-width`, `stroke-opacity`, `stroke-dasharray`, `stroke-linecap`, `stroke-linejoin`, `opacity`), a binding or a paint left out. The hook lays the keys over its own defaults as presentation attributes on its overlay shape, and re-reads them on `updated()`. Its overlays are created with the classes of §3.6 and placed through the CSSOM.
 
-```test:rendering-hooks-states
+```test:rendering-hooks-states-rule
 attrs/2 resolves the hover and focus styles from the document then the theme, literal, with only overlay keys; a theme swap changes the next hover's outline
 ```
 
@@ -1033,7 +1033,7 @@ attrs/2 resolves the hover and focus styles from the document then the theme, li
 - **A secondary gesture** (`contextmenu`, a 500 ms long-press within 10 px, the Menu key through the keyboard hook) emits the context event and prevents the browser's menu only over an item that declares one; the click and context menu a browser sends after a long-press are swallowed for 800 ms.
 - `destroyed()` removes every listener by the reference it kept, the bus subscription, the tooltip and the overlay (D-47).
 
-```test:rendering-hooks-tooltip
+```test:rendering-hooks-tooltip-rule
 a move shows the template filled from named values before raw ones as text, never markup, outlined in the hover style; show false shows nothing; teardown leaves no listener and no element
 ```
 
@@ -1055,7 +1055,7 @@ a context menu or a long-press over an item with a context event emits it and pr
 
 **At the frame's resolution** (visualize #1065, D-269). With more distinct x pixels than the plot has device-pixel columns (its width times the frame's resolution, §7.11; `1` until the context carries one, 01 §9), each column keeps the x nearest its center, and also its lowest x when the column before it holds none and its highest when the column after it holds none. A pointer at any column's center therefore snaps to the x it would over every row, so the array is never longer than about one value a device pixel: a 50,000-row line over a 1,140-pixel plot writes 1,140 values. With no more distinct values than columns every one is kept. The arrays cost `n + n × s` numbers a render, `n` at most about the plot's device-pixel columns.
 
-```test:rendering-hooks-crosshair
+```test:rendering-hooks-crosshair-rule
 the marker lands on the drawn vertex within a pixel in a container taller than its svg and over a CSS-scaled canvas; the arrays equal the vertices the SVG path and the binary stream draw; a polar or facet frame answers an error
 ```
 
@@ -1067,7 +1067,7 @@ a 50,000-row line over a 1,140-pixel plot at resolution 1 writes at most 1,140 x
 
 `FrameBrush` selects an extent in the drawing's user units (visualize spec/10 §6, D-117, D-143). It reads the Frame's `data-mw-brush` (`x`, `y` or `xy`), `data-mw-brush-extent` (the plot area) and `data-mw-x`; draws its capture rectangle and selection in an overlay group appended to the drawing's `<svg>` (re-appended after a patch that replaced it, D-146), with classes, not inline styles; follows the pointer, publishing the extent on `"<group>.brush"` while it moves; and on release, a selection wider than 5 pixels **emits `"brush"`** (01 §5.3) with `value` `%{"from" => lo, "to" => hi}` in domain units (a `:window`; a time as ISO 8601 UTC), the pixels never sent. A smaller release or a received `null` clears it, publishing `null` and emitting nothing, since a cleared brush changes no window (visualize spec/10 §21.3). A double-click clears it the same way and emits `"reset"` (03 §5.3), which clears `window` where the Frame writes it: the one deliberate way back to the whole extent. A received extent is shown, clipped to the member's domain, never emitted. Only the chart brushed emits, once per gesture, never during the drag. `Macaw.Frame.Hooks.Brush.window(selection, frame)` is the server's inverse, `{:ok, window} | {:error, :no_scale}`, through the frame's continuous scales.
 
-```test:rendering-hooks-brush
+```test:rendering-hooks-brush-rule
 brushing one of three charts in one group shows the band on all three through "<group>.brush" at each one's pixels, clipped on a partial member and hidden on a disjoint one, and emits exactly one brush event with the window in domain units; a click-sized release emits nothing
 ```
 
@@ -1075,7 +1075,7 @@ brushing one of three charts in one group shows the band on all three through "<
 
 `FrameZoom` zooms about the pointer and pans by drag on the drawing's zoom group, writing its `transform` attribute (a presentation attribute) `translate(x,y) scale(k)`, `k` clamped to `data-mw-zoom` (`min,max`, default `0.1,10`) (visualize spec/10 §5). The transform is client-side: it costs the server nothing. **When the view needs more detail** (the visible domain is under half the drawn one, or a pan exposes a domain not drawn) the hook emits `"zoom"` with the visible domain as a window (cartesian), once per gesture on release. A geographic frame publishes its moving box on `"<group>.view"` and emits `"view"` with `%{box: %{west, south, east, north}}` in degrees when every pan or zoom ends (03 §8). A double-click emits `"reset"` and restores the drawn view. The Frame writes `window` from these where it declares the write (01 §5.1, 05). `Macaw.Frame.Hooks.Zoom` holds `transform_point/2`, `inverse_transform_point/2`, `identity_transform/0`, `scale_transform/3` and `translate_transform/3`, visualize's.
 
-```test:rendering-hooks-zoom
+```test:rendering-hooks-zoom-rule
 a wheel zooms about the pointer within the clamp and a drag pans, with no event; a gesture that leaves less than half the drawn domain visible emits one zoom event on release with the visible window or box
 ```
 
@@ -1083,7 +1083,7 @@ a wheel zooms about the pointer within the clamp and a drag pans, with no event;
 
 `FrameLegend` hides and shows a series from its legend entry with no round trip (visualize spec/10 §14, D-77, #508): a click inside `.mw-legend-item[data-mw-series]` toggles `display="none"` on every `.mw-layer [data-mw-series="<value>"]` under the hook, and the entry's class `mw-legend-item-hidden` (its look in the static stylesheet); `updated()` re-applies the hidden set after a patch. When the Frame declares a legend event (01), each toggle emits it with `value` `%{"series" => s, "hidden" => bool}`.
 
-```test:rendering-hooks-legend
+```test:rendering-hooks-legend-rule
 a toggle hides every element of the series, path, points and labels, and no other series; a second toggle shows them; a patch keeps them hidden
 ```
 
@@ -1128,7 +1128,7 @@ a stream with an unknown opcode leaves the error on the element and a notice und
 
 **The report carries the display's pixel ratio** (visualize #1023, #1025, D-266). `ratio` is `window.devicePixelRatio` where it is a positive finite number, else `1`. The hook watches `matchMedia('(resolution: <ratio>dppx)')`; when it changes (a window dragged to another display, a browser zoom) it asks again at the new ratio and restarts the settle timer over the last size observed, so a change of the ratio alone is reported once it has held for the debounce period; `destroyed()` removes that listener too. The server reads it with `Macaw.Frame.Hooks.ratio/1`: a number in `[1, 4]` as it is, one outside clamped to it, anything else (missing, not a number) `1`, never an atom. A view's **drawing resolution** is that ratio, how many device pixels a CSS pixel holds where it is shown; `Macaw.Frame.Hooks.resolution/1` reads it from a plain map holding a reported `ratio`, `1` where it holds none. The Frame's budgets and its drawn reduction (05) and the crosshair's columns (§7.4) read the resolution **once the context carries the ratio** (01 §9); until then they read `1`, and the hook reports the ratio anyway. This replaces visualize's `BoardHook` width-and-ratio push, a board cell being a placement with its own `FrameResize`.
 
-```test:rendering-hooks-resize
+```test:rendering-hooks-resize-rule
 one report per settle however many observations, none for an unchanged size and ratio, the height derived from the aspect; teardown disconnects the observer and clears the timer
 ```
 
@@ -1203,7 +1203,7 @@ A `:root` scene is rendered as the **self-contained document** of §10.2 first, 
 
 Every render passes `--resources-dir` with `System.tmp_dir!/0`; the SVG holds no relative reference, so nothing is read from it. An option of the wrong type is `{:error, {:option, key, value}}`, checked before anything else, so it is answered whether or not a binary is installed (visualize raised `ArgumentError`).
 
-```test:rendering-raster-options
+```test:rendering-raster-options-rule
 each option becomes its flag; a resvg path that is not a string, a scale that is not positive, a background that is not a string, a font configuration naming a missing directory and a timeout that is not a positive integer are each an option error before any binary is looked for
 ```
 
@@ -1227,7 +1227,7 @@ a frame's root renders to a PNG whose IHDR is its size times the scale, with no 
 
 The binary is the caller's `:resvg` option, expanded and accepted when it names an executable; without the option, `System.find_executable("resvg")`, the first `resvg` on the `PATH`. **A given path that names nothing is `:no_rasterizer`, never replaced by the `PATH`'s.** No application environment is read (06 §1.1; the family reads none, macaw#325), so the module moves to `macaw_draw` unchanged. **The version is probed on every call** from `resvg --version`, one port open before the render, and **nothing is cached**: no `:persistent_term`, no ETS, so a binary replaced in place is read on the next call and the package holds no rasterizer state. The probe is the raster's listed extra cost ([12-performance.md §5.8](12-performance.md#perf-raster)). **The minimum supported version is pinned** in the module (`minimum/0`), the oldest one the raster goldens hold on (14 §2), and the CI's binary is pinned by its release and checksum (14 §6); the spec names no number, so moving the pin is a change to the module and the CI together. `to_png/3` takes availability as a boolean, the seam a test uses to reach the absent branch.
 
-```test:rendering-raster-binary
+```test:rendering-raster-binary-rule
 a resvg option naming nothing is no_rasterizer even with resvg on the PATH; with no option the PATH's binary is used; a stand-in printing a version under the minimum, or none, is refused; a stand-in replaced between two calls is probed again; the module reads no application environment and writes no persistent term; the absent branch is reached through the availability argument
 ```
 
@@ -1274,7 +1274,7 @@ with TMPDIR at a fresh empty directory a render leaves it empty and the working 
 - **Nothing is cached**: resvg builds its font database per call from the flags (a few milliseconds per directory), so a font added to a directory is seen by the next render and the package holds no font state.
 - **One text estimate.** The server lays text out by `Macaw.Draw.Text.width/2` (07; 0.6 × the font size per character, visualize's `Visualize.Chart.Text.width/2`), the one the layout, the legend and a label's fit read, and the bundled sans face is the face that estimate is held to: a label laid out on the server fits when rasterized (14 §2).
 
-```test:rendering-raster-fonts
+```test:rendering-raster-fonts-rule
 the default configuration loads only the bundled directory with system fonts off and maps every generic to the bundled family; every catalog fixture rasterizes with no missing-family warning; a host's directory and family are passed as flags
 ```
 
@@ -1290,7 +1290,7 @@ resvg never substitutes a family: a list resolves to its first member the databa
 
 The text before the PNG is split into lines, trimmed, blanks dropped, repeats kept once in first-seen order. A line `Warning (in <module>): No match for '<list>' font-family.` is `{:missing_family, list}`, the printed list with the double quotes around each member removed (members split on commas outside quotes); any other line is `{:rasterizer, line}`, so nothing resvg reports is dropped. The parse is one function, `warnings/1` (`@doc false`), pinned by a test to the CI's resvg through the binary, not a string, since resvg's text is not a stable interface.
 
-```test:rendering-raster-warnings
+```test:rendering-raster-warnings-rule
 a missing family rendered through the CI's resvg is read back as missing_family with the printed list unquoted; any other line is a rasterizer warning; repeats are kept once
 ```
 

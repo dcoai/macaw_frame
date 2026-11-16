@@ -10,6 +10,7 @@ defmodule Macaw.Draw.Scale.LinearTest do
     do: Linear.new() |> Linear.domain!(domain) |> Linear.range!(range)
 
   # scales-linear-map
+  @tag verifies: ["spec/06-draw-scales.md#scales-linear-map"]
   test "apply interpolates to a float and clamps t when asked, invert is its inverse and never clamps, and a non-number applies to nil",
     do: scales_linear_map()
 
@@ -33,6 +34,7 @@ defmodule Macaw.Draw.Scale.LinearTest do
   end
 
   # scales-linear-ticks
+  @tag verifies: ["spec/06-draw-scales.md#scales-linear-ticks"]
   test "ticks and nice are Ticks.ticks/3 and Ticks.nice/3 over the domain: [0, 1] at count 7 steps by 0.2, never outside the domain and [] when no multiple lies inside; a descending domain gives them descending and nice keeps it descending ([10.3, 0.2] to [11, 0]); a degenerate domain gives [d0] and nice leaves it unchanged",
     do: scales_linear_ticks()
 

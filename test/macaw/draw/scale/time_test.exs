@@ -14,6 +14,7 @@ defmodule Macaw.Draw.Scale.TimeTest do
   defp us(dt), do: DateTime.to_unix(dt, :microsecond)
 
   # scales-time-values
+  @tag verifies: ["spec/06-draw-scales.md#scales-time-values-rule"]
   test "DateTime, NaiveDateTime, Date and integer microseconds reduce to the same Unix microseconds for the same instant and map alike; two instants 400 ms apart map to distinct positions; any other value applies to nil; invert, ticks and nice answer DateTime in the scale's zone, UTC without one, invert at microsecond precision",
     do: scales_time_values()
 
@@ -53,6 +54,7 @@ defmodule Macaw.Draw.Scale.TimeTest do
   end
 
   # scales-time-instants
+  @tag verifies: ["spec/06-draw-scales.md#scales-time-instants"]
   property "apply_instants over generated lists of integer microseconds and nils equals Enum.map with apply/2, nil for nil, clamped alike, and reads the domain's ends once" do
     check all(
             t0 <- integer(0..4_000_000_000_000_000),
@@ -73,6 +75,7 @@ defmodule Macaw.Draw.Scale.TimeTest do
   end
 
   # scales-time-ticks
+  @tag verifies: ["spec/06-draw-scales.md#scales-time-ticks"]
   test "the interval is the bracketing row closer in ratio, {:second, 1} below a second and a nice multiple of years above one; every tick is a boundary inside the domain, the first never before d0; two-day ticks restart on the 1st; month steps clamp the day; nice extends to the count-10 interval's boundaries; d3-time's reference cases hold",
     do: scales_time_ticks()
 

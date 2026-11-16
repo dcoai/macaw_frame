@@ -5,6 +5,7 @@ defmodule Macaw.Draw.Scale.DiscretizingTest do
   alias Macaw.Draw.Scale.{Quantile, Quantize, Threshold}
 
   # scales-quantile
+  @tag verifies: ["spec/06-draw-scales.md#scales-quantile-rule"]
   test "thresholds are the interior quantiles by linear interpolation; apply counts thresholds at or below the value; invert_extent gives the sample bounds of a bucket and nil for an element not in the range; a non-number sample is a fault at its index",
     do: scales_quantile()
 
@@ -35,6 +36,7 @@ defmodule Macaw.Draw.Scale.DiscretizingTest do
   end
 
   # scales-quantize
+  @tag verifies: ["spec/06-draw-scales.md#scales-quantize-rule"]
   test "apply buckets uniformly and always clamps; thresholds are the n−1 interior boundaries, [] for fewer than two elements; invert_extent gives a bucket's sub-interval",
     do: scales_quantize()
 
@@ -61,6 +63,7 @@ defmodule Macaw.Draw.Scale.DiscretizingTest do
   end
 
   # scales-threshold
+  @tag verifies: ["spec/06-draw-scales.md#scales-threshold-rule"]
   test "apply counts thresholds at or below the value by binary search, equal falling upper; a short range gives nil for the top buckets; invert_extent gives infinite ends; copy_with_domain picks n de-duplicated thresholds at even ranks",
     do: scales_threshold()
 

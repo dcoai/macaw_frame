@@ -50,7 +50,7 @@ This file specifies the behavior, the registry and the kit, every first-cut kind
 | `extent(element, at) :: number() \| :none` *(optional)* | the width a label fits into on this element at the label's point (§1.8.2); `:none` fits everything |
 | `assets(layer) :: %{proxy_routes: [map()], hooks: [String.t()]}` *(optional)* | media and hooks the kind needs, folded into the Frame's declarations (the tiles' proxy route, §4.16); `%{proxy_routes: [], hooks: []}` without it |
 
-```test:layers-callbacks
+```test:layers-callbacks-rule
 every first-cut kind implements every required callback; each callback is pure and answers equal results for equal arguments; over generated layer nodes, tables and models no callback raises and every refusal is a fault with a path
 ```
 
@@ -92,7 +92,7 @@ A channel's value in a checked layer is one of `{:field, name}`, a number, or `{
 
 The read is one pass per channel per delivery, cached in the Frame's contained value until the next delivery to the slot or a change of the scales it read through. A render reads the cache.
 
-```test:layers-read
+```test:layers-read-rule
 a field, a constant and a scale end each read through the channel's scale; band positions land at centers and edges at starts and ends; an offset reads inside the band; unplaceable readings are masked; reading a channel calls Table.get/2 zero times and is one pass per channel per delivery
 ```
 
@@ -100,7 +100,7 @@ a field, a constant and a scale end each read through the channel's scale; band 
 
 Every layer, whatever its kind, takes the keys of [02-document.md](02-document.md): `kind`, `data` (a slot, a slot with steps, or in a layout frame a layout output), `channels`, `scales` (renames), `offset`, `options`, `style`, `label` (§1.8), `render` (`auto`, `svg`, `canvas`, `binary`), `transition`, `tooltip` (§1.9), `id` (identity in a stack), `frame` (required when the document has several), `defaults`. A kind adds keys only through `options/0` and, for `choose` and `tiles`, through the two kind-owned nodes its section names (`cases`/`else`/`on`, `tiles`). A key a kind does not read is `{:invalid_for, kind}` at its path.
 
-```test:layers-keys
+```test:layers-keys-rule
 every kind takes the common keys; a kind's options are its declared ones with defaults filled; a key a kind does not read is invalid_for the kind at its path
 ```
 
@@ -108,7 +108,7 @@ every kind takes the common keys; a kind's options are its declared ones with de
 
 A layer is checked when its document is, every fault at once, in this order: the kind is registered (`{:unknown, :layer, name}` at `kind`); the frame's model is among the kind's `models/0` (`{:invalid_for, name}` at `kind`); required channels are given (`:required` at `channels.<name>`); every given channel is declared (`{:invalid_for, name}`); every option holds its type ([macaw_data 04 §1.3](https://github.com/dcoai/macaw_data/blob/main/spec/04-operations.md#operations-options)); the steps validate against the operations registry with the frame's context ([macaw_data 04 §3.1](https://github.com/dcoai/macaw_data/blob/main/spec/04-operations.md#operations-validate)); every scale a rename names is declared; then the kind's own `validate/2`. Validation never reads data. What only data decides (a reading of the wrong type) is a fault at realization, carried in the Frame's drawn state, never a raise.
 
-```test:layers-validate
+```test:layers-validate-rule
 an unknown kind, a model the kind does not draw in, a missing required channel, an undeclared channel, an ill-typed option, a refused step and an undeclared rename are each reported at their path, every one at once, before the kind's own checks; validation reads no data
 ```
 
@@ -139,7 +139,7 @@ group  class="mw-layer mw-layer-<kind>"                 data-frame, data-layer, 
 
 Whether a layer is wrapped is the document's to say (it has a `label`), never the data's: a labeled layer with no rows is the wrapper with two empty groups. The kind's elements are `Macaw.Draw`'s generators' own, so a layer is byte for byte the direct call with the same numbers (visualize D-61).
 
-```test:layers-draw-group
+```test:layers-draw-group-rule
 a layer draws one untranslated group with its class and keys; a labeled layer is the wrapper with an elements group and a labels group and the labels carry none of the layer's style; a layer's elements equal the generator's direct call with the same numbers
 ```
 
@@ -147,7 +147,7 @@ a layer draws one untranslated group with its class and keys; a labeled layer is
 
 `series` is a channel of every kind that draws rows except `percentile_band` and `tiles` (visualize D-126). It is read raw. On a path-per-series kind (`line`, `area`) it splits the rows, one path per distinct value in order of first appearance. On every other kind each row is its own element and the channel names its series. Every element a series draws, every inline label drawn for it, and the second element of an outside or double stroke carries `data-series`, `to_string/1` of the value: the whole contract the legend toggle hides by. A `nil` series names none. Each such element is painted the series' color: the frame's `color` scale's value for the series value when the frame declares the scale (a value outside its domain takes the scale's `unknown`), else the theme's series role `j`, the series' position among the layer's series values. Anything more specific wins (an element's own paint key, a `{:field, f}` binding of it).
 
-```test:layers-series
+```test:layers-series-rule
 series splits a path-per-series kind in first-appearance order and names every other kind's elements; every element and label of a series carries data-series and the series' color unless something more specific paints it; a nil series names none; percentile_band and tiles take no series
 ```
 
@@ -155,7 +155,7 @@ series splits a path-per-series kind in first-appearance order and names every o
 
 A layer's **paint** is the color its elements draw in: the style's key named by `paint/0`. When the style leaves it out, the paint is the theme's series role for the layer's one-based position among the document's layers, set on the group as that key, and a stroked kind also takes `fill: none`. A kind draws only the **parts** it declares (visualize D-172): `stroke` for `line` and `rule`; `fill` and `stroke` (as outline) for the filled kinds; `fill`, `stroke` and `marker` for `symbol`; `fill` (the glyphs), `stroke` (a **halo** under the glyphs, `paint-order="stroke"`), `font` and `text` for `text` and every label (visualize D-235). `opacity`, `blend`, `effect` and `class` reach every kind; `curve` every kind that draws a curve. Every color is a **theme role** or a value bound from data. A layer writes no literal color of its own and no `style` attribute: resolved styles are generated stylesheet rules and attributes ([10-rendering.md](10-rendering.md)), and a literal from data carries its cue (`data-mw-cue`) as macaw_component's `:colors` check requires. A `{:field, f}` color reading `nil` is `none` on the element: no paint, on every renderer (visualize D-122).
 
-```test:layers-paint
+```test:layers-paint-rule
 an unstyled layer's paint is its position's series role on its paint key and a stroked kind takes no fill; a kind draws only its declared parts and ignores the rest; a text stroke is a halo under the glyphs; no layer writes a literal color without a cue or a style attribute; a nil field color is no paint
 ```
 
@@ -163,7 +163,7 @@ an unstyled layer's paint is its position's series role on its paint key and a s
 
 A style's stroke `placement` (`center`, `inside`, `outside`; `double`) is drawn by the kind, not written as an attribute (visualize spec/14 §5.6): `center` as the element is; `inside` at twice the width clipped to its own shape; `outside` as the fill alone then the outline at twice the width clipped to everything but the shape; `double` as the element then its outline at a third of the width in the fill color (the theme's background when the paint is the stroke). `inside` and `outside` apply to closed kinds (`closed?/0`) and draw as `center` on open ones, with no fault, since a style reaches kinds of every sort by name.
 
-```test:layers-strokes
+```test:layers-strokes-rule
 inside clips a doubled stroke to the shape, outside draws fill then a doubled outline clipped outside, double overlays a third-width outline in the fill color; open kinds draw inside and outside as center without a fault
 ```
 
@@ -195,7 +195,7 @@ Each kind gives an **anchor point** through `anchor/1`: the row's position for a
 
 The edge anchors belong to the rectangular kinds (`rect`, `band`). On any other kind they fall back to the side of the same name (`x0` to `left`, `x1` to `right`, `y1` to `top`, `y0` to `bottom`), so the list stays total. `rotate: :radial` runs the text along the ray, `:tangent` across it, with the half-turn flip that keeps it upright. A `text-anchor` in the label's style replaces the anchor's. A `rule` and an `x_band` label themselves through their generator's own label, at the right of the upper end ([07-draw-shapes.md](07-draw-shapes.md)), lifted into the labels group.
 
-```test:layers-label-anchors
+```test:layers-label-anchors-rule
 each anchor places the text as the table says on each kind; edge anchors fall back to sides on non-rectangular kinds; outward and inward run along the ray beyond or inside the rim; radial and tangent rotations stay upright; rule and x_band labels are the generator's text lifted into the labels group
 ```
 
@@ -203,7 +203,7 @@ each anchor places the text as the table says on each kind; edge anchors fall ba
 
 `fit` decides what happens when the text is wider than the element: `none` draws it; `truncate` cuts it to the characters that fit and `…`, nothing when not one fits; `hide` draws nothing unless the whole text fits. The element's width is the kind's `extent/2`: a rect's or band's width, a circle's diameter, an arc's or rose's arc length at the label's radius; `:none` (symbol, line end, text) fits everything. A label inside a rect or band also needs the element's **height** to be at least its font size under any fit but `none` (visualize #497). The text's width is `Macaw.Draw.Text.width/2`, 0.6 × the font size per character, the one estimate the layout and the raster share ([07-draw-shapes.md](07-draw-shapes.md)).
 
-```test:layers-label-fit
+```test:layers-label-fit-rule
 truncate cuts to what fits with an ellipsis and none when nothing fits, hide draws all or nothing; each kind's extent is its width, diameter or arc length; a rect too short for the font draws no fitted label; widths use the one text estimate
 ```
 
@@ -211,7 +211,7 @@ truncate cuts to what fits with an ellipsis and none when nothing fits, hide dra
 
 A label color of `contrast` is resolved per label against **the color under it**: the element's own fill once its bindings are read, else the layer's paint when the kind is filled, a translucent fill composited over the theme's background first, a gradient by its first stop, a hatch by its background. A label with nothing under it (a stroked element, a text layer, a rule's label) takes the background's ink. The ink is the theme's `ink` of that color ([macaw_layers 04](https://github.com/dcoai/macaw_layers/blob/main/spec/04-themes.md)), written as a role reference, never a literal (visualize D-123). Every `contrast` label of the catalog's pies, sunbursts and treemaps reads at 4.5:1 on its element on the default and the dark theme ([13-catalogs.md](13-catalogs.md)).
 
-```test:layers-label-ink
+```test:layers-label-ink-rule
 a contrast label's ink is the theme's ink of the composited color under it, of the background where nothing is under it; every contrast label of the catalog's pie, sunburst and treemap reads at 4.5:1 on its element under both built-in themes
 ```
 
@@ -221,7 +221,7 @@ A layer's `tooltip` node (`fields`, `template`, `event`, `context_event`, `show`
 
 `event` and `context_event` are names the **Frame declares as its events** ([01-components.md](01-components.md)): a click on an element of the layer emits an event of that name, its `identity` the row's declared identity (or `nil`), its `value` the row's declared fields as a list of `[field, value]` pairs, never a row ordinal ([01-components.md](01-components.md) §5.3). The page's cell actions decide what it means. Drill is a cell action, not a layer key. The two names may not be equal (`{:same_name, :event}` at `context_event`). A name the runtime reserves (`"brush"`, `"zoom"`, `"reset"`, `"pick"`, `"view"`, [03-coordinates.md](03-coordinates.md#coords-gestures)) is `{:reserved, :event, name}`.
 
-```test:layers-events
+```test:layers-events-rule
 tooltip fields are written as datum attributes with declared names beside them and every column when none are named; show false keeps keys and events only; a declared event is a Frame event with the row's identity and declared fields; equal or reserved names are refused at their key
 ```
 
@@ -245,7 +245,7 @@ A kind's hint is monotone non-decreasing in `w` and at least 1 for every `w ≥ 
 - **`"m4"`** when any layer reading it is `line`, `area` or `percentile_band`: at `4 × w` it is the reducer whose line keeps its ink;
 - **the host's default reducer** (`"lttb"`) otherwise: kinds that draw one element per row, for which neither reducer preserves more.
 
-```test:layers-budget
+```test:layers-budget-rule
 each kind's hint is the table's at widths 320, 640 and 1280, monotone and at least one; a layer through a delaunay or voronoi step asks at most 2,000 rows and draws capped over more; a slot's budget is the largest of its readers' or the document's own; tiles read no rows; a slot read through a whole-needing step is unreduced, one read by a continuous kind reduces by m4, any other by lttb
 ```
 
@@ -264,7 +264,7 @@ A frame's text summary is assembled from its layers' contributions ([11-accessib
 
 The frame's kind word is decided across layers: a geographic frame is a map; any `needle` makes a gauge; a layout names its layout; otherwise the first non-auxiliary layer's `kind`. A kind reading its numbers from packed columns computes its extremes with the extent kernel, never per row.
 
-```test:layers-summary
+```test:layers-summary-rule
 each kind contributes its word, auxiliary flag, series by declared name, placed count, extremes and reach; a needle makes the frame a gauge; auxiliary layers are not counted; extremes are computed from columns
 ```
 
@@ -305,7 +305,7 @@ Layer kinds are **members of packages**, as `macaw_data`'s operations are ([maca
 
 **The registry is fixed per Frame module.** A Frame component is a module written with `use Macaw.Frame.Component, packages: [...]` ([01-components.md](01-components.md)), and its registry is built from that list when the module is compiled. The registry is not carried in the component context and not chosen per page: two Frame modules with different package lists are two components, each declaring exactly the kinds, models, steps and catalog fragments its packages hold. A build fault of the list (a duplicate, a module that is no package) fails that module's compilation with the faults worded. A document naming a kind the Frame module's packages do not hold is refused at validation: `{:unknown, :layer, name}`, worded with the providing package when the host's macaw registry knows it ("layer \"violin\" is not available: enable macaw_frame_stats").
 
-```test:layers-registry
+```test:layers-registry-rule
 the registry holds macaw_frame's package and exactly the packages listed; duplicates, behaviorless members and non-packages are faults at build, all at once; fetch resolves by spelling; the digest ignores registration order and changes with membership; one package list builds the layer and operations registries
 ```
 
@@ -361,7 +361,7 @@ In each table, *req* marks a required channel; every positional channel takes a 
 
 Options: `closed` (boolean; `true` by default on a full turn over a categorical angle, else `false`). Parts: `stroke`, `curve`. Paint: `stroke` (`fill: none`). Draws one path per series through `Macaw.Draw.Shape.Line` in the style's curve (type, `tension`, `alpha`). A row whose `x` or `y` is unplaced, or where gap breaking breaks (§6), breaks the path. A series none of whose rows is placed draws no element at all, never an empty `d` (visualize D-130). With `closed` in a polar frame the first row is appended after the last at its angle plus the sweep. A closed curve (`cardinal_closed`, `basis_closed`) closes itself and is not appended to. Anchor: the series' last placed point. Extent: `:none`. Budget: `4 × w`. Legend swatch: `stroke`. Summary word: "line chart", "radar chart" in a polar frame. Gap breaking: yes. Targets: SVG, canvas, binary.
 
-```test:layers-line
+```test:layers-line-rule
 a line draws one path per series in its curve, breaks at unplaced rows and at gaps, draws nothing for a wholly unplaced series, closes over a full categorical turn by appending its first row at angle plus sweep, and is labeled at each series' last point
 ```
 
@@ -377,7 +377,7 @@ a line draws one path per series in its curve, breaks at unplaced rows and at ga
 
 Options: `closed`. Parts: `fill`, `stroke` (outline), `curve`. Paint: `fill`. Draws one path per series through `Macaw.Draw.Shape.Area`: `x0`/`x1` and `y0`/`y1` when given, else `x` and `y` with the baseline at the `y` scale's zero **clamped to its range**, so a domain excluding zero fills to the nearer plot edge, never into the margin (visualize #420). A given baseline (a field, a constant, `{:scale, :min}`) is placed as given (a ridgeline's per-ridge `y0`). In polar the baseline is `r`'s zero clamped to the `r` range. The area under a line is an `area` beneath it with the same channels; there is no filled line (visualize D-172). Breaks as line. Budget: `4 × w`. Summary word: "area chart"; "stacked area chart" after a `stack` step; "streamgraph" after a stack with `wiggle` or `silhouette`; "radar chart" in polar. Gap breaking: yes.
 
-```test:layers-area
+```test:layers-area-rule
 an area fills to the clamped zero baseline when none is given and to a given one as given, one path per series, breaking as a line; its summary word follows a stack step's offset
 ```
 
@@ -391,7 +391,7 @@ an area fills to the clamped zero baseline when none is given and to a given one
 
 Options: `height` (number, `10`). Parts: `fill`, `stroke`. Paint: `fill`. Draws one rectangle per row through `Macaw.Draw.Shape.Band` from `x0` to `x1` at `y` (`0` when absent, centered on `y`'s band), `height` tall: a stretch in a status timeline. In polar it bends to a sector band. Anchor: the rectangle's center; edge anchors apply. Extent: its width. Budget: `ceil(w / 2)`. Auxiliary in the summary unless its frame has no other data layer, when it is "timeline". Not gap-broken: each row is its own rectangle.
 
-```test:layers-band
+```test:layers-band-rule
 a band draws one rectangle per row from x0 to x1 at y with its height, bends to a sector in polar, fits labels by its width and is auxiliary beside a data layer
 ```
 
@@ -404,7 +404,7 @@ a band draws one rectangle per row from x0 to x1 at y with its height, bends to 
 
 Draws one group per row through `Macaw.Draw.Shape.XBand` spanning the plot height (in polar, the `r` range: a wedge), **clamped** to `[0, plot.width]` in cartesian, and nothing for a row wholly outside (visualize #565), with its fill keys and paint on the rectangle. Labels through the generator's own text. Budget: `w`. Auxiliary.
 
-```test:layers-x-band
+```test:layers-x-band-rule
 an x band spans the plot's height clamped to its width and draws nothing wholly outside; in polar it is a wedge over the r range; its label is the generator's
 ```
 
@@ -418,7 +418,7 @@ an x band spans the plot's height clamped to its width and draws nothing wholly 
 
 Parts: `stroke`. Paint: `stroke` (`fill: none`), set on the rule's line. Draws one group per row through `Macaw.Draw.Shape.Rule`: at `x`, a vertical line across the plot height; at `y` in cartesian, a horizontal line across the plot width with its label at the left end, 3 in and 3 above (visualize #565). A rule outside the plot draws nothing (with its label). In polar, `x` is a spoke over the `r` range and `y` an arc over the sweep at `r(y)`. A rule's reading feeds its scale's domain, so a threshold is always in view. Budget: `w`. Auxiliary.
 
-```test:layers-rule
+```test:layers-rule-rule
 a rule at x spans the plot height and at y the plot width with its label at the left end; outside the plot it draws nothing; in polar x is a spoke and y an arc; its reading feeds the domain
 ```
 
@@ -433,7 +433,7 @@ a rule at x spans the plot height and at y the plot width with its label at the 
 
 Parts: `fill`, `stroke`, `curve`. Paint: `fill` for the bands, `stroke` for the median. Draws through `Macaw.Draw.Shape.PercentileBand`: the outer band (`class="outer"`, the paint at `fill-opacity` `0.2`, no stroke), the inner band (`class="inner"`, `0.4`), then the median line (`class="median"`, stroked, no fill). A band whose two channels are absent is not drawn. No series: it draws one band from all its rows. Budget: `4 × w`. Summary word: "percentile band chart"; extremes over `median`. Gap breaking: yes, all three paths break together.
 
-```test:layers-percentile-band
+```test:layers-percentile-band-rule
 a percentile band draws the outer band, the inner band and the median in that order at their opacities, omits a band whose channels are absent, takes no series, and breaks all three paths at a gap
 ```
 
@@ -448,7 +448,7 @@ a percentile band draws the outer band, the inner band and the median in that or
 
 Parts: `fill`, `stroke`, `marker`. Paint: `fill`. Draws one path per row through `Macaw.Draw.Shape.Symbol` in the style's marker `shape` (`circle` by default) and `size` (`64`), or `value`, translated to the row's position. `value` is an area in square pixels, read through the frame's `size` scale when it declares one ([03-coordinates.md](03-coordinates.md#coords-channel-scale)). In polar it keeps its glyph at the bent point. The marker shapes are the status glyphs too, so a status reads in grayscale (visualize spec/14 §21.7). Budget: `w`. Summary word: "scatter plot", "bubble chart" with `value`.
 
-```test:layers-symbol
+```test:layers-symbol-rule
 a symbol draws its marker shape at each row's position, sized by value as an area else by the style's size, keeps its glyph upright when bent, and names a scatter plot or with value a bubble chart
 ```
 
@@ -463,7 +463,7 @@ a symbol draws its marker shape at each row's position, sized by value as an are
 
 Options: `radius` (number, `3`, when `value` is absent). Parts: `fill`, `stroke`. Paint: `fill`. One `circle` per row at its position with `r` the `value` (through the frame's `size` scale when it declares one, so a bubble's radius follows its data) or `radius`: a pack's or a force graph's node, a scatter's point. Extent: its diameter. Budget: `w`. Summary word as `symbol`; in a layout frame it names nothing (the layout does).
 
-```test:layers-circle
+```test:layers-circle-rule
 a circle draws one disc per row with its value as radius else the radius option, fits labels to its diameter and names a scatter or bubble chart outside a layout
 ```
 
@@ -477,7 +477,7 @@ a circle draws one disc per row with its value as radius else the radius option,
 
 Models: `[:polar]`; elsewhere `{:invalid_for, :needle}` at `kind`. Options: `inner_radius` (`0`), `width` (`6`), `tail` (`0`), `hub` (`width` when absent), `cap` (`point`, `round`, `flat`; `point`). Parts: `fill`, `stroke`. Not bent: drawn in the plane through `Macaw.Draw.Shape.Needle`, a filled tapered path from the hub to the tip at `angle(x)` and `r(y)` (the outer radius when `y` is absent), plus the hub circle, both in the style (fill both, stroke outlines). One needle per row. Anchor: the tip, `outward` by default, radii `{inner_radius, length}`. Budget: `w`. Makes its frame a "gauge".
 
-```test:layers-needle
+```test:layers-needle-rule
 a needle draws a tapered pointer and its hub per row at the angle and length, is refused outside polar at its kind, anchors its label at the tip outward, and makes its frame a gauge
 ```
 
@@ -492,7 +492,7 @@ a needle draws a tapered pointer and its hub per row at the angle and length, is
 
 Options: `inner_radius` (`0`), `outer_radius` (`R = min(w, h) / 2`), `corner_radius` (`0`), `pad_angle` (`0`), `start_angle` (`0`), `end_angle` (`2π`). Parts: `fill`, `stroke`. Paint: `fill`. Not bent; about the model's center (translated there outside polar). With `value`: `Macaw.Draw.Shape.Pie` over the values with the angle options, then one path per row through `Macaw.Draw.Shape.Arc` with the radii. With `start` and `end`: no pie, one arc per row on its own angles (read through `angle` when declared, raw radians otherwise), `pad_angle` the arc's own (visualize D-69). `inner` and `outer` replace the radius options per row. A given `start` without `end` (or the reverse) is `:required` at the missing one. Anchor: the centroid; extent: the arc length at the label's radius. Budget: `w`. Summary word: "pie chart", "donut chart" with an inner radius or `inner`; "sunburst" over a partition.
 
-```test:layers-arc
+```test:layers-arc-rule
 an arc lays a pie over its values or draws each row on its own angles and radii, reads angles raw without an angle scale, requires start and end together, centers outside polar, and names a pie, a donut or a sunburst
 ```
 
@@ -506,7 +506,7 @@ an arc lays a pie over its values or draws each row on its own angles and radii,
 
 Options: `width` (`1`, in the angle scale's domain units), `inner_radius` (`0`), `outer_radius` (the `value` reading, else `R`), `pad_angle` (`0`). Parts: `fill`, `stroke`. Not bent; one sector per row through `Macaw.Draw.Shape.Rose` about the center, the `angle` scale as its scale. Anchor: the centroid; `outward` labels sized by the ring rule of [13-catalogs.md](13-catalogs.md). Budget: `ceil(w / 2)`. Summary word: "rose chart".
 
-```test:layers-rose
+```test:layers-rose-rule
 a rose draws one sector per row from its angle over width out to its value's radius, about the center, and names a rose chart
 ```
 
@@ -521,7 +521,7 @@ a rose draws one sector per row from its angle over width out to its value's rad
 
 Options: `corner_radius` (`0`). Parts: `fill`, `stroke`. Paint: `fill`; `value` reaches the color scale as the element's own fill. One `rect` per row: `x = min(x0, x1)`, `width = |x1 − x0|`, likewise `y` and `height`, `rx` and `ry` when the corner radius is positive. A bar over categories is `x0` and `x1` on the same field. Grouping is `offset: %{"x" => series}` with an `x_offset` band scale. In polar it bends to an annular sector: a radial bar, a gauge's zone. Anchor: the center; edge anchors apply. Extent: its width, and its height must hold the font (§1.8.2). Budget: `ceil(w / 2)`. Summary word: "bar chart"; "grouped bar chart" with an offset; "stacked bar chart" after a stack; "heatmap" when both families read fields at both ends and `value` is given; "rectangle chart" otherwise; "radial bar chart" in polar; "treemap" or "icicle" over those layouts.
 
-```test:layers-rect
+```test:layers-rect-rule
 a rect draws its normalized bounds with rounded corners when asked, colors by value, groups by an offset band, bends to a sector in polar, and names bar, grouped, stacked, heatmap or radial bar by its channels, steps and model
 ```
 
@@ -534,7 +534,7 @@ a rect draws its normalized bounds with rounded corners when asked, colors by va
 
 Parts: `fill`, `stroke`. Paint: `fill`. Not bent. One path element per row, the row's path in plot pixels as it is: a layout's link, a chord's ribbon, a contour ring, a hexagon, a Voronoi cell, a projected region. A `nil` path draws nothing (a clipped region, visualize D-130). A path is a filled kind, so an open link sets `fill: none` in its style (visualize #345). Anchor: the path's first point. Budget: `w`. Names nothing: its frame's layout or its step names the chart.
 
-```test:layers-path
+```test:layers-path-rule
 a path draws each row's geometry in pixels as given, nothing for a nil path, is filled unless styled none, and names nothing of its own
 ```
 
@@ -549,7 +549,7 @@ a path draws each row's geometry in pixels as given, nothing for a nil path, is 
 
 Targets: `[:svg]`. Parts: `fill`, `stroke` (halo), `font`, `text`. One text per row at its position: its content the layer's `label` text read from the row, else `value` as a string, anchored by the label's `anchor`, in the layer's own style (a text layer is its label). A constant position on a text layer feeds its scale's domain and is reported as `{:feeds_domain, scale, n}`: a text that should stand at an edge reads `{:scale, :min}` or `{:scale, :max}`, and one with no datum is a frame label ([03-coordinates.md](03-coordinates.md#coords-labels)). Budget: `w`. Auxiliary.
 
-```test:layers-text
+```test:layers-text-rule
 a text draws its label or value at each row's position in its own style on SVG only; a constant position is reported as feeding the domain; it is auxiliary
 ```
 
@@ -563,7 +563,7 @@ a text draws its label or value at each row's position in its own style on SVG o
 
 Keys of its own: `on` (a field, required), `cases` (a map from a value's spelling to a **choice**), `else` (a choice, optional). A choice is a node of `kind` (one of `circle`, `symbol`, `text`, `rect`), `channels`, `options`, `style` and `label`, with no `data` and no `frame`: its channels are the choose layer's with its own over them (visualize D-194). The value names a case by its spelling, as a style name is matched, never made into an atom. A value no case names draws `else`, and with no `else` nothing: the row is skipped, never a fault. **Drawing**: the rows are split by case; each case's rows are drawn by its child kind over exactly those rows; the cases are drawn in the order of their names, then `else`, inside one group `class="mw-layer mw-layer-choose"`. **Coverage**: an `on` field whose schema declares `values` needs a case for each, or an `else`; a missing one is `{:uncovered, values}` at `cases`, checked when the slot's schema is known ([05-data-and-state.md](05-data-and-state.md)). Legend: the declared values, each swatched by its case's style. Budget: `w`. Summary word: the first case kind's.
 
-```test:layers-choose
+```test:layers-choose-rule
 a choose layer draws each row by the case its on value spells, else by else, else nothing; cases draw in name order then else in one group; children inherit and override its channels; a declared value with no case and no else is reported at cases
 ```
 
@@ -583,7 +583,7 @@ group  class="mw-layer mw-layer-tiles", clip: rect 0 0 width height (inside)
 
 The tiles are **clipped to the plot** (visualize D-209), so one frame's basemap never paints over another's. **The attribution is always drawn**, in the plot's bottom-right corner, in the layer's style over the `label` style, `text-anchor` `end` whatever the style says. The library never fetches a tile: the browser loads each image, and a broken template shows as broken images, not a fault. The images carry no style. Legend: none. Budget: `nil`. Auxiliary. On a page with a canvas, the tiles are the **backdrop** document beneath the canvas and the attribution sits in the SVG layer above it ([10-rendering.md](10-rendering.md)). A whole-chart canvas is not a basemap's renderer, so a frame with tiles renders its other layers to SVG or to a canvas stacked over the backdrop (visualize D-120).
 
-```test:layers-tiles
+```test:layers-tiles-rule
 a tiles layer declares its proxy route and writes same-origin proxy paths, never the provider's URL; it draws the covering tiles row then column clipped to the plot, under every other layer whatever the document order, with the attribution in the bottom-right corner; it reads no rows and is refused under a non-aligned projection
 ```
 
@@ -591,7 +591,7 @@ a tiles layer declares its proxy route and writes same-origin proxy paths, never
 
 In a geographic frame the positional channels of `line`, `area`, `symbol`, `circle`, `text`, `choose` and `rect` read the pixel columns the `projection` step adds (`"x"`, `"y"`, §7.2): a route is a `line` over a projected track, a city a `symbol`. A row the projection clips places nothing, so a per-row kind drops it and a line breaks there. In a layout frame they read the layout's pixel columns. The polar bend is the model's ([03-coordinates.md](03-coordinates.md#coords-polar-bend)), applied to the kinds with `bend?/0`.
 
-```test:layers-model-placement
+```test:layers-model-placement-rule
 in a geographic frame line, symbol and circle place at projected pixels and drop or break at clipped rows; in a layout frame they place at the layout's pixels
 ```
 
@@ -612,7 +612,7 @@ Specified as contracts now, so the behavior anticipates them. Each is built late
 
 The remaining second-cut chart types are **catalog fragments over existing kinds**, with no new kind: waterfall (`rect` over the `cumulative` operation), funnel (`rect` centered by a `funnel` spatial step), bullet (`rect` and `rule`), calendar heatmap (`rect` over the `time_parts` operation), density (`area` over `density`), ridgeline (`area` with per-ridge `y0` over `density`), dumbbell and slope (`segment` and `circle`) ([13-catalogs.md](13-catalogs.md#catalogs-second-cut)).
 
-```test:layers-second-charts
+```test:layers-second-charts-rule
 each second-cut chart kind declares the channels, models and budget of its contract and passes the layer kit over its fixtures; a statistic it needs is a macaw_data operation and is never computed by the kind
 ```
 
@@ -629,7 +629,7 @@ A diagram is a **layout** model ([03-coordinates.md](03-coordinates.md#coords-la
 
 The layouts they read (the layered DAG with edge routing, sequence lanes, swimlanes, the Gantt grid, the radial tree) are [08-draw-layouts.md](08-draw-layouts.md)'s, run as spatial steps (§7.2). Each output carries `x`, `y`, `width`, `height` for nodes and `path` for edges in pixels. A node's and an edge's identity are the diagram's ids, so a pick writes `selection` with the node's id and hover outlines a node's edges ([03-coordinates.md](03-coordinates.md#coords-layout-hit)).
 
-```test:layers-second-diagrams
+```test:layers-second-diagrams-rule
 node, edge, lane and grid draw at the layout's pixels with their shapes, markers and fitted labels, and pass the layer kit; a pick on a node writes its id
 ```
 
@@ -643,7 +643,7 @@ node, edge, lane and grid draw at the layout's pixels with their shapes, markers
 | `cluster` (spatial step) | points in pixels grouped within `radius` (`40`) by a grid-and-merge pass at the view's zoom, yielding one row per cluster with `x`, `y`, `count` and the member identities, drawn by `circle` and `text` layers; re-run on every view change |
 | `vector_tiles` (kind, later) | a basemap of vector tiles through a proxy route (`types: ["application/vnd.mapbox-vector-tile"]`), styled by theme roles, beneath every other layer as `tiles` is; specified when built |
 
-```test:layers-second-maps
+```test:layers-second-maps-rule
 a flow draws one arc per row from its projected origin to its destination with width by value and follows the geodesic when asked; the cluster step groups pixel points within its radius at the view's zoom and re-runs on a view change
 ```
 
@@ -661,7 +661,7 @@ A series is **placed by its window field and broken at every gap longer than the
 
 Breaks are computed once per delivery to the slot, in one pass over the window column per series, linear in the rows, and reused by every render until the next delivery.
 
-```test:layers-gaps
+```test:layers-gaps-rule
 a line over a window field breaks where consecutive readings of a series differ by more than the larger of the field's continuity and the served resolution, a named resolution read in seconds; a field with no continuity never breaks; a numeric window field measures in its own units; series are the series channel, else the declared identity, else all rows
 ```
 
@@ -696,7 +696,7 @@ visualize ran a mark's data through one pipeline, `Visualize.Chart.Transform`, m
 | `projection` | `Macaw.Frame.Transforms.Projection` | `[:projection]` |
 | (new) `parallel`, `funnel`, `cluster` (points) and the second cut's diagram layouts | `Macaw.Frame.Transforms.*` | `[:frame]` |
 
-```test:layers-pipeline-map
+```test:layers-pipeline-map-rule
 every visualize op resolves in the registry to the macaw_data operation or the frame transform of the table; data steps declare no needs and spatial steps declare theirs; a spatial step in a derived source is refused with its need
 ```
 
@@ -710,7 +710,7 @@ Each is visualize's step (visualize spec/14 §5.4.2–§5.4.4) with Macaw's conv
 
 Every spatial step's `outputs/2` names its columns and their types, and `outputs/2` agrees with `run/3` on every fixture.
 
-```test:layers-pipeline-spatial
+```test:layers-pipeline-spatial-rule
 each spatial step answers visualize's rows with string column names and Macaw.Draw.IR.Path paths, refuses a malformed hierarchy or an unknown node as a fault at its option, keeps clipped rows with nils, drops bad coordinates, and its outputs agree with its run on every fixture
 ```
 
@@ -724,7 +724,7 @@ A layer's steps are one list, data and spatial steps in any order, validated tog
 
 `now` is the surface's now as the contained value was given it, never a clock read, so a relative `window` step reads the same rows on every render of one delivery.
 
-```test:layers-pipeline-run
+```test:layers-pipeline-run-rule
 a layer's steps run once per delivery and on a resize only when one reads the frame, never per render; layers sharing a step prefix run it once; a step's fault stops only its layer, carried at its path; now is the surface's
 ```
 

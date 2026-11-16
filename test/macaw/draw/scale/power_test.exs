@@ -10,6 +10,7 @@ defmodule Macaw.Draw.Scale.PowerTest do
     do: Power.new() |> Power.exponent(e) |> Power.domain!(domain) |> Power.range!(range)
 
   # scales-power-signed
+  @tag verifies: ["spec/06-draw-scales.md#scales-power-signed"]
   test "a power scale maps by the signed power, symmetrically about zero, clamps its output when asked, inverts with the sign, ticks and nices linearly; sqrt is exponent 0.5 and reports kind :sqrt",
     do: scales_power_signed()
 

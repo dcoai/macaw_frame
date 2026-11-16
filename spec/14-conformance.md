@@ -60,7 +60,7 @@ Fixtures.names/0 holds exactly one fixture per catalog fragment of 13, each with
 the ticks golden's header names the d3-array and d3-scale versions and its writer, the file is in the drift set of section 2, and no test runs node to read it
 ```
 
-```test:conformance-svg-goldens
+```test:conformance-svg-goldens-rule
 each catalog fixture's socketless render equals its committed SVG golden byte for byte, and its binary stream's decoded records equal theirs
 ```
 
@@ -84,7 +84,7 @@ every d attribute in every frame golden is in the form IR.Path.to_string/1 write
 - **Decode once.** A test reads pixels from the decoded image, `PNG.pixel/3` taking the decoded `{width, height, pixels}`, never the PNG: decoding per read cost visualize a test its timeout (#732). Passing a PNG to `pixel/3` is a type warning, and the suite compiles with warnings as errors.
 - **Regeneration** names the binary: `MACAW_FRAME_RESVG=/path/to/resvg MIX_ENV=test mix run -e '…RasterGoldenTest.write!()'`, documented in the test module, run only when a picture changes on purpose (its SVG golden changes with it) or a new resvg release moves pixels beyond the tolerance, and committed with the change.
 
-```test:conformance-raster-goldens
+```test:conformance-raster-goldens-rule
 each catalog fixture rasterized with the default fonts answers no warnings and matches its golden with at most 0.1 percent of pixels outside 8 per channel
 ```
 
@@ -286,7 +286,7 @@ every elixir block of spec/ evaluates under its heading or carries a not-run mar
 
 `use Macaw.Frame.LayerKit, kind: Module, fixtures: [...]` inside an `ExUnit.Case` module writes one test per check in a `describe` block. `check(kind, opts)` and `check(check, kind, opts)` answer findings, `{check, {fixture, what}}`, `[]` for a kind that passes; `format/1` words one. **The kit's misuse is a finding, never a raise**: an unknown check, a module that is not a layer kind, bad fixtures, each `{:kit, {path, fault}}`, all at once (as macaw_component 04 §1).
 
-```test:conformance-layer-kit
+```test:conformance-layer-kit-rule
 every first-cut layer kind passes every check of the layer kit; a kind built to break each check is found by that check with the finding that names the rule; misuse is a finding by path
 ```
 
@@ -294,7 +294,7 @@ every first-cut layer kind passes every check of the layer kit; a kind built to 
 
 **The Frame, the Sparkline and the Legend each run `macaw_component`'s kit** (macaw_component 04) with its `:visual` check set, over the fixture set of §1: one fixture per catalog fixture, plus one per coordinate model, per renderer target and per bound parameter shape, so every distinct declaration shape is checked (macaw_component 04 §3). The `:token` check gets its pair: two fixtures of equal settings and different deliveries. This makes `macaw_frame` the component contract's second kit implementer.
 
-```test:conformance-component-kit
+```test:conformance-component-kit-rule
 the Frame, Sparkline and Legend pass every check of the component kit and its visual set over the fixture set, the token check given a pair of deliveries
 ```
 
@@ -307,7 +307,7 @@ the Frame, Sparkline and Legend pass every check of the component kit and its vi
 
 **The list is checked against the schema**: every key of the frame document type whose type holds a color, a theme color, a color map or a color range (the type's schema description over all its node kinds) must be in it, so a color position added without a row fails by name.
 
-```test:conformance-color-positions
+```test:conformance-color-positions-rule
 every color position takes a typed color and a transform, validates, stays typed in canonical form and renders the theme's color on SVG and both canvases; every color-typed key of the schema is in the list
 ```
 

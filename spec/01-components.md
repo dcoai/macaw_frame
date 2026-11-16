@@ -48,7 +48,7 @@ each of the three modules is a component: component?/1 holds, info/1 answers its
 - **`backend` and `sync` are not bindable** for the same reason: the hooks' attributes and the `local` keys follow from them.
 - **`title` and `description` are bindable**: a page may name a chart from a state source (a selected host's name), and neither changes a declaration.
 
-```test:components-frame-parameters
+```test:components-frame-parameters-rule
 parameters/1 of the Frame answers the five parameters, each passing Parameter.check/1; settings without design are :required; a backend outside the three is {:enum, values}; binding title to a :text state validates and binding design, backend or sync is {:not_bindable, name}
 ```
 
@@ -76,7 +76,7 @@ parameters/1 of the Frame answers the five parameters, each passing Parameter.ch
 - **The declaration of an event reserves its name for the Frame:** the reserved names are `"brush"`, `"zoom"`, `"reset"`, `"pick"` and `"view"` (03 §5.3), and a layer that declares one is a fault of the document, `{:reserved, :event, name}` at the layer's event (macaw_component spec/01 §1.6, visualize D-236); two layers declaring one name declare one event.
 - **What a declaration reads of the document is structural,** never data: which layers, which slots, which scales of which kinds, which interactions. A variable's value never reaches a declaration (§5.4).
 
-```test:components-frame-declarations
+```test:components-frame-declarations-rule
 for every fixture of §10, declarations/2 answers the slots, writes, local keys, events, announcements, observations, reading load, stylesheets and proxy routes this table derives from its document; equal settings answer equal declarations; a document that does not validate answers its faults under ["design"]; a layer declaring a reserved event name is a fault at its path
 ```
 
@@ -92,7 +92,7 @@ for generated values of every bindable parameter and every variable of the fixtu
 - **A host that enables another package of layer kinds builds its own Frame:** `use Macaw.Frame.Component, name: "my_app.frame", packages: [MyApp.FrameKinds]` defines a module that is the Frame in every respect but its name and its registry, which holds `Macaw.Frame.Package` and the packages listed. Its registry is built when the module compiles and refused there with every fault of `Macaw.Frame.Layers.registry/1` (two kinds of one name, a member with no behavior, a module that is no package), named.
 - **A document naming a kind its Frame's registry lacks** is `{:unknown, :layer, name}` at the layer's `kind` (04 §2), from `declarations/2`, so a surface validating the cell reports which kind is missing, never a crash at render.
 
-```test:components-frame-registry
+```test:components-frame-registry-rule
 Macaw.Frame resolves every first-cut kind and model; a Frame built with a test package resolves that package's kind as well; a document naming a kind outside the registry is {:unknown, :layer, name} at its path; a package whose kind collides with another's is refused at compile time naming both
 ```
 
@@ -161,7 +161,7 @@ The value after `init/2` holds no delivery; it draws nothing until its first, an
 - **Compilation happens on a document or schema change, never per delivery** (§3.3, 12). A `delivery/3` that names the schema version the value compiled for, at the size it compiled at, never compiles.
 - **A schema is the context's.** The schemas a Frame compiles against are the ones the static pass checked the bindings with. A delivery naming another version of its slot's schema is §3.3's case.
 
-```test:components-init
+```test:components-init-rule
 init/2 of each fixture compiles once: the compiled frames, their static furniture and render targets are held, faults are [] for a valid document and the document's faults otherwise; no delivery is held and render draws the assigned loading state
 ```
 
@@ -193,7 +193,7 @@ a delivery its slot cannot read, and one naming another schema version, leave th
 
 - **The budget follows the size** (05 §2): the host asks `budget/3` at the new size and refetches when a slot's budget moved (macaw spec/03 §1.4). `size/2` draws what it holds meanwhile; it never refuses a delivery for being above or below the new budget.
 
-```test:components-size
+```test:components-size-rule
 size/2 at a new size compiles once and draws the held deliveries at that size, keeping the warm layouts and the cache's parts; the same size answers the value unchanged
 ```
 
@@ -210,7 +210,7 @@ size/2 at a new size compiles once and draws the held deliveries at that size, k
 - **An unknown name is ignored**, the value unchanged: the host calls `bound/3` only for names the Frame's parameters and declarations make bindable, so another name is no input of the Frame's.
 - **A value of the wrong type is a fault**, not a raise: the host has judged a bound value against the parameter's type, so this holds only for a value a host built by hand; the Frame keeps its drawing and holds `{:type, type}` at `["settings", name]`.
 
-```test:components-bound
+```test:components-bound-rule
 bound/3 of title re-renders the name only; of a variable read by static furniture compiles once, carrying warm state; of a variable read only by a mark draws without compiling; of selection draws held rows selected and muted without compiling; an unknown name answers the value unchanged
 ```
 
@@ -262,7 +262,7 @@ A Frame renders one element holding, in order, its drawing, its drawn state's no
 - **Ids come from `Context.id/2`**, derived from the document's structure (a frame's name, a layer's id), never from a counter, so two Frames on a page never share an id and one Frame's ids are stable across renders (macaw_component spec/02 §5).
 - **Nothing inline:** no `style` attribute, no `<style>` element, no inline script. Styles and motion are the declared generated stylesheets; placement inside the drawing is SVG geometry; a layer of the drawing that must be positioned over another is placed by a class the static sheet styles (10).
 
-```test:components-markup
+```test:components-markup-rule
 the Frame's render in live mode holds the root with the client attributes, one drawing whose svg is role=img, named and described, the summary and data table, and no style attribute, style element or inline script; ids start with the instance's and are stable across renders
 ```
 
@@ -281,7 +281,7 @@ The four modes are `macaw_component`'s (spec/02 §3); the Frame renders complete
 - **The theme and the size are the context's in every mode.** The Frame never swaps in a print theme itself: the host's print mode hands it the print theme and box (macaw_component spec/02 §3), where visualize's value did (visualize spec/15 §8.3).
 - **No mode is handed unbudgeted rows**, since the host budgets every slot in every mode (macaw_component spec/02 §5). The Frame does not reduce a delivery itself, as visualize's value did outside live (visualize D-226): that work is the host's here.
 
-```test:components-modes
+```test:components-modes-rule
 for every fixture, socketless, neutral and print render an svg and no canvas; neutral and print carry no phx-hook, event wire or data-mw-token; socketless carries the token and the hook elements without arrays; a fixture asking for a canvas draws one only in live
 ```
 
@@ -299,7 +299,7 @@ for every fixture, socketless, neutral and print render an svg and no canvas; ne
 - **How a state is drawn** (visualize spec/15 §8.4, D-232): with a drawing held, the state's notice, `Macaw.Component.Drawn.render(state, context)`, stands before the drawing as a banner, so a person still sees the last data with what is wrong with it; with no drawing, the notice stands in the drawing's place. `:live` draws no notice. The notice is the contract's static one in every mode, never visualize's SVG panels (`Visualize.Board.State`), so its words, glyph and role are every component's.
 - **States the host decides stay the host's:** `crashed` (the process died), `down` (a fetch failed), `loading` (a slot not yet delivered), `no_data`, `stale` (the delivery's `served.stale`, or its age against the source's continuity) and the host's `capped` (a source capped or the runtime reduced). The Frame never reads a clock or a source to decide one, and visualize's `stale_after` is not a Frame setting.
 
-```test:components-drawn
+```test:components-drawn-rule
 each of the eight states assigned renders its notice in every mode, as a banner before a held drawing and in place of none; a Frame holding faults draws invalid over a live assignment, and a loading or down assignment wins over its own invalid by precedence; a layer over its point ceiling draws capped, and a pixel-reduced line draws live
 ```
 
@@ -332,7 +332,7 @@ two renders of one value carry one token; values drawn from deliveries with diff
 - **Every other state is the page author's,** written through a cell action on one of the Frame's events (§5.3). The Frame never names a state source whose meaning it does not own.
 - **A value that changes while the page runs is a state source,** never a Frame-private variable: a panel's bounds, a threshold a control moves, a series a legend hides (05 §6).
 
-```test:components-writes
+```test:components-writes-rule
 a fixture that picks declares writes of selection and one that brushes a time x writes of window; on a test surface a pick event changes selection and a brush event changes window through Macaw.State.apply/2, and the Frame's other events change neither
 ```
 
@@ -352,7 +352,7 @@ a fixture that picks declares writes of selection and one that brushes a time x 
 - **Nothing on the bus reaches the server.** A brush that finishes emits `"brush"` (§5.3), which writes `window`; a hover never does. Entering or leaving an item is the `hover_item` observation, emitted only when the host enables it (§2.2).
 - **A received value is never re-published,** and the publisher skips its own echo by the source element (macaw_component spec/02 §8.2), as visualize's bus did (visualize spec/10 §4.3).
 
-```test:components-local
+```test:components-local-rule
 a fixture in group "ops" over a time x declares ops as :time, ops.brush as :window and ops.item as :identity; one over a band x declares only ops.item; a panned map declares ops.item and ops.view as :box; one with no group declares no keys; the adapter writes a time as epoch milliseconds, a window as a pair and an identity's time field in UTC ISO 8601
 ```
 
@@ -376,7 +376,7 @@ a fixture in group "ops" over a time x declares ops as :time, ops.brush as :wind
 - **A zoom needs more detail** when the zoomed `x` domain is less than half the served window's span, or reaches outside the served window; inside those bounds it is the client's transform of what is drawn, and nothing reaches the server (hover stays on the client, 12). A finished geographic pan or zoom always emits `"view"`.
 - **Drill is a cell action** (macaw spec/06 §5): a placement maps a `"pick"` or a layer's event to `navigate`, its params from `{event: identity}` or `{event: [identity, field]}`, or to `set` for a drill to the same page. visualize's `drill` node (`{:datum, field}`) is not carried over.
 
-```test:components-events
+```test:components-events-rule
 each event of the table is built through Event.new/1 with the context's instance, the holder's now and its element, identity and value as the table says; a pick on a row with no declared identity carries identity nil and a list value, and applying it changes neither selection nor window; a click on an item of a layer declaring an event emits that event
 ```
 
@@ -395,7 +395,7 @@ in a JS harness, a click on a drawn item emits pick on the mw-event wire with th
 - **There is no ambient cascade.** visualize's board and cell variables (a board's value under every cell that declared the name, visualize spec/15 §5) are replaced by explicit bindings: two Frames share a value only by binding to one state source, so every dependency is an edge of the page DAG (macaw spec/03 §6).
 - **A derived source's function never sees a variable** (macaw_data spec/02 §2.3): a value it depends on is an input like any other, on a page a state source.
 
-```test:components-variables
+```test:components-variables-rule
 variables/1 answers each declared variable of a fixture as a bindable parameter with its type and default; a cell binding vars.threshold to a :number state validates and binding it to a :text state is {:state_type, …}; a variable with no default bound to state is :bindable_without_default; a :term variable bound to state is {:not_bindable, "vars.<name>"}; a change of the state reaches the value through bound/3
 ```
 
@@ -434,7 +434,7 @@ no Macaw.Frame module holds a variable cascade, a selection holder, a drill node
 - **It writes no state, shares no key and emits no event.** A Sparkline is read, not operated; one that should open something sits inside a control of its placement's.
 - **Its drawn states** are the contract's notices, in a `<span>` so they stay phrasing content.
 
-```test:components-sparkline
+```test:components-sparkline-rule
 the Sparkline over a delivery renders a span holding a named svg and its sentence in every mode, with no axis, legend, label, hook or event wire; its budget is four rows a pixel for a line and one per two for bars; with a design it draws the design's layers and none of its furniture
 ```
 
@@ -446,7 +446,7 @@ the Sparkline over a delivery renders a span holding a named svg and its sentenc
 - **Hiding is state.** A click or Enter on an entry emits `"toggle"`, `value` the entry's `value`, `identity` `nil`; a placement maps it to a state source of the hidden values, and each Frame binds a bindable parameter of its own to that state, drawing a hidden series as absent. A set of values as one state source needs multi-valued state (macaw spec/03 §1.7, macaw#164); until then the Legend toggles one value.
 - **It renders** a `<ul class="mw-legend">` of entries, each a `<button aria-pressed>` with the entry's glyph or swatch carrying its cue (`data-mw-cue`), never a color alone, and its label.
 
-```test:components-legend
+```test:components-legend-rule
 the Legend over a declared field renders one named pressed-state button per value with a cued swatch; a Frame over the same field colors each value as the Legend shows it; a toggle event carries the value and no identity
 ```
 

@@ -20,6 +20,7 @@ defmodule Macaw.Draw.Scale.TimeZoneTest do
   defp clock(ticks), do: Enum.map(ticks, &"#{Calendar.strftime(&1, "%H:%M")} #{&1.zone_abbr}")
 
   # scales-time-zone
+  @tag verifies: ["spec/06-draw-scales.md#scales-time-zone-rule"]
   test "a zoned scale applies exactly as the unzoned one; its hour ticks follow local hours across both DST transitions and in half-hour zones, its day ticks fall on local midnights with 23- and 25-hour days, nice extends to local boundaries, invert answers a DateTime in the zone; an unknown name and a UTC-only database are faults naming the zone, never a fallback to UTC",
     do: scales_time_zone()
 

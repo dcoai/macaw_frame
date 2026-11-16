@@ -146,7 +146,7 @@ A refusable setter (`Symbol.type/2`, `Curve` types, `Needle.cap/2`) answers thro
 | `generate_path/2` | an `IR.Path`, one subpath per defined run; empty when no run has two points |
 | `runs_path/2` | `runs_path(line, [[{number(), number()}]]) :: Macaw.Draw.IR.Path.t()`: each run through the curve as its own subpath, in order (§1.4) |
 
-```test:shapes-line
+```test:shapes-line-rule
 a line draws each defined run through its curve as its own subpath; tuple data need no accessors; a constant accessor draws a level line; no run of two points is the empty path
 ```
 
@@ -175,7 +175,7 @@ The effective accessors are `x0 || x`, `x1 || x`, `y0 || y`, `y1 || y`. `x/2` se
 | `runs_path/2` | `runs_path(area, [[{{x1, y1}, {x0, y0}}]]) :: Macaw.Draw.IR.Path.t()`: each run's top and bottom points made one closed ring by steps 2–4, in order (§1.4) |
 | `parts/3` | `parts(area, runs, cut) :: {Macaw.Draw.IR.Path.t(), Macaw.Draw.IR.Path.t()}`: the rings of `runs_path/2` split in two by `cut` (below) |
 
-```test:shapes-area
+```test:shapes-area-rule
 an area closes each defined run as a ring of its top edge forward and bottom edge reversed through one curve; y/2 alone makes it zero-height; a run of one point draws nothing
 ```
 
@@ -291,7 +291,7 @@ Every `A` is emitted as d3-path emits it: an implicit `L` to the arc's start whe
 
 `centroid/2` is `{r·cos a, r·sin a}` with `r = (r0 + r1) / 2` and `a` the mean of the shifted angles; padding and corners do not move it. `radii/2` and `angles/2` answer the `{inner, outer}` and `{start, end}` the accessors give for a datum, for a label placed at a rim or fitted to a sector ([04-layer-kinds.md](04-layer-kinds.md)).
 
-```test:shapes-arc
+```test:shapes-arc-rule
 the arc paths of visualize's arc reference strings match byte for byte: full rings with and without a hole, sectors with padding collapsing a ring, corner radii limited and merged, implicit L before an A; a zero radius or extent and a non-number accessor are the empty path; centroid ignores padding and corners
 ```
 
@@ -328,7 +328,7 @@ with `v = max(0, value.(d))` (a value that is not a number read as `0`), `total 
 | `start_angle/2`, `end_angle/2`, `pad_angle/2` | radians, or a function of the data |
 | `generate/2` | the arc data |
 
-```test:shapes-pie
+```test:shapes-pie-rule
 pie angles follow the arc-datum formula with padding only after positive values, negatives and non-numbers as zero, a zero total giving zero spans; sorting changes the angles and never the order of the answer
 ```
 
@@ -376,7 +376,7 @@ Only `:circle` and `:square` have area exactly `s`; the others are sized so thei
 | `types/0` | `[:circle, :cross, :diamond, :square, :star, :triangle, :wye]` |
 | `generate/1`, `generate/2`, `generate_path/2` | the path (§9) |
 
-```test:shapes-symbol
+```test:shapes-symbol-rule
 each type's path follows its construction, a circle and a square of area exactly s; a string type reads by spelling; an unknown name is a fault from type/2 and the empty path from a function accessor; a negative or non-number size is the empty path
 ```
 
@@ -410,7 +410,7 @@ A band is a **state timeline**: one rectangle per datum from `x0` to `x1` at `y`
 | `generate/2` | `:rect` elements |
 | `generate_path/2` | one path of closed rectangles |
 
-```test:shapes-band
+```test:shapes-band-rule
 a band draws one rect per datum from min edge with absolute width, class band and the fill when given; coinciding edges give a zero-width rect; an undefined coordinate draws nothing for that datum; generate_path folds the rects into one path
 ```
 
@@ -471,7 +471,7 @@ A percentile band is the standard reading of a distribution over time: a median 
 | `defined/2`, `curve/2`, `curve/3` | applied to every path; `curve/3` refusable (§5.1) |
 | `generate/2`, `generate_path/2` | the three-path map |
 
-```test:shapes-percentile-band
+```test:shapes-percentile-band-rule
 the outer and inner bands are the areas of their pairs and the median the line, under one curve and defined predicate; an unset part is nil; nothing set is three nils
 ```
 
@@ -543,7 +543,7 @@ Every function of `Macaw.Draw.Interpolate` answers a **1-arity function of `t`**
 
 **Factories refuse what they cannot interpolate**, answering `{:error, faults}` instead of a function: an endpoint that is no literal color `{[i], {:type, :color}}`; `discrete/1` of `[]` `{[], {:type, :non_empty}}`; `array/2` of unequal lengths `{[], {:lengths, la, lb}}`; `basis/1` of fewer than two `{[], {:type, :values}}`. Each answers `{:ok, fun}` otherwise, and has a `!` twin.
 
-```test:shapes-interpolate
+```test:shapes-interpolate-rule
 each factory's function answers its formula at 0, 0.5, 1 and outside; rgb, hsl and hsl_long answer opaque 8-bit literals equal to visualize's for the same endpoints and t, written lower-case #rrggbb by to_css; hsl takes the short arc and hsl_long the long; string blends embedded numbers taking b's text; transform blends translate, scale and rotate and drops identities; basis hits its ends; zoom changes only w for coincident centers; a non-color endpoint, an empty discrete, unequal arrays and a short basis are faults
 ```
 
@@ -592,7 +592,7 @@ The exact-endpoint clauses match the **integer** literals `0` and `1` only; the 
 | `by_name/1` | `{:ok, fun}` or `{:error, faults}` |
 | `frames/2` | eased samples at evenly spaced `t` |
 
-```test:shapes-ease
+```test:shapes-ease-rule
 each easing matches its formula at generated t; the exact clauses fire for integer 0 and 1 only; poly and back take their parameters; names lists 25 in order; by_name reads an atom or a string and refuses an unknown name as a value; frames samples evenly and is [1.0] for one
 ```
 
@@ -648,7 +648,7 @@ width is 0.6 × font size × the grapheme count, 59.4 for Wednesday at 11 and 0.
 | `bounds/1` | `:: {number(), number(), number(), number()} \| nil` |
 | `path_length/1` | `:: float()` |
 
-```test:shapes-polygon
+```test:shapes-polygon-rule
 area is the signed shoelace area, zero below three points; centroid falls back for zero, one, two points and zero area; perimeter closes and path_length does not; contains? is even-odd; hull is counter-clockwise without collinear points or duplicates; bounds is nil for []
 ```
 
@@ -677,7 +677,7 @@ area is the signed shoelace area, zero below three points; centroid falls back f
 
 **Points and collections**, each threading the state: `in_circle(cx \\ 0, cy \\ 0, radius \\ 1, state)`, uniform over the disc by `r = radius · √u`; `on_circle/1..4`, uniform on the circumference; `in_rect(x0, y0, x1, y1, state)`; `samples(fun, n, state)`, `n` calls of a 1-arity function of the state answering `{value, state}`, `[]` for `n ≤ 0`; `shuffle(list, state)`, a Fisher–Yates permutation; `sample(list, n, state)`, `n` distinct elements (fewer when the list is shorter); `pick(list, state)`, one element, or `nil` for `[]`.
 
-```test:shapes-random
+```test:shapes-random-rule
 a seed draws the same uniforms, normals, exponentials, Paretos, Bernoullis, binomials, geometrics, Poissons, gammas, betas, Weibulls and Cauchys as visualize's Random after seed/1, value for value; the same state gives the same draw; binomial of 0 trials is 0 and samples of 0 is []; an out-of-range parameter is a fault at its name; nothing reads or writes the process's :rand state
 ```
 
@@ -714,7 +714,7 @@ a seed draws the same uniforms, normals, exponentials, Paretos, Bernoullis, bino
 
 Each refusable function has its `!` twin.
 
-```test:shapes-units
+```test:shapes-units-rule
 pt(12) is 16 user units and mm(3) about 11.34; a number is itself; em and pct resolve against the context and are faults from to_px and from resolve without their measure; world lengths convert by the meter table; an unknown unit is a fault, never a raise
 ```
 
@@ -791,7 +791,7 @@ end
 | `call/4` | `{:ok, result}` or `{:error, reason}`; never rescues the generator |
 | `defgenerator/2` (macro) | a public `def` recorded under `__generators__/0` |
 
-```test:shapes-generators
+```test:shapes-generators-rule
 a defgenerator module lists its generators in definition order and a head without a context fails to compile; registry/1 answers a non-generator module and a duplicate name and arity as faults; lookup and check match a string name by spelling, report undeclared and wrong-arity names, and create no atom; call reads field arguments through the reader, passes the context last, and lets a generator's raise through
 ```
 
@@ -806,7 +806,7 @@ Generators run per realization over the points a layer gives them; their cost is
 - **`Polygon.hull/1`** is `O(n log n)`; every other polygon measure is one pass.
 - **No generator walks a row through `Macaw.Data.Table.get/2` on a layer's path** (§1.4).
 
-```test:shapes-cost
+```test:shapes-cost-rule
 every curve type is linear in its points within 1.1x per decade of points; a line over 100,000 point tuples is within 1.15x of its curve alone, in reductions with ms beside; band, rule and x-band are linear in their data; text width reads no font
 ```
 

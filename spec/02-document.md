@@ -94,7 +94,7 @@ Every key carries one of five **facets**, read from the schema and never from a 
 
 `Schema.keys(kind, facet)` answers one kind's keys of a facet, in table order. A tool that groups keys (a form, a theme's overridable slots, the compiler's static split) reads it.
 
-```test:document-facets
+```test:document-facets-rule
 every key spec carries exactly one of the five facets, and Schema.keys/2 answers a kind's keys of a facet in table order
 ```
 
@@ -136,7 +136,7 @@ The schema types every key with one of these terms; `Schema.describe/1` answers 
 
 **A variable is accepted at any position** (§7.1), in place of a value of any type or of a whole node; its value is typed at application, at the path where it stood. **A fact is accepted wherever a value is** (§7.3).
 
-```test:document-types
+```test:document-types-rule
 each type of the table accepts its examples and refuses a value of another type with {:type, type} at its path; a variable and a fact are accepted at every position before application
 ```
 
@@ -154,7 +154,7 @@ Every key declares how two fragments combine under it, as one of macaw_layers 02
 
 A frame is assembled from fragments — one gives its kind, another a scale, another an axis — so two fragments naming one frame are parts of it, not a disagreement.
 
-```test:document-merge
+```test:document-merge-rule
 key/2 answers the rule of the table for every key; two fragments each giving part of frames.main compose into one frame, their scales united and their axes concatenated
 ```
 
@@ -162,7 +162,7 @@ key/2 answers the rule of the table for every key; two fragments each giving par
 
 **Literal colors are a profile's** (macaw_layers 04 §4). A design read for a Macaw page validates under `:roles`: a color position holding a literal `%Color{}` is `{:literal_color, value}` at its path, so every color a page draws is a theme role, a token or a value derived from one, and contrast is checked on the theme. A design read standalone (a test, an adopter's own host) validates under `:open`, which allows literals. The profile is the reader's option, `profile:`, never derived from the document; it defaults to `:roles`.
 
-```test:document-profile
+```test:document-profile-rule
 a design holding a literal %Color{} in a fill validates under profile: :open and is {:literal_color, value} at that path under the default :roles
 ```
 
@@ -207,7 +207,7 @@ What visualize's design held that this one does not, and what replaces it:
 
 **The `:grid` node** (`layout`) is the grid a design's frames are placed on, so "the cell to the right of that one" is a layout rather than arithmetic (visualize #384): `columns` and `rows` (`{:list, :number}`, `[1]`), each a list of **weights** normalized over their sum, and `gap` (`:number`, `0`), pixels between cells taken out of the cells and not the grid's edges. Every key is `:geometry` and `:override`. A weight that is not positive is `{:weight, :columns}` or `{:weight, :rows}` at `[:layout]`. A frame placed by `cell` and `span` takes the columns and rows they name ([03-coordinates](03-coordinates.md)).
 
-```test:document-design-keys
+```test:document-design-keys-rule
 a design with only frames validates and reads every other key at its default; a key of the table given the wrong type is {:type, type} at [key]; marks and sources are :unknown_key; a layout weight of 0 is {:weight, :columns}
 ```
 
@@ -220,7 +220,7 @@ a design with only frames validates and reads every other key at its default; a 
 | `name` | `:text` | `:content` | `nil` | `:override` |
 | `description` | `:text` | `:content` | `""` | `:override` |
 
-```test:document-meta
+```test:document-meta-rule
 meta's name and description accept a text with a variable hole, and a field hole there is {:invalid_for, :meta}
 ```
 
@@ -243,7 +243,7 @@ A **slot** is a typed input the design reads, the design's side of a component s
 - **`optional` and `many`** list roles the placement may leave unbound, and roles that take a list of fields (a chart's series columns). A name `fields` does not list is the same fault at the key.
 - visualize's `default` (a pool entry a slot falls back to) is not carried over: a surface's placement binds every slot explicitly, and a standalone host binds by name.
 
-```test:document-slots
+```test:document-slots-rule
 a slot's types, requires, optional and many may name only its fields, each other name {:undeclared, :field, f} at its path; a slot's component requirement carries each field's type, identity and window from types and requires
 ```
 
@@ -263,7 +263,7 @@ A **variable declaration is a parameter declaration** ([macaw_data 01 §2.2](htt
 - **A variable bound to a state source needs a default**, its value until the state has one: binding one without is `:bindable_without_default` at the binding's path.
 - `:term` is the type a variable without one declares, for designs that say nothing more (visualize's untyped variables); a new design types its variables. A `:term` variable is given literals only: a state source's type cannot be checked against it, so binding one to state is `{:not_bindable, "vars.<name>"}` at the binding's path.
 
-```test:document-vars
+```test:document-vars-rule
 a var declaration is checked by Parameter.check/1 under [:vars, name]; binding a var without a default to state is :bindable_without_default, and a :term var {:not_bindable, "vars.<name>"}
 ```
 
@@ -275,7 +275,7 @@ a var declaration is checked by Parameter.check/1 under [:vars, name]; binding a
 - An inline theme is checked by `Macaw.Layers.Theme.Document`'s rules: its contracts are `{:contract, message}` at `[:theme, :ramps, name]`, `[:theme, :colors, name]` or `[:theme, :styles, name]`, its untrusted strings `{:unsafe, kind}` at their paths.
 - Slots and palette names a design names (§3.2, §3.3) are checked against the theme when it is built-in or inline, else against the default theme's.
 
-```test:document-theme
+```test:document-theme-rule
 on a page the context's theme draws and the design's theme is masked; standalone the design's inline theme draws; an inline theme breaking a ramp's contract is {:contract, message} at [:theme, :ramps, name]
 ```
 
@@ -283,7 +283,7 @@ on a page the context's theme draws and the design's theme is masked; standalone
 
 `styles` declares named styles (§3). A layer, an axis, a legend or a label references one through its `style` key; no other node carries a color, a font or a curve. An entry is a style node, a reference to another style, or a list of references and nodes stacked left to right by the merge rule (§3.5): `styles: %{"bad_bold" => ["bad", "bold"], "alert" => "bad"}` (visualize #658, D-172).
 
-```test:document-styles
+```test:document-styles-rule
 a styles entry may be a node, a reference or a list; a list entry stacks left to right; an entry that reaches itself through references, lists or extends is :cycle at [:styles, name]
 ```
 
@@ -306,7 +306,7 @@ a styles entry may be a node, a reference or a list; a list entry stacks left to
 
 A `:stop` is `at` (`:number`, required, `0` to `1`), `color` (`:color`, required) and `opacity` (`:size`, `1`). A gradient's units are the shape's bounding box, so one gradient fits any layer; from the angle θ a linear gradient runs from `(½ − ½ sin θ, ½ + ½ cos θ)` to `(½ + ½ sin θ, ½ − ½ cos θ)`. A hatch is laid in the user space of the element it fills, from its origin, so neighboring bars hatched alike line up. A declared paint with no `type` is `:required` at its `type`, and a gradient with no `stops` is `:required` at `stops`. How a paint is emitted (ids hashed from what it draws, so two Frames on a page collide only when their paints are equal) is [10-rendering](10-rendering.md)'s.
 
-```test:document-defs
+```test:document-defs-rule
 a declared gradient needs a type and two stops, a hatch needs neither stops nor center, and a {:paint, name} naming no defs entry is {:undeclared, :paint, name} at its name
 ```
 
@@ -326,7 +326,7 @@ a declared gradient needs a type and two stops, a hatch needs neither stops nor 
 - **visualize's sync group is these `:local` keys** (macaw_compose#22, decision 6): Frames on one page share hover, an in-progress brush and a moving map view through the client bus by key, so a map and a chart share a hover. The keys are `"<group>"`, `"<group>.brush"`, `"<group>.item"` and `"<group>.view"`, `<group>` the cell's `sync` setting; there is no group name in a design: which Frames share a key is the page's. The events and writes are [01-components](01-components.md)'s (§5) and the model's ([03-coordinates](03-coordinates.md) §5).
 - **A brush and a zoom need a scale they can invert linearly**: the acting frame must be `"cartesian"`, else `{:brush, :model, kind}` or `{:zoom, :model, kind}` at the key, and its `x` `:linear` or `:time` through any adoption, else `{:brush, :x_scale, kind}` (`nil` when it declares no `x`). A pan needs a `"geographic"` frame, else `{:pan, :model, kind}`. A `frame` naming no frame is `{:undeclared, :frame, name}`.
 
-```test:document-interaction
+```test:document-interaction-rule
 brush: :x over a cartesian frame with a time x validates, and over a polar frame or a band x is a fault at [:interaction, :brush]; pan over a cartesian frame is {:pan, :model, "cartesian"}; a design with no interaction node declares hover only
 ```
 
@@ -342,7 +342,7 @@ brush: :x over a cartesian frame with a time x validates, and over a polar frame
 
 **The host's ceiling still clamps it** ([macaw_component 01 §1.4](https://github.com/dcoai/macaw_component/blob/main/spec/01-contract.md)). Any other value is `{:type, :budget}` at `[:budget]`.
 
-```test:document-budget
+```test:document-budget-rule
 budget 500 asks every slot for 500 rows, {:per_px, 0.5} asks ceil(0.5 × plot width), nil derives, and a negative or zero budget is {:type, :budget}
 ```
 
@@ -1541,7 +1541,7 @@ A preset is a module implementing `Macaw.Frame.Preset`:
 | `treemap_chart` | `id`, `parent`, `label`, `value` | `colors`, `padding`, `tile` |
 | `sunburst_chart` | `id`, `parent`, `label`, `value` | `colors` |
 
-```test:document-presets
+```test:document-presets-rule
 every registered preset's fragment passes per-kind validity; fetch/2 of "bar_chart" placed at a site with vars %{"fill" => {:color, "info"}} compiles to bars in the info color; a preset name two packages claim is a registry fault
 ```
 
@@ -1635,7 +1635,7 @@ visualize's theme mode is its builder's editor for a stored theme (visualize spe
 - **`vision:`** (`:normal`, `:deuteranopia`, `:protanopia`, `:tritanopia`) draws every sample as the deficiency sees it, through `Macaw.Layers.Color.Vision` (Machado, Oliveira and Fernandes 2009 at severity 1.0); since the sheet is literal, every color drawn is simulated.
 - **`designs:`** adds a host's designs to the sheet, each compiled under the theme with its own rows; one that does not compile answers its faults in its card.
 
-```test:document-theme-mode
+```test:document-theme-mode-rule
 render/2 of the default theme draws the five samples and the chrome card in literal colors; a theme whose status ramp breaks its contract still draws and answers {:contract, message}; vision: :deuteranopia recolors every drawn color
 ```
 
