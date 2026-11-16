@@ -44,6 +44,9 @@ defmodule Macaw.Frame.MixProject do
       {:macaw_layers, "~> 0.5.0"},
       {:macaw_data, "~> 0.18.0"},
       {:stream_data, "~> 1.1", only: :test},
+      # A time zone database for the display-zone tests (spec/06 §8.4); the library reads
+      # whichever one the host configures and takes none itself.
+      {:tz, "~> 0.28", only: :test},
       {:ex_doc, "~> 0.34", only: :dev, runtime: false},
       # Spec, tests and code kept aligned (macaw spec/00 §4.1); dev/test only.
       {:surfex, "~> 0.12.0", only: [:dev, :test], runtime: false}

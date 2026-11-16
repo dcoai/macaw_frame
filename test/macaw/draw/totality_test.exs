@@ -1,0 +1,226 @@
+defmodule Macaw.Draw.TotalityTest do
+  # Errors are values (spec/06 §1.2): every public function of every Macaw.Draw module,
+  # given a term of the wrong type in each argument position, answers {:error, faults}
+  # with a type fault at that position and never raises; every refusable setter answers
+  # {:ok, _} or {:error, faults} over generated arguments of the right types, its ! twin
+  # raising exactly those faults; apply/2 never raises.
+  use ExUnit.Case, async: true
+  use ExUnitProperties
+
+  alias Macaw.Draw.{Scale, Ticks}
+  alias Macaw.Draw.Scale.{Linear, Log, Power, Radial, Symlog, Time}
+  alias Macaw.Frame.Test.{Generators, Total}
+
+  # Each public function with a valid argument list and, per position, the type it takes:
+  # `{type, path}` where a term of another type is a fault at `path`, or `:any` for a
+  # position that takes every term (apply/2's value, which answers nil when it can't place
+  # it). A setter's value is its one argument, at `[]` (spec/06 §1.2).
+  @setter []
+  defp table do
+    t = Time.domain!(Time.new(), [~D[2024-01-01], ~D[2024-02-01]])
+
+    continuous = [
+      {Linear, Linear.new()},
+      {Log, Log.new()},
+      {Power, Power.new()},
+      {Symlog, Symlog.new()},
+      {Time, t},
+      {Radial, Radial.new()}
+    ]
+
+    protocol =
+      for {module, scale} <- continuous,
+          {fun, args} <- [
+            domain: [{scale, :scale}, {domain_of(module), {:list, @setter}}],
+            range: [{scale, :scale}, {[0, 1], {:list, @setter}}],
+            apply: [{scale, :scale}, {1, :any}],
+            invert: [{scale, :scale}, {1, :any}],
+            ticks: [{scale, :scale}, {10, {:number, [1]}}],
+            nice: [{scale, :scale}],
+            padding: [{scale, :scale}, {0.1, {:number, [1]}}],
+            bandwidth: [{scale, :scale}],
+            clamp: [{scale, :scale}, {true, {:boolean, @setter}}]
+          ],
+          do: {module, fun, args}
+
+    protocol ++
+      [
+        {Log, :new, [{10, {:number, []}}]},
+        {Power, :exponent, [{Power.new(), :scale}, {2, {:number, @setter}}]},
+        {Symlog, :constant, [{Symlog.new(), :scale}, {2, {:number, @setter}}]},
+        {Time, :zone, [{t, :scale}, {"Etc/UTC", {:string, @setter}}]},
+        {Time, :apply_instants, [{t, :scale}, {[1, nil], {:list, [1]}}]},
+        {Time, :interval, [{86_400, {:number, []}}, {10, {:number, [1]}}]},
+        {Time, :local, [{t, :scale}, {~D[2024-01-02], :any}]},
+        {Time, :check_zone, [{"Etc/UTC", :any}]},
+        {Ticks, :ticks, [{0, {:number, []}}, {1, {:number, [1]}}, {10, {:number, [2]}}]},
+        {Ticks, :step, [{0, {:number, []}}, {1, {:number, [1]}}, {10, {:number, [2]}}]},
+        {Ticks, :nice, [{0, {:number, []}}, {1, {:number, [1]}}, {10, {:number, [2]}}]},
+        {Macaw.Draw.Scale.Behaviour, :normalize,
+         [{1, {:number, []}}, {0, {:number, [1]}}, {2, {:number, [2]}}]}
+      ] ++ facade()
+  end
+
+  defp facade do
+    s = Linear.new()
+
+    [
+      {Scale, :domain, [{s, :scale}, {[0, 1], {:list, @setter}}]},
+      {Scale, :range, [{s, :scale}, {[0, 1], {:list, @setter}}]},
+      {Scale, :padding, [{s, :scale}, {0.1, :any}]},
+      {Scale, :apply, [{s, :scale}, {1, :any}]},
+      {Scale, :invert, [{s, :scale}, {1, :any}]},
+      {Scale, :ticks, [{s, :scale}]},
+      {Scale, :ticks, [{s, :scale}, {10, {:number, [1]}}]},
+      {Scale, :nice, [{s, :scale}]},
+      {Scale, :bandwidth, [{s, :scale}]},
+      {Scale, :clamp, [{s, :scale}, {true, {:boolean, @setter}}]},
+      {Scale, :zone, [{Time.new(), :scale}, {nil, :any}]},
+      {Scale, :kind, [{s, :scale}]},
+      {Scale, :log, [{10, {:number, []}}]},
+      {Scale, :new, [{:linear, :any}]},
+      {Scale, :new, [{:linear, :any}, {[], {:options, []}}]}
+    ]
+  end
+
+  # Functions that take no argument, or are the exception's own.
+  @exempt [
+    {Macaw.Draw.Error, :exception, 1},
+    {Macaw.Draw.Error, :message, 1}
+  ]
+
+  defp domain_of(Log), do: [1, 10]
+  defp domain_of(Time), do: [~D[2024-01-01], ~D[2024-02-01]]
+  defp domain_of(_module), do: [0, 1]
+
+  defp wrong(:scale), do: Generators.any()
+  defp wrong(:number), do: StreamData.filter(Generators.any(), &(not is_number(&1)))
+  defp wrong(:boolean), do: StreamData.filter(Generators.any(), &(not is_boolean(&1)))
+
+  defp wrong(:string),
+    do: StreamData.filter(Generators.any(), &(not (is_binary(&1) or is_nil(&1))))
+
+  defp wrong(:options),
+    do: StreamData.filter(Generators.any(), &(not (is_list(&1) or is_map(&1))))
+
+  defp wrong(:list),
+    do: StreamData.filter(Generators.any(), &(not (is_list(&1) or is_tuple(&1))))
+
+  defp draw_modules do
+    {:ok, modules} = :application.get_key(:macaw_frame, :modules)
+    Enum.filter(modules, &String.starts_with?(inspect(&1), "Macaw.Draw"))
+  end
+
+  defp documented?(module, fun, arity) do
+    case Code.fetch_docs(module) do
+      {:docs_v1, _, _, _, :hidden, _, _docs} ->
+        false
+
+      {:docs_v1, _, _, _, _, _, docs} ->
+        Enum.any?(docs, fn
+          {{:function, ^fun, ^arity}, _, _, doc, _} -> doc != :hidden
+          _ -> false
+        end)
+
+      _ ->
+        false
+    end
+  end
+
+  test "the table holds every public function of every Macaw.Draw module but the ! twins" do
+    listed = MapSet.new(table(), fn {m, f, args} -> {m, f, length(args)} end)
+
+    missing =
+      for module <- draw_modules(),
+          {fun, arity} <- module.__info__(:functions),
+          arity > 0,
+          not String.ends_with?(Atom.to_string(fun), "!"),
+          not String.starts_with?(Atom.to_string(fun), "_"),
+          {module, fun, arity} not in @exempt,
+          documented?(module, fun, arity),
+          not MapSet.member?(listed, {module, fun, arity}),
+          do: {module, fun, arity}
+
+    assert missing == []
+  end
+
+  # scales-errors-values
+  test "over generated arguments of the right types, every refusable setter and constructor of every scale answers {:ok, scale} or {:error, faults} and never raises, its ! twin raising Macaw.Draw.Error with exactly those faults; apply/2 of every scale over generated terms answers a number, a range element or nil and never raises; every public function of every Macaw.Draw module, given a generated term of the wrong type in each argument position, answers {:error, faults} with a type fault at that position and never raises",
+    do: scales_errors_values()
+
+  defp scales_errors_values do
+    positions =
+      for {module, fun, args} <- table(),
+          {{_valid, type}, position} <- Enum.with_index(args),
+          type != :any,
+          do: {module, fun, args, position, expectation(type)}
+
+    check all(
+            {module, fun, args, position, {kind, path}} <- StreamData.member_of(positions),
+            term <- StreamData.resize(wrong(kind), 12),
+            max_runs: 1_000
+          ) do
+      call = List.replace_at(Enum.map(args, &elem(&1, 0)), position, term)
+      answer = Total.assert_total(Function.capture(module, fun, length(call)), call)
+
+      assert {:error, faults} = answer,
+             "#{inspect(module)}.#{fun} #{inspect(call)}: #{inspect(answer)}"
+
+      assert Enum.any?(faults, &match?({^path, _}, &1)),
+             "#{inspect(module)}.#{fun}: #{inspect(faults)}"
+    end
+
+    check all(
+            domain <- Generators.domain(),
+            range <- Generators.range(),
+            positive <- Generators.positive_domain(),
+            base <- Generators.number(),
+            c <- Generators.number(),
+            value <- Generators.any()
+          ) do
+      for {setter, scale, arg} <- [
+            {&Linear.domain/2, Linear.new(), domain},
+            {&Linear.range/2, Linear.new(), range},
+            {&Log.domain/2, Log.new(), domain},
+            {&Log.domain/2, Log.new(), positive},
+            {&Power.domain/2, Power.new(), List.to_tuple(domain)},
+            {&Symlog.constant/2, Symlog.new(), c},
+            {&Radial.range/2, Radial.new(), range}
+          ] do
+        answer = Total.assert_total(setter, [scale, arg])
+        assert match?({:ok, _}, answer) or match?({:error, [_ | _]}, answer)
+        {:name, name} = Function.info(setter, :name)
+        {:module, module} = Function.info(setter, :module)
+        bang = Function.capture(module, String.to_existing_atom("#{name}!"), 2)
+
+        case answer do
+          {:ok, built} ->
+            assert bang.(scale, arg) == built
+
+          {:error, faults} ->
+            assert %Macaw.Draw.Error{reason: ^faults} = catch_error(bang.(scale, arg))
+        end
+      end
+
+      log = Total.assert_total(&Log.new/1, [base])
+      assert match?({:ok, _}, log) or match?({:error, [{[], {:log_base, _}}]}, log)
+
+      for {kind, d} <- [
+            linear: domain,
+            log: positive,
+            power: domain,
+            symlog: domain,
+            radial: domain
+          ] do
+        scale = Scale.new!(kind, domain: d, range: range)
+        answer = Total.assert_total(&Scale.apply/2, [scale, value])
+        assert is_float(answer) or is_nil(answer)
+        answer = Total.assert_total(&Scale.apply/2, [scale, base])
+        assert is_float(answer) or is_nil(answer) or is_number(answer)
+      end
+    end
+  end
+
+  defp expectation(:scale), do: {:scale, []}
+  defp expectation({kind, path}), do: {kind, path}
+end

@@ -80,6 +80,25 @@ defmodule Macaw.Frame.Test.Work do
     counted(fun, scope, heap, words, cleaners(:erlang.processes(), @cleaners, []))
   end
 
+  @doc """
+  A gate's count (spec/12 §1.2): `fun` counted twice by `reductions/2`, the two counts
+  required to agree within 0.5 %, and the higher answered with the result. A disagreement
+  is not a property of the code, so it fails with both numbers rather than reading as a
+  regression.
+  """
+  @spec gate((-> result), keyword()) :: {pos_integer(), result} when result: term()
+  def gate(fun, opts \\ []) do
+    {a, result} = reductions(fun, opts)
+    {b, _result} = reductions(fun, opts)
+
+    if abs(a - b) > 0.005 * max(a, b) do
+      raise ExUnit.AssertionError,
+        message: "two counts of one gate disagree by over 0.5 %: #{a} and #{b} (spec/12 §1.2)"
+    end
+
+    {max(a, b), result}
+  end
+
   # The counted run, run again while a purge crosses it. Each cleaner's reductions are
   # read before the process is spawned; after it is down, a cleaner that is not waiting
   # or that spent any reductions may have sent it a task, whose work is in the count.

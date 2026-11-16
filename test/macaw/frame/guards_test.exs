@@ -62,6 +62,8 @@ defmodule Macaw.Frame.GuardsTest do
     hits =
       for file <- @lib,
           mod <- modules(file),
+          # An Erlang module (:math) has no Elixir parts to name a mechanism.
+          String.starts_with?(Atom.to_string(mod), "Elixir."),
           part <- Module.split(mod),
           part in names,
           do: {file, mod}
