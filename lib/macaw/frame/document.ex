@@ -123,8 +123,10 @@ defmodule Macaw.Frame.Document do
   A value built in Elixir canonicalized (`Macaw.Frame.Document.Migration.canonical/1`)
   and judged (§13.1): `{:ok, design}` in its canonical shape, or every fault by path.
   Options: `profile:` (`:roles` by default, `:open` to allow literal colors, §1.6),
-  `registry:` (`%{layers: %{name => module}, models: %{name => module}}`, the registries
-  the Frame module fixes; without one a kind's or a model's name is not looked up),
+  `registry:` (`%{layers: %{name => module}, models: %{name => module}, operations:
+  registry, step_context: map}`, the registries the Frame module fixes, and the context
+  its spatial steps run under; without `layers` or `models` a kind's or a model's name is
+  not looked up, without `operations` steps go through `macaw_data`'s own package),
   `generators:` and `urls:`.
 
       iex> Macaw.Frame.Document.check(%{frames: %{main: %{kind: :cartesian}}})
@@ -154,6 +156,8 @@ defmodule Macaw.Frame.Document do
       profile: Keyword.get(opts, :profile, :roles),
       layers: Map.get(registry, :layers),
       models: Map.get(registry, :models),
+      operations: Map.get(registry, :operations),
+      step_context: Map.get(registry, :step_context, %{}),
       generators: Keyword.get(opts, :generators)
     ]
   end

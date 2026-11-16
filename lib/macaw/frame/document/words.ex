@@ -30,7 +30,11 @@ defmodule Macaw.Frame.Document.Words do
   @slots [:axis, :grid, :text, :background, :surface, :font_family] ++ Theme.size_slots()
 
   @theme_keys Map.values(Macaw.Layers.Theme.Words.keys())
-  @key_names Enum.uniq(Schema.key_names() ++ @wrappers ++ @theme_keys ++ [:uses])
+  # The own keys of macaw_frame's first-cut kinds (spec/02 §5.3; 04-layer-kinds §4): the
+  # tiles kind's `tiles` node and the choose kind's `on`, `cases` and `else`. A package's
+  # kinds give theirs to a reader as `vocabulary:`.
+  @kind_keys [:tiles, :url, :attribution, :subdomains, :max_zoom, :on, :cases, :else]
+  @key_names Enum.uniq(Schema.key_names() ++ @wrappers ++ @theme_keys ++ @kind_keys ++ [:uses])
   @atom_names Enum.uniq(
                 Schema.enum_members() ++
                   Schema.scale_kinds() ++

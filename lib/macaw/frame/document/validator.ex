@@ -25,7 +25,7 @@ defmodule Macaw.Frame.Document.Validator do
   """
 
   alias Macaw.Frame.Document.{Migration, Schema}
-  alias Macaw.Frame.Document.Validator.{Context, Types}
+  alias Macaw.Frame.Document.Validator.{Context, Cycles, Domain, Held, Kinds, Types}
   alias Macaw.Layers.{Fault, Names, Var}
 
   @style_kinds [:style, :defaults, :kind_defaults, :paint, :stroke, :font, :text_layout] ++
@@ -40,8 +40,9 @@ defmodule Macaw.Frame.Document.Validator do
 
   def validate(design, opts) when is_map(design) and not is_struct(design) and is_list(opts) do
     design = Migration.canonical(design)
+    ctx = Context.design(design, opts)
 
-    case node(:design, design, [], Context.design(design, opts)) do
+    case node(:design, design, [], ctx) ++ Cycles.faults(design) ++ Domain.faults(design, ctx) do
       [] -> :ok
       faults -> {:error, Fault.sort(Enum.uniq(faults))}
     end
@@ -148,6 +149,7 @@ defmodule Macaw.Frame.Document.Validator do
   @spec node(atom(), map(), Fault.path(), map()) :: [Fault.t()]
   def node(kind, map, path, ctx) do
     ctx = if kind in @sites, do: %{ctx | site: kind}, else: ctx
+    ctx = if kind in [:defaults, :kind_defaults], do: %{ctx | no_generators: true}, else: ctx
     specs = specs(kind, map, ctx)
     known = Map.new(specs, &{&1.key, &1})
 
@@ -169,17 +171,29 @@ defmodule Macaw.Frame.Document.Validator do
           Map.has_key?(known, k),
           do: key(kind, Map.fetch!(known, k), v, path ++ [k], ctx)
 
-    unknown ++ missing ++ List.flatten(present) ++ open(kind, map, path, ctx)
+    unknown ++
+      missing ++
+      List.flatten(present) ++ open(kind, map, path, ctx) ++ Held.held(kind, map, path, ctx)
   end
 
   # The key specs a node is judged by: its table, with the requirements a design's shape
   # adds (a layer's or label's `frame` when there are several frames, §5.1, §6.1).
-  defp specs(kind, _map, %{frames: frames} = ctx)
+  defp specs(kind, map, %{frames: frames} = ctx)
        when kind in [:layer, :label] and map_size(frames) > 1 and not ctx.partial? do
-    for s <- Schema.describe(kind), do: if(s.key == :frame, do: %{s | required: true}, else: s)
+    for s <- specs(kind, map, %{ctx | frames: %{}}),
+        do: if(s.key == :frame, do: %{s | required: true}, else: s)
   end
 
+  defp specs(:layer, map, ctx), do: Schema.describe(:layer) ++ Kinds.own_specs(map, ctx)
+
+  # A legend of declared values needs no scale (§4.5); an `r` axis placed by its spoke
+  # `at` needs no side (§4.4).
+  defp specs(:legend, %{values: values}, _ctx) when values != nil, do: optional(:legend, :scale)
+  defp specs(:axis, %{at: at}, _ctx) when at != nil, do: optional(:axis, :side)
   defp specs(kind, _map, _ctx), do: Schema.describe(kind)
+
+  defp optional(kind, key),
+    do: for(s <- Schema.describe(kind), do: if(s.key == key, do: %{s | required: false}, else: s))
 
   # A key an open node's owner reads (a channel, an option, a step's option, a defaults
   # node's kind entry): judged by `open/4`, never unknown here.
@@ -259,6 +273,10 @@ defmodule Macaw.Frame.Document.Validator do
           do: fault
   end
 
+  # A paint declared under `defs` takes no generator (§3.13).
+  defp key(:design, %{key: :defs} = spec, defs, path, ctx),
+    do: Types.check(spec.type, defs, path, %{ctx | no_generators: true})
+
   defp key(_kind, spec, v, path, ctx), do: Types.check(spec.type, v, path, ctx)
 
   # A variable declaration is a parameter's (§2.4): its type `:term` when it gives none, its
@@ -274,29 +292,11 @@ defmodule Macaw.Frame.Document.Validator do
   end
 
   # The context inside a layer (§5.1, §5.4): the frame it is drawn in, and the fields of
-  # the slot it reads, `nil` when it reads through steps or no declared slot.
+  # the slot it reads or its steps' outputs, `nil` when they cannot be known.
   defp layer_context(layer, ctx) do
     {name, frame} = Context.frame_of(ctx, layer)
     ctx = Context.frame(ctx, name, frame)
-    Context.layer(ctx, %{fields: fields(Map.get(layer, :data), ctx), node: layer})
-  end
-
-  defp fields(slot, ctx) when is_binary(slot), do: slot_fields(slot, ctx)
-
-  defp fields(%{slot: slot} = data, ctx) when is_binary(slot) do
-    case Map.get(data, :steps, []) do
-      [] -> slot_fields(slot, ctx)
-      _steps -> nil
-    end
-  end
-
-  defp fields(_data, _ctx), do: nil
-
-  defp slot_fields(slot, ctx) do
-    case Map.get(ctx.slots, slot) do
-      %{fields: fields} when is_list(fields) -> Enum.filter(fields, &is_binary/1)
-      _other -> nil
-    end
+    Context.layer(ctx, %{fields: Kinds.fields(Map.get(layer, :data), ctx), node: layer})
   end
 
   defp reindex(faults, path, i) do
