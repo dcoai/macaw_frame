@@ -78,6 +78,9 @@ defmodule Macaw.Draw.Shape.Accessor do
 
   # The number an accessor gives for a datum, or `nil` when it gives anything else.
   @spec read(t(), term()) :: number() | nil
+  def read(n, _d) when is_number(n), do: n
+  def read(nil, _d), do: nil
+
   def read(fun, d) do
     case fun.(d) do
       n when is_number(n) -> n

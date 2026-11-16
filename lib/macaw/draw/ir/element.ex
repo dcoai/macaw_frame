@@ -1,7 +1,7 @@
 defmodule Macaw.Draw.IR.Element do
   @moduledoc """
   A scene node (spec/10 §1.1), at the scope the axes use: the struct, `new/2` and the
-  `group/2`, `path/2`, `line/5` and `text/2` constructors, copied from visualize's
+  `group/2`, `path/2`, `line/5`, `rect/5` and `text/2` constructors, copied from visualize's
   `Visualize.IR.Element`. The other node types' constructors join it with the scene
   (proposal #7).
 
@@ -93,6 +93,25 @@ defmodule Macaw.Draw.IR.Element do
 
   def line(x1, y1, x2, y2, style),
     do: Check.types([{x1, :number}, {y1, :number}, {x2, :number}, {y2, :number}, {style, :map}])
+
+  @doc "A `:rect` node at `(x, y)`, `width` by `height`."
+  @spec rect(number(), number(), number(), number(), style()) :: t() | error
+  def rect(x, y, width, height, style \\ %{})
+
+  def rect(x, y, width, height, style)
+      when is_number(x) and is_number(y) and is_number(width) and is_number(height) and
+             is_map(style),
+      do: new(:rect, attrs: %{x: x, y: y, width: width, height: height}, style: style)
+
+  def rect(x, y, width, height, style),
+    do:
+      Check.types([
+        {x, :number},
+        {y, :number},
+        {width, :number},
+        {height, :number},
+        {style, :map}
+      ])
 
   @doc "A `:text` node with options `:x`, `:y`, `:dx`, `:dy` and `:style`."
   @spec text(String.t(), keyword()) :: t() | error

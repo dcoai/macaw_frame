@@ -4,10 +4,12 @@ defmodule Macaw.Draw.Shape.CostTest do
   # the gate was written plus a tenth (spec/12 §1.2), with that count and its date.
   use ExUnit.Case, async: true
 
-  alias Macaw.Draw.Shape.{Area, Curve, Line}
+  alias Macaw.Draw.Shape.{Arc, Area, Curve, Line, Pie}
   alias Macaw.Frame.Test.Work
 
   @moduletag :gate
+  # The ratio gates count every curve at 100,000 points, twice per count.
+  @moduletag timeout: 600_000
 
   @wave for i <- 0..99_999, do: {i * 1.0, :math.sin(i / 10) * 100}
 
@@ -47,6 +49,22 @@ defmodule Macaw.Draw.Shape.CostTest do
     {count, _} = Work.gate(fn -> Area.generate_path(Area.new(), @wave) end)
     # Measured 2026-11-16 (macaw_frame#25): 806,701 reductions.
     assert count <= 887_371, "#{count} over the pin 887,371 (measured 806,701)"
+  end
+
+  @values for i <- 1..1000, do: rem(i * 37, 101) + 1
+
+  test "Pie over 1,000 values counts within its pin" do
+    {count, _} = Work.gate(fn -> Pie.generate(Pie.new(), @values) end)
+    # Measured 2026-11-16 (macaw_frame#26): 17,090 reductions.
+    assert count <= 18_799, "#{count} over the pin 18,799 (measured 17,090)"
+  end
+
+  test "Arc over the 1,000 sectors of a pie, padded and cornered, counts within its pin" do
+    arcs = Pie.generate(Pie.new(), @values)
+    ring = Arc.new() |> Arc.inner_radius(50) |> Arc.pad_angle(0.002) |> Arc.corner_radius(2)
+    {count, _} = Work.gate(fn -> Enum.map(arcs, &Arc.generate_path(ring, &1)) end)
+    # Measured 2026-11-16 (macaw_frame#26): 114,498 reductions.
+    assert count <= 125_948, "#{count} over the pin 125,948 (measured 114,498)"
   end
 
   test "a line over 100,000 point tuples is within 1.15x of its curve alone, and an area within 1.15x of its two edges' curves, for every curve type" do

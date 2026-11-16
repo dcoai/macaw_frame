@@ -9,8 +9,9 @@ defmodule Macaw.Draw.Shape do
 
   A setter given a generator that lacks the setting answers
   `{:error, [{[], {:type, expected}}]}`, `expected` the list of generators that have it,
-  never a clause error (spec/06 §1.2). A refusable setter (a curve type) answers through
-  the facade as it does on its module, `{:ok, generator}` or `{:error, faults}`.
+  never a clause error (spec/06 §1.2). A refusable setter (a curve type, a symbol type, a
+  needle cap) answers through the facade as it does on its module, `{:ok, generator}` or
+  `{:error, faults}`.
 
   The stack is `Macaw.Data.Stack`'s, called and never reimplemented (§8): `stack/0` is
   `Macaw.Data.Stack.new/0`, and `generate/2` of a stack is `Macaw.Data.Stack.generate/2`'s
@@ -18,12 +19,53 @@ defmodule Macaw.Draw.Shape do
   """
 
   alias Macaw.Data.Stack
-  alias Macaw.Draw.Shape.{Area, Line}
+
+  alias Macaw.Draw.Shape.{
+    Arc,
+    Area,
+    Band,
+    Line,
+    Needle,
+    PercentileBand,
+    Pie,
+    Rose,
+    Rule,
+    Symbol,
+    XBand
+  }
 
   @typedoc "A refusal: faults with their paths."
   @type error :: {:error, [Macaw.Layers.Fault.t()]}
   @typedoc "Any of the generators the facade constructs."
-  @type generator :: Line.t() | Area.t() | Stack.t()
+  @type generator ::
+          Line.t()
+          | Area.t()
+          | Arc.t()
+          | Pie.t()
+          | Symbol.t()
+          | Band.t()
+          | Rule.t()
+          | XBand.t()
+          | PercentileBand.t()
+          | Rose.t()
+          | Needle.t()
+          | Stack.t()
+
+  # The generators by struct, as a setter's fault names them.
+  @kinds %{
+    Line => :line,
+    Area => :area,
+    Arc => :arc,
+    Pie => :pie,
+    Symbol => :symbol,
+    Band => :band,
+    Rule => :rule,
+    XBand => :x_band,
+    PercentileBand => :percentile_band,
+    Rose => :rose,
+    Needle => :needle,
+    Stack => :stack
+  }
 
   @doc "A line generator, `Macaw.Draw.Shape.Line.new/0`."
   @spec line() :: Line.t()
@@ -33,63 +75,107 @@ defmodule Macaw.Draw.Shape do
   @spec area() :: Area.t()
   def area, do: Area.new()
 
+  @doc "An arc generator, `Macaw.Draw.Shape.Arc.new/0`."
+  @spec arc() :: Arc.t()
+  def arc, do: Arc.new()
+
+  @doc "A pie layout, `Macaw.Draw.Shape.Pie.new/0`."
+  @spec pie() :: Pie.t()
+  def pie, do: Pie.new()
+
+  @doc "A symbol generator, `Macaw.Draw.Shape.Symbol.new/0`."
+  @spec symbol() :: Symbol.t()
+  def symbol, do: Symbol.new()
+
+  @doc "A band (state timeline) generator, `Macaw.Draw.Shape.Band.new/0`."
+  @spec band() :: Band.t()
+  def band, do: Band.new()
+
+  @doc "A rule generator, `Macaw.Draw.Shape.Rule.new/0`."
+  @spec rule() :: Rule.t()
+  def rule, do: Rule.new()
+
+  @doc "An x-band generator, `Macaw.Draw.Shape.XBand.new/0`."
+  @spec x_band() :: XBand.t()
+  def x_band, do: XBand.new()
+
+  @doc "A percentile-band generator, `Macaw.Draw.Shape.PercentileBand.new/0`."
+  @spec percentile_band() :: PercentileBand.t()
+  def percentile_band, do: PercentileBand.new()
+
+  @doc "A rose generator, `Macaw.Draw.Shape.Rose.new/0`."
+  @spec rose() :: Rose.t()
+  def rose, do: Rose.new()
+
+  @doc "A needle generator, `Macaw.Draw.Shape.Needle.new/0`."
+  @spec needle() :: Needle.t()
+  def needle, do: Needle.new()
+
   @doc "A stack generator, `Macaw.Data.Stack.new/0` (§8)."
   @spec stack() :: Stack.t()
   def stack, do: Stack.new()
 
-  @doc "Sets the x accessor of a line or an area."
-  @spec x(generator(), term()) :: generator() | error
-  def x(%Line{} = shape, accessor), do: Line.x(shape, accessor)
-  def x(%Area{} = shape, accessor), do: Area.x(shape, accessor)
-  def x(_shape, _accessor), do: lacks([:line, :area])
+  # Each setting: the generators that have it, dispatched to the module's function.
+  @settings [
+    x: [Line, Area, Rule, PercentileBand],
+    y: [Line, Area, Band],
+    x0: [Area, Band, XBand],
+    x1: [Area, Band, XBand],
+    y0: [Area, Rule, XBand],
+    y1: [Area, Rule, XBand],
+    height: [Band],
+    fill: [Band, XBand],
+    scale: [Rule, XBand, Rose, Needle],
+    angle: [Rose, Needle],
+    width: [Rose, Needle],
+    label: [Rule, XBand],
+    median: [PercentileBand],
+    inner: [PercentileBand],
+    outer: [PercentileBand],
+    defined: [Line, Area, PercentileBand],
+    inner_radius: [Arc, Rose],
+    outer_radius: [Arc, Rose],
+    corner_radius: [Arc],
+    pad_radius: [Arc],
+    start_angle: [Arc, Pie],
+    end_angle: [Arc, Pie],
+    pad_angle: [Arc, Pie, Rose],
+    sort: [Pie],
+    sort_values: [Pie],
+    type: [Symbol],
+    size: [Symbol]
+  ]
 
-  @doc "Sets the y accessor of a line or an area."
-  @spec y(generator(), term()) :: generator() | error
-  def y(%Line{} = shape, accessor), do: Line.y(shape, accessor)
-  def y(%Area{} = shape, accessor), do: Area.y(shape, accessor)
-  def y(_shape, _accessor), do: lacks([:line, :area])
+  for {setting, modules} <- @settings do
+    names = Enum.map(modules, &Map.fetch!(@kinds, &1))
 
-  @doc "Sets the x0 accessor of an area."
-  @spec x0(generator(), term()) :: generator() | error
-  def x0(%Area{} = shape, accessor), do: Area.x0(shape, accessor)
-  def x0(_shape, _accessor), do: lacks([:area])
+    @doc "Sets `#{setting}` on #{Enum.map_join(names, ", ", &"a `#{&1}`")}."
+    @spec unquote(setting)(generator(), term()) :: term()
+    for module <- modules do
+      def unquote(setting)(%unquote(module){} = shape, value),
+        do: unquote(module).unquote(setting)(shape, value)
+    end
 
-  @doc "Sets the x1 accessor of an area."
-  @spec x1(generator(), term()) :: generator() | error
-  def x1(%Area{} = shape, accessor), do: Area.x1(shape, accessor)
-  def x1(_shape, _accessor), do: lacks([:area])
-
-  @doc "Sets the y0 accessor of an area."
-  @spec y0(generator(), term()) :: generator() | error
-  def y0(%Area{} = shape, accessor), do: Area.y0(shape, accessor)
-  def y0(_shape, _accessor), do: lacks([:area])
-
-  @doc "Sets the y1 accessor of an area."
-  @spec y1(generator(), term()) :: generator() | error
-  def y1(%Area{} = shape, accessor), do: Area.y1(shape, accessor)
-  def y1(_shape, _accessor), do: lacks([:area])
+    def unquote(setting)(_shape, _value), do: lacks(unquote(names))
+  end
 
   @doc "`curve(shape, type, [])`."
   @spec curve(generator(), term()) :: {:ok, generator()} | error
   def curve(shape, type), do: curve(shape, type, [])
 
-  @doc "Sets the curve of a line or an area: `{:ok, shape}` or `{:error, faults}` (§5.1)."
+  @doc "Sets the curve of a line, an area or a percentile band: `{:ok, shape}` or `{:error, faults}` (§5.1)."
   @spec curve(generator(), term(), keyword()) :: {:ok, generator()} | error
   def curve(%Line{} = shape, type, opts), do: Line.curve(shape, type, opts)
   def curve(%Area{} = shape, type, opts), do: Area.curve(shape, type, opts)
-  def curve(_shape, _type, _opts), do: lacks([:line, :area])
+  def curve(%PercentileBand{} = shape, type, opts), do: PercentileBand.curve(shape, type, opts)
+  def curve(_shape, _type, _opts), do: lacks([:line, :area, :percentile_band])
 
-  @doc "Sets the `defined` predicate of a line or an area (§1.2)."
-  @spec defined(generator(), term()) :: generator() | error
-  def defined(%Line{} = shape, predicate), do: Line.defined(shape, predicate)
-  def defined(%Area{} = shape, predicate), do: Area.defined(shape, predicate)
-  def defined(_shape, _predicate), do: lacks([:line, :area])
-
-  @doc "Sets a stack's value function, a 2-arity function of the datum and the key."
+  @doc "Sets the value accessor of a pie, or a stack's 2-arity value function."
   @spec value(generator(), term()) :: generator() | error
+  def value(%Pie{} = shape, accessor), do: Pie.value(shape, accessor)
   def value(%Stack{} = shape, fun) when is_function(fun, 2), do: Stack.value(shape, fun)
   def value(%Stack{}, _fun), do: {:error, [{[], {:type, :function}}]}
-  def value(_shape, _accessor), do: lacks([:stack])
+  def value(_shape, _accessor), do: lacks([:pie, :stack])
 
   @doc "Sets a stack's keys, a list."
   @spec keys(generator(), term()) :: generator() | error
@@ -118,29 +204,44 @@ defmodule Macaw.Draw.Shape do
   def offset(%Stack{}, offset), do: {:error, [{[], {:unknown, :offset, offset}}]}
   def offset(_shape, _offset), do: lacks([:stack])
 
-  @doc "`generate(shape, nil)`."
+  @generators [Line, Area, Arc, Pie, Symbol, Band, Rule, XBand, PercentileBand, Rose, Needle]
+  @pathed [Line, Area, Arc, Symbol, Band, PercentileBand, Rose, Needle]
+
+  @doc "`generate(shape, nil)`: meaningful for a symbol."
   @spec generate(generator()) :: term()
   def generate(shape), do: generate(shape, nil)
 
   @doc """
-  The generator's output (§2): path data for a line or an area, and
-  `Macaw.Data.Stack.generate/2`'s `{:ok, series}` or `{:error, faults}` for a stack.
+  The generator's output (§2): path data for a line, an area, an arc and a symbol; arc
+  data for a pie; elements for a band, a rule and an x-band; a path map for a percentile
+  band; path data lists for a rose and a needle; and `Macaw.Data.Stack.generate/2`'s
+  `{:ok, series}` or `{:error, faults}` for a stack.
   """
   @spec generate(generator(), term()) :: term()
-  def generate(%Line{} = shape, data), do: Line.generate(shape, data)
-  def generate(%Area{} = shape, data), do: Area.generate(shape, data)
-  def generate(%Stack{} = shape, data), do: Stack.generate(shape, data)
-  def generate(_shape, _data), do: lacks([:line, :area, :stack])
+  for module <- @generators do
+    def generate(%unquote(module){} = shape, data), do: unquote(module).generate(shape, data)
+  end
 
-  @doc "`generate_path(shape, nil)`."
+  def generate(%Stack{} = shape, data), do: Stack.generate(shape, data)
+
+  def generate(_shape, _data),
+    do: lacks(Enum.map(@generators ++ [Stack], &Map.fetch!(@kinds, &1)))
+
+  @doc "`generate_path(shape, nil)`: meaningful for a symbol."
   @spec generate_path(generator()) :: term()
   def generate_path(shape), do: generate_path(shape, nil)
 
-  @doc "The `Macaw.Draw.IR.Path` of a line or an area; a stack has none."
+  @doc """
+  The generator's `Macaw.Draw.IR.Path` (a list of them for a rose and a needle, a map for
+  a percentile band); a pie, a stack, a rule and an x-band have none.
+  """
   @spec generate_path(generator(), term()) :: term()
-  def generate_path(%Line{} = shape, data), do: Line.generate_path(shape, data)
-  def generate_path(%Area{} = shape, data), do: Area.generate_path(shape, data)
-  def generate_path(_shape, _data), do: lacks([:line, :area])
+  for module <- @pathed do
+    def generate_path(%unquote(module){} = shape, data),
+      do: unquote(module).generate_path(shape, data)
+  end
+
+  def generate_path(_shape, _data), do: lacks(Enum.map(@pathed, &Map.fetch!(@kinds, &1)))
 
   defp lacks(generators), do: {:error, [{[], {:type, generators}}]}
 end

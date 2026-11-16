@@ -258,5 +258,20 @@
     at: {Macaw.Draw.Shape.Area, :curve!, 3},
     class: :bang,
     reason: "curve/3's twin: raises the faults curve/3 answers, as Macaw.Draw.Error"
+  },
+  %{
+    at: {Macaw.Draw.Shape.PercentileBand, :curve!, 3},
+    class: :bang,
+    reason: "curve/3's twin: raises the faults curve/3 answers, as Macaw.Draw.Error"
+  },
+  %{
+    at: {Macaw.Draw.Shape.Symbol, :type!, 2},
+    class: :bang,
+    reason: "type/2's twin: raises the faults type/2 answers, as Macaw.Draw.Error"
+  },
+  %{
+    at: {Macaw.Draw.Shape.Needle, :cap!, 2},
+    class: :bang,
+    reason: "cap/2's twin: raises the faults cap/2 answers, as Macaw.Draw.Error"
   }
 ]

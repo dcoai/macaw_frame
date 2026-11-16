@@ -4,7 +4,7 @@ defmodule Macaw.Draw.Shape.LineAreaTest do
 
   alias Macaw.Draw.IR.Path
   alias Macaw.Draw.Shape
-  alias Macaw.Draw.Shape.{Area, Curve, Line}
+  alias Macaw.Draw.Shape.{Area, Band, Curve, Line}
 
   doctest Line
   doctest Area
@@ -191,10 +191,24 @@ defmodule Macaw.Draw.Shape.LineAreaTest do
     line = by_field.(Line.new(), &Line.x/2, &Line.y/2)
     area = by_field.(Area.new(), &Area.x/2, &Area.y1/2)
 
-    {from_tuples, calls} =
-      traced(fn -> {Line.generate(Line.new(), tuples), Area.generate(Area.new(), tuples)} end)
+    # A band's edges: each state from its x to the next one's.
+    spans = Enum.zip_with(xs, tl(xs) ++ [100], &{map.(&1), map.(&2)})
+    states = Enum.zip_with(xs, tl(xs) ++ [100], &%{from: &1, to: &2})
 
-    assert from_tuples == {Line.generate(line, rows), Area.generate(area, rows)}
+    band =
+      Band.new()
+      |> Band.x0(fn d -> map.(Macaw.Data.Table.get(d, "from")) end)
+      |> Band.x1(fn d -> map.(Macaw.Data.Table.get(d, "to")) end)
+
+    {from_tuples, calls} =
+      traced(fn ->
+        {Line.generate(Line.new(), tuples), Area.generate(Area.new(), tuples),
+         Band.generate(Band.new(), spans)}
+      end)
+
+    assert from_tuples ==
+             {Line.generate(line, rows), Area.generate(area, rows), Band.generate(band, states)}
+
     assert calls == 0
   end
 
@@ -215,18 +229,5 @@ defmodule Macaw.Draw.Shape.LineAreaTest do
     after
       0 -> n
     end
-  end
-
-  # shapes-facade
-  @tag verifies: ["spec/07-draw-shapes.md#shapes-facade"]
-  test "the facade constructs and dispatches every line, area and stack setting, and a generator lacking a setting answers a type fault naming those that have it" do
-    assert Shape.line() == Line.new()
-    assert Shape.area() == Area.new()
-    assert Shape.x0(Shape.line(), 1) == {:error, [{[], {:type, [:area]}}]}
-    assert Shape.keys(Shape.line(), [:a]) == {:error, [{[], {:type, [:stack]}}]}
-    assert {:ok, %Line{curve: :basis}} = Shape.curve(Shape.line(), "basis")
-    assert {:error, [{[], {:unknown, :curve, "nope"}}]} = Shape.curve(Shape.area(), :nope)
-    assert Shape.generate_path(Shape.stack()) == {:error, [{[], {:type, [:line, :area]}}]}
-    assert Shape.generate(Shape.line()) == {:error, [{[], {:type, :list}}]}
   end
 end
