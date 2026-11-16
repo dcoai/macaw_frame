@@ -13,6 +13,12 @@
       "the schema's tables are built at compile time: a kind without a table or a key without a facet fails the build (spec/02 §1.2, §1.3)"
   },
   %{
+    at: {Macaw.Frame.Document.Composite, nil, nil},
+    class: :compile,
+    reason:
+      "every key of the frame document has a place in decomposition, checked when the package compiles (spec/14 §4)"
+  },
+  %{
     at: {Macaw.Frame.Fact, nil, nil},
     class: :compile,
     reason: "every fact key states its shape, checked when the module compiles (spec/02 §7.3)"

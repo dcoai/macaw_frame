@@ -87,6 +87,7 @@ defmodule Macaw.Frame.Document do
   def read(input, opts)
       when (is_binary(input) or (is_map(input) and not is_struct(input))) and is_list(opts) do
     with :ok <- options(opts, @read_options),
+         [] <- map_form(input, []),
          {kernel, own} = split_limits(Keyword.get(opts, :limits, [])),
          {:ok, map} <- Form.gates(input, __MODULE__, limits: kernel),
          {:ok, value} <-
@@ -107,6 +108,31 @@ defmodule Macaw.Frame.Document do
 
   def read(_input, opts) when is_list(opts), do: {:error, [{[], {:type, :document}}]}
   def read(_input, _opts), do: {:error, [{[:opts], {:type, :keyword}}]}
+
+  # A map given to `read/2` is a document's map form, what JSON decodes to: string keys,
+  # and strings, numbers, booleans, `nil`, lists and maps of those. Any other term is a
+  # value built in Elixir, `check/2`'s to judge, refused here at its path.
+  defp map_form(text, _path) when is_binary(text), do: []
+  defp map_form(n, _path) when is_number(n) or is_boolean(n) or is_nil(n), do: []
+
+  defp map_form(list, path) when is_list(list) do
+    if proper?(list),
+      do: list |> Enum.with_index() |> Enum.flat_map(fn {v, i} -> map_form(v, path ++ [i]) end),
+      else: [{path, {:type, :map_form}}]
+  end
+
+  defp map_form(%{} = map, path) when not is_struct(map) do
+    Enum.flat_map(map, fn
+      {k, v} when is_binary(k) -> map_form(v, path ++ [k])
+      {k, _v} -> [{path ++ [k], {:type, :map_form}}]
+    end)
+  end
+
+  defp map_form(_other, path), do: [{path, {:type, :map_form}}]
+
+  defp proper?([]), do: true
+  defp proper?([_ | tail]), do: proper?(tail)
+  defp proper?(_improper), do: false
 
   defp split_limits(limits) when is_list(limits) or is_map(limits) do
     limits = Enum.to_list(limits)
@@ -246,6 +272,30 @@ defmodule Macaw.Frame.Document do
     end
   end
 
+  # -- the contract and the facts (§7.3) --------------------------------------------------------
+
+  @doc """
+  A design's contract (§7.3): `%{slot => %{field => [key, …]}}`, each slot's `requires`
+  and every attribute a fact of it reads, keys in `Macaw.Frame.Fact.keys/0` order.
+  """
+  @spec contract(term()) :: %{String.t() => %{String.t() => [atom()]}}
+  def contract(design), do: Macaw.Frame.Document.Facts.contract(Migration.canonical(design))
+
+  @doc """
+  The type check of a design's bindings against its slots' schemas (§7.3): a field read
+  through a scale its schema type cannot take is `{:invalid_for, type}` at the channel.
+  """
+  @spec check_types(term(), term()) :: :ok | {:error, [fault(), ...]}
+  def check_types(design, schemas),
+    do: Macaw.Frame.Document.Types.check_types(Migration.canonical(design), schemas)
+
+  @doc """
+  The variables a fragment or a stack still demands (§15.2), each with its uses, its
+  parameter declaration and the types expected where it stands.
+  """
+  @spec free_vars(term()) :: [map()]
+  defdelegate free_vars(fragment), to: Macaw.Frame.Document.FreeVars
+
   # -- composition (§8) -----------------------------------------------------------------------
 
   @doc """
@@ -287,6 +337,54 @@ defmodule Macaw.Frame.Document do
 
   defp canonical_layer({name, fragment}), do: {name, Migration.canonical(fragment)}
   defp canonical_layer(fragment), do: Migration.canonical(fragment)
+
+  @doc """
+  A composite flattened through `fetch` (§16.4): `Macaw.Layers.Composite.flatten/3` with
+  this type, `{:ok, design, %{missing: [...], keyless: [...]}}`, a missing reference
+  masked at its site and reported, or `{:error, {:cycle, chain}}`. A fragment that is no
+  composite flattens to itself, canonical.
+  """
+  @spec flatten(term(), term()) ::
+          {:ok, design(), %{missing: list(), keyless: list()}}
+          | {:error, {:cycle, list()} | [fault(), ...]}
+  def flatten(fragment, fetch)
+      when is_map(fragment) and not is_struct(fragment) and is_function(fetch, 1) do
+    Macaw.Layers.Composite.flatten(__MODULE__, canonical_fragment(fragment), fn id ->
+      case fetch.(id) do
+        {:ok, body} when is_map(body) -> {:ok, canonical_fragment(body)}
+        _missing -> :error
+      end
+    end)
+  end
+
+  def flatten(fragment, fetch) do
+    faults =
+      if(is_map(fragment) and not is_struct(fragment),
+        do: [],
+        else: [{[:fragment], {:type, :fragment}}]
+      ) ++
+        if is_function(fetch, 1), do: [], else: [{[:fetch], {:type, :function}}]
+
+    {:error, faults}
+  end
+
+  # A composite's sites read in their canonical shape, each site's local as the fragment
+  # it is; any other fragment canonical as a design.
+  defp canonical_fragment(%{composite: %{uses: uses} = composite} = fragment)
+       when map_size(fragment) == 1 and is_list(uses) do
+    uses =
+      Enum.map(uses, fn
+        %Macaw.Layers.Use{local: local} = use when is_map(local) ->
+          %{use | local: canonical_fragment(local)}
+
+        other ->
+          other
+      end)
+
+    %{composite: %{composite | uses: uses}}
+  end
+
+  defp canonical_fragment(fragment), do: Migration.canonical(fragment)
 
   # -- Macaw.Layers.Version ------------------------------------------------------------------
 
@@ -509,6 +607,36 @@ defmodule Macaw.Frame.Document do
   @impl Macaw.Layers.Fragment
   @spec under(term(), term(), term()) :: term()
   defdelegate under(kind, lower, higher), to: Parts
+
+  @doc """
+  A site's contribution with its composite's `defaults` under what it places, the
+  composite's farther and each node's nearer (§8.4, D-174).
+  """
+  @impl Macaw.Layers.Fragment
+  @spec scope(term(), term(), term()) :: term()
+  defdelegate scope(composite, contribution, key), to: Macaw.Frame.Document.Composite
+
+  @doc """
+  A keyed whole-design contribution placed under its key (§8.4, §16.4): its frames as the
+  key, its layers and labels retargeted, their ids prefixed by the key.
+  """
+  @impl Macaw.Layers.Fragment
+  @spec place_whole(term(), term()) :: {:ok, map()}
+  def place_whole(contribution, key),
+    do: Macaw.Frame.Document.Composite.place_whole(contribution, Names.name(key))
+
+  @doc """
+  The ids left at reference sites resolved through the fetch (§8.4, D-103): a style
+  inlined, a scale or slot declared under a synthesized key, a missing one reported.
+  """
+  @impl Macaw.Layers.Fragment
+  @spec inline(term(), term()) :: {map(), [{term(), list()}]}
+  defdelegate inline(design, fetch), to: Macaw.Frame.Document.Composite
+
+  @doc "A whole design as inline sites, one kind each, keyed where the design keyed them (§8.4)."
+  @impl Macaw.Layers.Fragment
+  @spec decompose(term()) :: [Macaw.Layers.Use.t()]
+  defdelegate decompose(design), to: Macaw.Frame.Document.Composite
 
   # -- Macaw.Layers.Form ---------------------------------------------------------------------
 
