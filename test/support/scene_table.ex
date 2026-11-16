@@ -31,7 +31,11 @@ defmodule Macaw.Frame.Test.SceneTable do
       {SVG, :style_to_attrs, [{%{}, {:map, []}}]},
       {SVG, :points, [{[{0, 0}], {:points, []}}]},
       {SVG, :blend_class, [{:multiply, :any}]},
-      {SVG, :effect_id, [{:shadow, :any}, {3, :any}, {nil, :any}, {nil, :any}]}
+      {SVG, :effect_id, [{:shadow, :any}, {3, :any}, {nil, :any}, {nil, :any}]},
+      {Macaw.Draw.Render.Motion, :sheet, [{[], {:list, []}}]},
+      {Macaw.Draw.Render.Motion, :classes, [{%{}, {:map, []}}]},
+      {Macaw.Draw.Render.Motion, :class, [{{:enter, %{}}, {:part, []}}]},
+      {Macaw.Draw.Render.Motion, :identifier?, [{"a", :any}]}
     ]
   end
 
@@ -201,6 +205,13 @@ defmodule Macaw.Frame.Test.SceneTable do
       StreamData.filter(
         Generators.any(),
         &(not (is_list(&1) or is_struct(&1, Element) or is_struct(&1, Path)))
+      )
+
+  def wrong(:part),
+    do:
+      StreamData.filter(
+        Generators.any(),
+        &(not match?({kind, _} when kind in [:transition, :animation, :enter], &1))
       )
 
   def wrong(_kind), do: nil

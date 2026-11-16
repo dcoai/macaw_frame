@@ -388,12 +388,15 @@ defmodule Macaw.Draw.Render.SVG do
   defp transform_faults(%Element{transform: other}), do: [{:bad_transform, other}]
 
   defp written(%Element{type: type} = node, path, inherited, ctx) do
+    {node, moved, wrappers, motion_faults} = motion(node, ctx)
     within = if type == :group, do: within(inherited, node.style), else: inherited
+    below = ctx |> Map.delete(:clip) |> Map.delete(:moving)
+    below = if moved == [], do: below, else: Map.put(below, :moving, moved)
 
     {children, faults} =
       node.children
       |> Enum.with_index()
-      |> Enum.map(fn {child, i} -> tree(child, path ++ [i], within, Map.delete(ctx, :clip)) end)
+      |> Enum.map(fn {child, i} -> tree(child, path ++ [i], within, below) end)
       |> Enum.unzip()
 
     tag = %Tag{
@@ -403,7 +406,73 @@ defmodule Macaw.Draw.Render.SVG do
       content: node.content
     }
 
-    {[tag], List.flatten(faults)}
+    wrapped = Enum.reduce(wrappers, tag, &%Tag{tag: :g, attrs: %{class: &1}, children: [&2]})
+    {[wrapped], Enum.map(motion_faults, &{path, &1}) ++ List.flatten(faults)}
+  end
+
+  # A node's motion as SVG writes it (spec/10 §3.3, §5): in `:css` resolution its
+  # transition's class on itself, its fill and stroke as `oklch()` where the nearest
+  # transition moves them, its animation and its enter as wrapper groups (the enter
+  # outermost), and `data-mw-exit` on a node that names its identity; in `:literal`
+  # resolution nothing, the node drawn in its end state. Answers the node, the color keys
+  # its children's transition moves, the wrapper classes innermost first, and its faults.
+  defp motion(%Element{} = node, %{resolve: :literal}), do: {node, [], [], []}
+
+  # The common case, a node that moves nothing under nothing that moves, costs one look.
+  defp motion(%Element{style: style} = node, ctx)
+       when not is_map_key(ctx, :moving) and not is_map_key(style, :transition) and
+              not is_map_key(style, :animation) and not is_map_key(style, :enter) and
+              not is_map_key(style, :exit),
+       do: {node, [], [], []}
+
+  defp motion(%Element{style: style} = node, ctx) do
+    inherited = Map.get(ctx, :moving, [])
+    transition = Map.get(style, :transition)
+
+    {style, moving} =
+      case transition do
+        [_ | _] ->
+          class = Macaw.Draw.Render.Motion.class({:transition, transition})
+          moved = for {key, _d, _e} <- transition, key in [:fill, :stroke], do: key
+          {add_class(style, class), moved}
+
+        _none ->
+          {style, inherited}
+      end
+
+    style =
+      Enum.reduce(moving, style, fn key, acc ->
+        if Map.has_key?(acc, key),
+          do: Map.update!(acc, key, &Macaw.Draw.IR.Motion.oklch/1),
+          else: acc
+      end)
+
+    {node, faults} = exiting(%{node | style: style}, Map.get(style, :exit))
+
+    wrappers =
+      for kind <- [:animation, :enter],
+          value = Map.get(style, kind),
+          value != nil,
+          do: Macaw.Draw.Render.Motion.class({kind, value})
+
+    {node, moving, wrappers, faults}
+  end
+
+  defp exiting(%Element{attrs: %{"data-mw-id" => _}} = node, %{} = exit) do
+    case Macaw.Draw.IR.Motion.exit_attribute(exit, node) do
+      text when is_binary(text) -> {Element.put_attr(node, "data-mw-exit", text), []}
+      {:error, _faults} -> {node, [{:bad_option, :exit, exit}]}
+    end
+  end
+
+  defp exiting(node, _exit), do: {node, []}
+
+  defp add_class(style, class) do
+    case Map.get(style, :class) do
+      nil -> Map.put(style, :class, class)
+      own when is_list(own) -> Map.put(style, :class, own ++ [class])
+      own -> Map.put(style, :class, "#{own} #{class}")
+    end
   end
 
   # A node's attributes as written: geometry, style and the derived attributes, by type.
