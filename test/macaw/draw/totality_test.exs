@@ -140,6 +140,17 @@ defmodule Macaw.Draw.TotalityTest do
         {Path, :horizontal_to, [{Path.new(), {:path, []}}, {0, {:number, [1]}}]},
         {Path, :vertical_to, [{Path.new(), {:path, []}}, {0, {:number, [1]}}]},
         {Path, :close, [{Path.new(), {:path, []}}]},
+        {Path, :arc_to,
+         [
+           {Path.new(), {:path, []}},
+           {1, {:number, [1]}},
+           {1, {:number, [2]}},
+           {0, {:number, [3]}},
+           {1, {:flag, [4]}},
+           {1, {:flag, [5]}},
+           {0, {:number, [6]}},
+           {0, {:number, [7]}}
+         ]},
         {Path, :to_string, [{Path.new(), {:path, []}}]},
         {Path, :format_number, [{1, :any}]},
         {Transform, :translate, [{0, {:number, []}}, {0, {:number, [1]}}]},
@@ -165,8 +176,10 @@ defmodule Macaw.Draw.TotalityTest do
   end
 
   defp geo do
-    alias Macaw.Draw.Geo.Projection
+    alias Macaw.Draw.Geo.{Graticule, Projection}
     {:ok, p} = Projection.new()
+    {:ok, g} = Macaw.Draw.Geo.Path.new(projection: p)
+    {:ok, grat} = Graticule.new()
 
     [
       {Projection, :new, [{:mercator, :any}]},
@@ -196,6 +209,29 @@ defmodule Macaw.Draw.TotalityTest do
          {[], {:list, [2]}},
          {[], {:options, [3]}}
        ]}
+    ] ++ geo_paths(g, p, grat)
+  end
+
+  defp geo_paths(g, p, grat) do
+    alias Macaw.Draw.Geo.{Circle, Graticule, Path}
+
+    [
+      {Path, :new, [{[], {:options, []}}]},
+      {Path, :path, [{g, {:geo_path, []}}, {%{}, :any}]},
+      {Path, :path_and_centroid, [{g, {:geo_path, []}}, {%{}, :any}]},
+      {Path, :area, [{g, {:geo_path, []}}, {%{}, :any}]},
+      {Path, :bounds, [{g, {:geo_path, []}}, {%{}, :any}]},
+      {Path, :centroid, [{g, {:geo_path, []}}, {%{}, :any}]},
+      {Path, :positions, [{%{}, :any}]},
+      {Path, :check, [{%{}, :any}]},
+      {Path, :project_points,
+       [{p, {:projection_or_nil, []}}, {[], {:list, [1]}}, {[], {:list, [2]}}]},
+      {Path, :project_geometries, [{p, {:projection_or_nil, []}}, {[], {:list, [1]}}]},
+      {Circle, :polygon, [{[], {:options, []}}]},
+      {Graticule, :new, [{[], {:options, []}}]},
+      {Graticule, :lines, [{grat, {:graticule, []}}]},
+      {Graticule, :multi_line, [{grat, {:graticule, []}}]},
+      {Graticule, :outline, [{grat, {:graticule, []}}]}
     ]
   end
 
@@ -247,6 +283,10 @@ defmodule Macaw.Draw.TotalityTest do
 
   defp wrong(:path), do: Generators.any()
   defp wrong(:projection), do: Generators.any()
+  defp wrong(:geo_path), do: Generators.any()
+  defp wrong(:flag), do: StreamData.filter(Generators.any(), &(&1 not in [0, 1]))
+  defp wrong(:graticule), do: Generators.any()
+  defp wrong(:projection_or_nil), do: StreamData.filter(Generators.any(), &(not is_nil(&1)))
   defp wrong(:extent), do: Generators.any()
   defp wrong(:clip), do: StreamData.filter(Generators.any(), &(not (is_number(&1) or is_nil(&1))))
   defp wrong(:element), do: Generators.any()

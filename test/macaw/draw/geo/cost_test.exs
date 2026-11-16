@@ -4,7 +4,7 @@ defmodule Macaw.Draw.Geo.CostTest do
   # (spec/12 §1.2).
   use ExUnit.Case, async: true
 
-  alias Macaw.Draw.Geo.Projection
+  alias Macaw.Draw.Geo.{Path, Projection}
   alias Macaw.Frame.Test.Work
 
   @moduletag :gate
@@ -33,6 +33,32 @@ defmodule Macaw.Draw.Geo.CostTest do
         end)
 
       {measured, pin} = @project_pins[@type_]
+      assert count <= pin, "#{count} over the pin #{pin} (measured #{measured})"
+    end
+  end
+
+  # Natural Earth's 1:110m land (ne_110m_land v5.1.2, 127 polygons, 5,143 positions), copied
+  # from visualize's examples/priv/geo/: the world fixture of spec/12 §8.
+  @world "test/support/fixtures/geo/ne_110m_land.geojson" |> File.read!() |> JSON.decode!()
+
+  # {measured, pinned}: the world's path at 700 × 450, measured on 2026-11-16
+  # (macaw_frame#22).
+  @world_pins %{equal_earth: {431_764, 474_941}, orthographic: {557_852, 613_638}}
+
+  defp world_projection(:equal_earth),
+    do: Projection.new(:equal_earth, scale: 136, translate: {350, 225})
+
+  defp world_projection(:orthographic),
+    do: Projection.new(:orthographic, scale: 220, translate: {350, 225}, rotate: {-30, -20})
+
+  for type <- [:equal_earth, :orthographic] do
+    @type_ type
+    test "the world's geo path at 700 x 450 on #{type} counts within its pin" do
+      {:ok, p} = world_projection(@type_)
+      {:ok, g} = Path.new(projection: p)
+      {count, path} = Work.gate(fn -> Path.path(g, @world) end)
+      assert length(path.commands) > 3_000
+      {measured, pin} = @world_pins[@type_]
       assert count <= pin, "#{count} over the pin #{pin} (measured #{measured})"
     end
   end

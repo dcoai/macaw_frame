@@ -5,7 +5,8 @@ defmodule Macaw.Draw.IR.Path do
   This is the core the axes need, copied from visualize's `Visualize.IR.Path`: the absolute
   moves and lines, closing, and `to_string/1`; the curves, arcs, relative commands and
   transforms join it with the rest of the scene (proposal #7). A command is a tuple:
-  `{:M, x, y}`, `{:L, x, y}`, `{:H, x}`, `{:V, y}` or `:Z`.
+  `{:M, x, y}`, `{:L, x, y}`, `{:H, x}`, `{:V, y}`, the elliptical arc
+  `{:A, rx, ry, rotation, large_arc, sweep, x, y}` (a geo path's point, spec/09 §4.2) or `:Z`.
 
       iex> alias Macaw.Draw.IR.Path
       iex> Path.new() |> Path.move_to(10, 20) |> Path.line_to(100, 200.5) |> Path.to_string()
@@ -24,6 +25,7 @@ defmodule Macaw.Draw.IR.Path do
           | {:L, number(), number()}
           | {:H, number()}
           | {:V, number()}
+          | {:A, number(), number(), number(), 0 | 1, 0 | 1, number(), number()}
           | :Z
 
   @type t :: %__MODULE__{commands: [command()]}
@@ -62,6 +64,31 @@ defmodule Macaw.Draw.IR.Path do
   def vertical_to(%__MODULE__{} = path, y) when is_number(y), do: push(path, {:V, y})
   def vertical_to(path, y), do: Check.types([{path, {:struct, __MODULE__, :path}}, {y, :number}])
 
+  @doc """
+  An elliptical arc to `(x, y)` with radii `rx`, `ry`, the ellipse turned `rotation`
+  degrees, and the SVG `large_arc` and `sweep` flags, each 0 or 1 (visualize's
+  `Visualize.IR.Path.arc_to/8`).
+  """
+  @spec arc_to(t(), number(), number(), number(), 0 | 1, 0 | 1, number(), number()) ::
+          t() | error
+  def arc_to(%__MODULE__{} = path, rx, ry, rotation, large_arc, sweep, x, y)
+      when is_number(rx) and is_number(ry) and is_number(rotation) and large_arc in [0, 1] and
+             sweep in [0, 1] and is_number(x) and is_number(y),
+      do: push(path, {:A, rx, ry, rotation, large_arc, sweep, x, y})
+
+  def arc_to(path, rx, ry, rotation, large_arc, sweep, x, y) do
+    Check.types([
+      {path, {:struct, __MODULE__, :path}},
+      {rx, :number},
+      {ry, :number},
+      {rotation, :number},
+      {large_arc, :flag},
+      {sweep, :flag},
+      {x, :number},
+      {y, :number}
+    ])
+  end
+
   @doc "Closes the current subpath."
   @spec close(t()) :: t() | error
   def close(%__MODULE__{} = path), do: push(path, :Z)
@@ -81,6 +108,26 @@ defmodule Macaw.Draw.IR.Path do
   defp command({:L, x, y}), do: ["L", format_number(x), ",", format_number(y)]
   defp command({:H, x}), do: ["H", format_number(x)]
   defp command({:V, y}), do: ["V", format_number(y)]
+
+  defp command({:A, rx, ry, rotation, large, sweep, x, y}) do
+    [
+      "A",
+      format_number(rx),
+      ",",
+      format_number(ry),
+      ",",
+      format_number(rotation),
+      ",",
+      format_number(large),
+      ",",
+      format_number(sweep),
+      ",",
+      format_number(x),
+      ",",
+      format_number(y)
+    ]
+  end
+
   defp command(:Z), do: "Z"
   defp command(_other), do: []
 
