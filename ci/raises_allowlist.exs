@@ -370,5 +370,17 @@
     class: :compile,
     reason:
       "a defgenerator head without the context parameter is the host's bad code, refused while it compiles (spec/07 §25.2)"
+  },
+  %{
+    at: {Macaw.Draw.Render.Raster, :run, 5},
+    class: :invariant,
+    reason:
+      "the render's own process ended with a defect: its exit reaches the caller as a crash, never a hang (spec/10 §9.5)"
+  },
+  %{
+    at: {Macaw.Draw.Render.Raster, :collect, 4},
+    class: :invariant,
+    reason:
+      "the caller died: the render's process, linked and trapping exits, ends with it and its port closes (spec/10 §9.5)"
   }
 ]

@@ -10,7 +10,8 @@
     "spec/06-draw-scales.md",
     "spec/07-draw-shapes.md",
     "spec/08-draw-layouts.md",
-    "spec/09-draw-geo.md"
+    "spec/09-draw-geo.md",
+    "spec/10-rendering.md"
   ],
   heading_ids: ~r/\{#(?<id>[a-z0-9-]+)\}\s*$/,
   tests: ["test/**/*_test.exs"],
@@ -19,14 +20,14 @@
   classes: [
     {"type", "types document the functions' contracts, which carry the relation"},
     {"index", "a namespace's root module: documentation that maps the library, no behavior"},
-    {"scene-core",
-     "the scene IR core the axis draws into (spec/10 §1); traced when spec/10 joins the sources with #7"}
+    {"benchmark",
+     "the benchmark harness core of spec/12 §6, deferred to the first scene by #16; traced when spec/12 joins the sources"}
   ],
   rules: [
     %{class: "type", kinds: [:type]},
     %{class: "index", kinds: [:module], name: ~r/\AMacaw\.(Draw|Frame)\z/},
-    %{class: "scene-core", kinds: [:module], name: ~r/\AMacaw\.Draw\.(IR\.|Render\z)/},
-    %{class: "scene-core", kinds: [:function], parent: ~r/\AMacaw\.Draw\.(IR\.|Render\z)/}
+    %{class: "benchmark", kinds: [:module], name: ~r/\AMacaw\.Frame\.Benchmark\z/},
+    %{class: "benchmark", kinds: [:function], parent: ~r/\AMacaw\.Frame\.Benchmark\z/}
   ],
   issues: [
     command: ["glab", "issue", "view", "{n}", "--repo", "{project}", "-F", "json"],

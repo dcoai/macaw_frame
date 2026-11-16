@@ -112,6 +112,7 @@ defmodule Macaw.Draw.Render.SVGTest do
   # rendering-scene-types
   @tag verifies: [
          "spec/10-rendering.md#rendering-scene-types",
+         "spec/10-rendering.md#rendering-targets-list",
          "spec/10-rendering.md#rendering-scene-nodes"
        ]
   test "every node type and style key of this section builds through its constructor, and a scene built of all of them renders on every target without a fault",

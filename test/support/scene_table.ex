@@ -35,7 +35,12 @@ defmodule Macaw.Frame.Test.SceneTable do
       {Macaw.Draw.Render.Motion, :sheet, [{[], {:list, []}}]},
       {Macaw.Draw.Render.Motion, :classes, [{%{}, {:map, []}}]},
       {Macaw.Draw.Render.Motion, :class, [{{:enter, %{}}, {:part, []}}]},
-      {Macaw.Draw.Render.Motion, :identifier?, [{"a", :any}]}
+      {Macaw.Draw.Render.Motion, :identifier?, [{"a", :any}]},
+      {Macaw.Draw.Render.Fonts, :new, [{[], {:list, []}}]},
+      {Macaw.Draw.Render.Fonts, :faults, [{Macaw.Draw.Render.Fonts.default(), :any}]},
+      {Macaw.Draw.Render.Fonts, :flags, [{Macaw.Draw.Render.Fonts.default(), {:fonts, []}}]},
+      {Macaw.Draw.Render.Raster, :to_png, [{"<svg/>", :any}, {[], :any}]},
+      {Macaw.Draw.Render.Raster, :to_png, [{"<svg/>", :any}, {[], :any}, {false, :any}]}
     ]
   end
 
@@ -213,6 +218,9 @@ defmodule Macaw.Frame.Test.SceneTable do
         Generators.any(),
         &(not match?({kind, _} when kind in [:transition, :animation, :enter], &1))
       )
+
+  def wrong(:fonts),
+    do: StreamData.filter(Generators.any(), &(not is_struct(&1, Macaw.Draw.Render.Fonts)))
 
   def wrong(_kind), do: nil
 
