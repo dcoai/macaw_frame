@@ -28,7 +28,6 @@ defmodule Macaw.Frame.Text do
 
   @fact_keys Vocabulary.table(Fact.keys())
   @word ~r/\A[a-zA-Z_][a-zA-Z0-9_]*\z/
-  @per_char 0.6
 
   @typedoc "One part of a text: a string, a variable, a datum's field, or a schema's fact."
   @type part :: String.t() | Var.t() | {:field, String.t()} | Fact.t()
@@ -120,27 +119,14 @@ defmodule Macaw.Frame.Text do
   def lines(_other), do: [[]]
 
   @doc """
-  The estimated width of a text at a font size, 0.6 × the size a character (spec/07 §20):
-  the one estimate the library makes, which layout and the raster target share. It is
-  `Macaw.Draw.Text.width/2`'s rule, read here until `Macaw.Draw.Text` lands with
-  proposal #4. A non-string or a size that is no number is `{:error, faults}`.
+  The estimated width of a text at a font size: `Macaw.Draw.Text.width/2`, the one
+  estimate the library makes, which layout and the raster target share (spec/07 §20).
 
       iex> Macaw.Frame.Text.width("Wednesday", 11)
       59.4
-      iex> Macaw.Frame.Text.width("", 11)
-      0.0
   """
   @spec width(term(), term()) :: float() | {:error, [Macaw.Layers.Fault.t(), ...]}
-  def width(text, size) when is_binary(text) and is_number(size),
-    do: Float.round(@per_char * size * String.length(text), 10)
-
-  def width(text, size) do
-    faults =
-      if(is_binary(text), do: [], else: [{[:text], {:type, :string}}]) ++
-        if is_number(size), do: [], else: [{[:size], {:type, :number}}]
-
-    {:error, faults}
-  end
+  defdelegate width(text, size), to: Macaw.Draw.Text
 
   # -- reading ----------------------------------------------------------------------------
 

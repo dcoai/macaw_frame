@@ -16,7 +16,9 @@ defmodule Macaw.Frame.Document.Validator do
 
   Options: `profile:` (`:roles`, or `:open` to allow literal colors, §1.6), `layers:` and
   `models:` (the registries a Frame passes, `%{name => module}`; without one a kind's or
-  a model's name is not looked up), `generators:`.
+  a model's name is not looked up), `generators:` (the host's generator modules, handed to
+  `Macaw.Draw.Generators.registry/1`, or a registry it built; its faults are the read's,
+  at `[:generators | path]`; without it a generator's name is not looked up, §3.13).
 
       iex> Macaw.Frame.Document.Validator.validate(%{})
       {:error, [{[:frames], :required}]}
@@ -25,7 +27,7 @@ defmodule Macaw.Frame.Document.Validator do
   """
 
   alias Macaw.Frame.Document.{Migration, Schema}
-  alias Macaw.Frame.Document.Validator.{Context, Cycles, Domain, Held, Kinds, Types}
+  alias Macaw.Frame.Document.Validator.{Context, Cycles, Domain, Generators, Held, Kinds, Types}
   alias Macaw.Layers.{Fault, Names, Var}
 
   @style_kinds [:style, :defaults, :kind_defaults, :paint, :stroke, :font, :text_layout] ++
@@ -40,11 +42,14 @@ defmodule Macaw.Frame.Document.Validator do
 
   def validate(design, opts) when is_map(design) and not is_struct(design) and is_list(opts) do
     design = Migration.canonical(design)
-    ctx = Context.design(design, opts)
 
-    case node(:design, design, [], ctx) ++ Cycles.faults(design) ++ Domain.faults(design, ctx) do
-      [] -> :ok
-      faults -> {:error, Fault.sort(Enum.uniq(faults))}
+    with {:ok, opts} <- Generators.registry(opts) do
+      ctx = Context.design(design, opts)
+
+      case node(:design, design, [], ctx) ++ Cycles.faults(design) ++ Domain.faults(design, ctx) do
+        [] -> :ok
+        faults -> {:error, Fault.sort(Enum.uniq(faults))}
+      end
     end
   end
 

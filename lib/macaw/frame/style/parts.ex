@@ -164,4 +164,122 @@ defmodule Macaw.Frame.Style.Parts do
       do: Map.take(lower, Map.get(@kept, kind, []))
 
   def under(_kind, lower, _higher), do: lower
+
+  # -- projection (§3.4) ----------------------------------------------------------------------
+
+  @weights %{light: 300, normal: 400, medium: 500, bold: 700}
+
+  @doc """
+  A style node's parts projected onto the flat element keys the drawing layer reads
+  (§3.4): `fill`, `fill_opacity`, `stroke`, `stroke_width`, `stroke_dasharray`,
+  `stroke_linejoin`, `stroke_linecap`, `stroke_opacity`, `font_family`, `font_size`,
+  `font_weight`, `font_style`, `line_height`, `text_anchor`, `opacity`, `blend`, `effect`
+  with `effect_radius`, `effect_offset` and `effect_color`, `vector_effect` and `class`.
+  `curve`, `marker`, a stroke's `placement`, the text layout and the motion parts reach
+  the generator and the placement, never an element, and stay under their own keys. A
+  gradient or a hatch written in place is the fill or stroke `{:paint, node}`.
+
+      iex> Macaw.Frame.Style.Parts.project(%{fill: %{type: :solid, color: {:color, "bad"}, opacity: 0.5},
+      ...>   font: %{weight: :bold}, curve: %{type: :step}})
+      %{fill: {:color, "bad"}, fill_opacity: 0.5, font_weight: 700, curve: %{type: :step}}
+  """
+  @spec project(term()) :: map()
+  def project(node) when is_map(node) and not is_struct(node) do
+    node |> normalize() |> Enum.reduce(%{}, fn {key, value}, acc -> project(acc, key, value) end)
+  end
+
+  def project(_node), do: %{}
+
+  defp project(acc, key, %{} = paint) when key in @paints and not is_struct(paint) do
+    acc
+    |> paint(key, paint)
+    |> put(:"#{key}_opacity", Map.get(paint, :opacity))
+    |> stroke_line(key, paint)
+  end
+
+  defp project(acc, :font, %{} = font) when not is_struct(font) do
+    acc
+    |> put(:font_family, Map.get(font, :family))
+    |> put(:font_size, Map.get(font, :size))
+    |> put(:font_weight, Map.get(@weights, Map.get(font, :weight), Map.get(font, :weight)))
+    |> put(:font_style, Map.get(font, :style))
+    |> put(:line_height, Map.get(font, :line_height))
+  end
+
+  defp project(acc, :text, %{} = text) when not is_struct(text) do
+    acc
+    |> put(:text_anchor, Map.get(text, :anchor))
+    |> put(:text, Map.delete(text, :anchor), map_size(Map.delete(text, :anchor)) > 0)
+  end
+
+  defp project(acc, :effect, %{} = effect) when not is_struct(effect) do
+    acc
+    |> put(:effect, Map.get(effect, :type))
+    |> put(:effect_radius, Map.get(effect, :radius))
+    |> put(:effect_offset, Map.get(effect, :offset))
+    |> put(:effect_color, Map.get(effect, :color))
+  end
+
+  defp project(acc, key, value), do: Map.put(acc, key, value)
+
+  defp paint(acc, key, %{type: :solid} = paint), do: put(acc, key, Map.get(paint, :color))
+  defp paint(acc, key, %{type: :none}), do: Map.put(acc, key, :none)
+  defp paint(acc, key, %{type: :paint, name: name}), do: Map.put(acc, key, {:paint, name})
+
+  defp paint(acc, key, %{type: type} = paint) when type in [:linear, :radial, :hatch],
+    do: Map.put(acc, key, {:paint, Map.drop(paint, [:opacity | stroke_keys()])})
+
+  # A partial paint with no type keeps what it says: its color, else nothing.
+  defp paint(acc, key, paint), do: put(acc, key, Map.get(paint, :color))
+
+  defp stroke_line(acc, :stroke, stroke) do
+    acc
+    |> put(:stroke_width, Map.get(stroke, :width))
+    |> put(:stroke_dasharray, Map.get(stroke, :dash))
+    |> put(:stroke_linejoin, Map.get(stroke, :join))
+    |> put(:stroke_linecap, Map.get(stroke, :cap))
+    |> put(:placement, Map.get(stroke, :placement))
+    |> put(:vector_effect, if(Map.get(stroke, :non_scaling) == true, do: "non-scaling-stroke"))
+  end
+
+  defp stroke_line(acc, :fill, _paint), do: acc
+
+  defp stroke_keys, do: [:width, :dash, :join, :cap, :placement, :non_scaling]
+
+  defp put(acc, _key, nil), do: acc
+  defp put(acc, key, value), do: Map.put(acc, key, value)
+  defp put(acc, key, value, true), do: Map.put(acc, key, value)
+  defp put(acc, _key, _value, false), do: acc
+
+  @doc """
+  A projected style without the parts a layer kind does not draw (§3.8; 04-layer-kinds
+  §1.7.3): `parts` the kind's `parts/0`, any of `:fill`, `:stroke`, `:marker`, `:font`,
+  `:text`. A part a style sets that the kind does not draw is ignored, never a fault.
+
+      iex> Macaw.Frame.Style.Parts.drawn(%{fill: {:color, "a"}, fill_opacity: 1, stroke: {:color, "b"}}, [:stroke])
+      %{stroke: {:color, "b"}}
+  """
+  @spec drawn(term(), term()) :: map()
+  def drawn(style, parts) when is_map(style) and is_list(parts) do
+    Map.reject(style, fn {key, _value} -> part_of(key) not in [nil | parts] end)
+  end
+
+  def drawn(style, _parts) when is_map(style), do: style
+  def drawn(_style, _parts), do: %{}
+
+  defp part_of(key) when key in [:fill, :fill_opacity], do: :fill
+
+  defp part_of(key)
+       when key in [:stroke, :stroke_width, :stroke_dasharray, :stroke_linejoin, :stroke_linecap] or
+              key in [:stroke_opacity, :placement, :vector_effect],
+       do: :stroke
+
+  defp part_of(:marker), do: :marker
+
+  defp part_of(key)
+       when key in [:font_family, :font_size, :font_weight, :font_style, :line_height],
+       do: :font
+
+  defp part_of(key) when key in [:text_anchor, :text], do: :text
+  defp part_of(_key), do: nil
 end

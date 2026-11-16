@@ -62,8 +62,9 @@ defmodule Macaw.Frame.Document.Validator.Types do
   def check(:field_ref, {:field, f}, path, ctx) when is_binary(f) and f != "",
     do: field(f, path, ctx)
 
-  def check(:generator, {:generate, n, args}, _path, _ctx) when is_binary(n) and is_list(args),
-    do: []
+  def check(:generator, {:generate, n, args} = call, path, ctx)
+      when is_binary(n) and is_list(args),
+      do: Macaw.Frame.Document.Validator.Generators.call(call, path, ctx)
 
   def check(:channel, v, _path, _ctx) when is_number(v), do: []
   def check(:channel, v, path, ctx) when is_binary(v) and v != "", do: field(v, path, ctx)
