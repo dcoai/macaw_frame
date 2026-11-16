@@ -65,7 +65,6 @@ defmodule Macaw.Draw.Scale.Check do
   def type?(v, :list), do: is_list(v)
   def type?(v, :count), do: is_number(v)
   def type?(v, :atom), do: is_atom(v)
-  def type?(v, :flag), do: v in [0, 1]
   def type?(v, :map), do: is_map(v)
   def type?(v, :string), do: is_binary(v)
   def type?(v, {:scale, module}), do: is_struct(v, module)

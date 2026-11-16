@@ -122,7 +122,6 @@ defmodule Macaw.Draw.Geo.PathTest do
   # geo-clip-pieces
   @tag verifies: [
          "spec/09-draw-geo.md#geo-clip-pieces",
-         "spec/09-draw-geo.md#geo-clip",
          "spec/09-draw-geo.md#geo-clip-antimeridian",
          "spec/09-draw-geo.md#geo-clip-circle"
        ]
@@ -286,7 +285,6 @@ defmodule Macaw.Draw.Geo.PathTest do
   # geo-path-draw-rule
   @tag verifies: [
          "spec/09-draw-geo.md#geo-path-draw-rule",
-         "spec/09-draw-geo.md#geo-path",
          "spec/09-draw-geo.md#geo-path-input",
          "spec/09-draw-geo.md#geo-path-draw",
          "spec/09-draw-geo.md#geo-path-measures"
@@ -442,7 +440,6 @@ defmodule Macaw.Draw.Geo.PathTest do
   # geo-graticule-rule
   @tag verifies: [
          "spec/09-draw-geo.md#geo-graticule-rule",
-         "spec/09-draw-geo.md#geo-graticule",
          "spec/09-draw-geo.md#geo-graticule-options",
          "spec/09-draw-geo.md#geo-graticule-lines"
        ]

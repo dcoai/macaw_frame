@@ -84,7 +84,7 @@ defmodule Macaw.Draw.Geo.ProjectionTest do
     assert covered == Projection.types() |> Enum.map(&Atom.to_string/1) |> Enum.sort()
   end
 
-  @tag verifies: ["spec/09-draw-geo.md#geo-projections"]
+  @tag verifies: ["spec/09-draw-geo.md#geo-projection-types"]
   test "family/1 answers each type's internal family module and :error for anything else" do
     for type <- Projection.types(), do: assert({:ok, _module} = Projection.family(type))
     assert {:ok, Macaw.Draw.Geo.Projection.Azimuthal} = Projection.family(:orthographic)
@@ -281,6 +281,24 @@ defmodule Macaw.Draw.Geo.ProjectionTest do
 
     assert {:error, [{[:min_span], {:type, :non_negative_number}}]} =
              Projection.fit(m, [[0, 0], [1, 1]], points, min_span: -1)
+
+    # A slot of geometries is fitted as one of points: its positions at any depth.
+    geometries = %{
+      "type" => "FeatureCollection",
+      "features" => [
+        %{"type" => "Feature", "geometry" => %{"type" => "Point", "coordinates" => [-20, -10]}},
+        %{
+          "type" => "Feature",
+          "geometry" => %{"type" => "LineString", "coordinates" => [[30, 40], [0, 5], [nil, 3]]}
+        }
+      ]
+    }
+
+    assert Macaw.Draw.Geo.Path.positions(geometries) == points
+
+    assert Projection.fit(m, [[0, 0], [400, 200]], Macaw.Draw.Geo.Path.positions(geometries),
+             padding: 10
+           ) == fitted
 
     # fit_extent: the approximate fit.
     e = Projection.fit_extent(m, [[0, 0], [200, 100]], [[-10, -5], [10, 5]])

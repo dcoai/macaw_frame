@@ -77,16 +77,22 @@ defmodule Macaw.Draw.IR.Path do
       do: push(path, {:A, rx, ry, rotation, large_arc, sweep, x, y})
 
   def arc_to(path, rx, ry, rotation, large_arc, sweep, x, y) do
-    Check.types([
-      {path, {:struct, __MODULE__, :path}},
-      {rx, :number},
-      {ry, :number},
-      {rotation, :number},
-      {large_arc, :flag},
-      {sweep, :flag},
-      {x, :number},
-      {y, :number}
-    ])
+    checks = [
+      {is_struct(path, __MODULE__), :path},
+      {is_number(rx), :number},
+      {is_number(ry), :number},
+      {is_number(rotation), :number},
+      {large_arc in [0, 1], :flag},
+      {sweep in [0, 1], :flag},
+      {is_number(x), :number},
+      {is_number(y), :number}
+    ]
+
+    faults =
+      for {{false, type}, i} <- Enum.with_index(checks),
+          do: {if(i == 0, do: [], else: [i]), {:type, type}}
+
+    {:error, faults}
   end
 
   @doc "Closes the current subpath."

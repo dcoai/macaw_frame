@@ -45,7 +45,7 @@ defmodule Macaw.Draw.Geo.TilesTest do
   end
 
   # geo-tiles-aligned-rule
-  @tag verifies: ["spec/09-draw-geo.md#geo-tiles-aligned-rule", "spec/09-draw-geo.md#geo-tiles"]
+  @tag verifies: ["spec/09-draw-geo.md#geo-tiles-aligned-rule"]
   test "aligned is ok for a mercator with zero center latitude, tilt and roll, and names the type, the center or the rotation otherwise, in that order",
     do: aligned_is_ok_for_a_mercator_with_zero_c_case()
 
@@ -180,7 +180,6 @@ defmodule Macaw.Draw.Geo.TilesTest do
   # geo-viewport-box-rule
   @tag verifies: [
          "spec/09-draw-geo.md#geo-viewport-box-rule",
-         "spec/09-draw-geo.md#geo-viewport",
          "spec/09-draw-geo.md#geo-viewport-box"
        ]
   test "a tile-aligned view answers its exact box, every longitude past 360 degrees and a crossing box when west exceeds east; a sampled view inverts the 33 by 33 grid, keeps only round-tripping pixels, includes a pole in view with every longitude, covers its longitudes by the shortest arc (an equirectangular map at scale 800 rotated -170 on a 600 by 300 plot crosses the antimeridian, west about 169 and east about -149 before padding, visualize's doctest), answers every longitude when no gap exceeds 22.5 degrees, pads outward by one grid step, and is empty when nothing is in view; every answer satisfies macaw_data's box?/1",

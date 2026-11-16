@@ -232,7 +232,51 @@ defmodule Macaw.Draw.TotalityTest do
       {Graticule, :lines, [{grat, {:graticule, []}}]},
       {Graticule, :multi_line, [{grat, {:graticule, []}}]},
       {Graticule, :outline, [{grat, {:graticule, []}}]}
-    ] ++ geo_views(p)
+    ] ++ geo_views(p) ++ geometry()
+  end
+
+  defp geometry do
+    alias Macaw.Draw.Contour
+    alias Macaw.Draw.Contour.Density
+    alias Macaw.Draw.Geo.{Delaunay, Voronoi}
+
+    pts = [{0, 0}, {10, 0}, {0, 10}]
+    d = Delaunay.new(pts)
+    {:ok, v} = Voronoi.new(pts, {-5, -5, 15, 15})
+    {:ok, c} = Contour.new(size: {2, 2}, thresholds: [1])
+    {:ok, k} = Density.new()
+
+    [
+      {Delaunay, :new, [{pts, {:list, []}}]},
+      {Delaunay, :triangles, [{d, {:delaunay, []}}]},
+      {Delaunay, :points, [{d, {:delaunay, []}}]},
+      {Delaunay, :hull, [{d, {:delaunay, []}}]},
+      {Delaunay, :triangles_path, [{d, {:delaunay, []}}]},
+      {Delaunay, :hull_path, [{d, {:delaunay, []}}]},
+      {Delaunay, :find, [{d, {:delaunay, []}}, {{1, 1}, {:size, [1]}}]},
+      {Delaunay, :neighbors, [{d, {:delaunay, []}}, {0, {:int, [1]}}]},
+      {Delaunay, :columns, [{d, {:delaunay, []}}, {:hull, :any}, {[1, 2, 3], {:list, [2]}}]},
+      {Voronoi, :new, [{pts, {:list, []}}, {{0, 0, 1, 1}, {:bounds, [:bounds]}}]},
+      {Voronoi, :cell, [{v, {:voronoi, []}}, {0, {:index, [1]}}]},
+      {Voronoi, :cell_unclipped, [{v, {:voronoi, []}}, {0, {:index, [1]}}]},
+      {Voronoi, :cell_path, [{v, {:voronoi, []}}, {0, {:index, [1]}}]},
+      {Voronoi, :cells, [{v, {:voronoi, []}}]},
+      {Voronoi, :edges, [{v, {:voronoi, []}}]},
+      {Voronoi, :cells_path, [{v, {:voronoi, []}}]},
+      {Voronoi, :edges_path, [{v, {:voronoi, []}}]},
+      {Voronoi, :find, [{v, {:voronoi, []}}, {{1, 1}, {:size, [1]}}]},
+      {Voronoi, :columns, [{v, {:voronoi, []}}, {:cells, :any}, {[1, 2, 3], {:list, [2]}}]},
+      {Contour, :new, [{[], {:options, []}}]},
+      {Contour, :compute, [{c, {:contour, []}}, {[1, 2, 3, 4], {:list, [1]}}]},
+      {Contour, :cost, [{c, {:contour, []}}, {[1, 2, 3, 4], {:list, [1]}}]},
+      {Contour, :paths, [{[], {:list, []}}]},
+      {Contour, :columns, [{[], {:list, []}}, {{1, 1}, {:size, [1]}}, {{2, 2}, {:size, [2]}}]},
+      {Density, :new, [{[], {:options, []}}]},
+      {Density, :compute,
+       [{k, {:density, []}}, {[], {:list, [1]}}, {[], {:list, [2]}}, {nil, :any}]},
+      {Density, :paths, [{[], {:list, []}}]},
+      {Density, :columns, [{[], {:list, []}}]}
+    ]
   end
 
   defp geo_views(p) do
@@ -308,6 +352,16 @@ defmodule Macaw.Draw.TotalityTest do
   defp wrong(:path), do: Generators.any()
   defp wrong(:projection), do: Generators.any()
   defp wrong(:geo_path), do: Generators.any()
+  defp wrong(:delaunay), do: Generators.any()
+  defp wrong(:int), do: StreamData.filter(Generators.any(), &(not is_integer(&1)))
+  defp wrong(:voronoi), do: Generators.any()
+  defp wrong(:contour), do: Generators.any()
+  defp wrong(:density), do: Generators.any()
+  defp wrong(:index), do: StreamData.filter(Generators.any(), &(not (is_integer(&1) and &1 >= 0)))
+
+  defp wrong(:bounds),
+    do: StreamData.filter(Generators.any(), &(not (is_tuple(&1) and tuple_size(&1) == 4)))
+
   defp wrong(:box), do: StreamData.filter(Generators.any(), &(not is_map(&1)))
   defp wrong(:tile), do: StreamData.filter(Generators.any(), &(not is_map(&1)))
 
