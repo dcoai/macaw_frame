@@ -50,7 +50,58 @@ defmodule Macaw.Frame.Test.ShapeTable do
       {Curve, :monotone_x, [points]},
       {Curve, :monotone_y, [points]},
       {Curve, :natural, [points]}
-    ] ++ generators() ++ facade() ++ utilities()
+    ] ++ generators() ++ facade() ++ utilities() ++ builder()
+  end
+
+  # spec/07 §24–§25: the SVG builder and generators.
+  defp builder do
+    alias Macaw.Draw.{Generators, SVG}
+    alias Macaw.Draw.SVG.{Element, Renderer}
+
+    el = {Element.g(), {:element, []}}
+    attrs = fn path -> {[], {:attrs, path}} end
+    call = {:generate, "x", []}
+
+    tags =
+      ~w(svg g rect circle ellipse line polyline polygon path text tspan defs clipPath linearGradient radialGradient stop title)a
+
+    for(tag <- tags, do: {Element, tag, [attrs.([])]}) ++
+      for(
+        fun <- [:new, :group, :rect, :circle, :line, :path, :polyline, :polygon],
+        do: {SVG, fun, [attrs.([])]}
+      ) ++
+      [
+        {Element, :new, [{:g, {:atom, []}}]},
+        {Element, :new, [{:g, {:atom, []}}, attrs.([1])]},
+        {Element, :attrs, [el, attrs.([1])]},
+        {Element, :append, [el, {Element.g(), {:child, [1]}}]},
+        {Element, :content, [el, {"a", {:string, [1]}}]},
+        {Element, :from_ir, [{Macaw.Draw.IR.Element.group(), {:element, []}}]},
+        {Renderer, :render, [el]},
+        {Renderer, :render_to_string, [el]},
+        {Renderer, :attribute_name, [{:x, {:key, []}}]},
+        {SVG, :append, [el, {Element.g(), {:child, [1]}}]},
+        {SVG, :append, [el, {:g, {:atom, [1]}}, attrs.([2])]},
+        {SVG, :append_all, [el, {[], {:list, [1]}}]},
+        {SVG, :translate, [{[], {:child, []}}, {0, {:number, [1]}}, {0, {:number, [2]}}]},
+        {SVG, :render, [el]},
+        {SVG, :to_string, [el]},
+        {SVG, :text, [{"a", {:string, []}}]},
+        {SVG, :text, [{"a", {:string, []}}, attrs.([1])]},
+        {Generators, :generate, [{:x, {:name, [:name]}}]},
+        {Generators, :generate, [{:x, {:name, [:name]}}, {[], {:list, [:args]}}]},
+        {Generators, :registry, [{[], {:list, []}}]},
+        {Generators, :lookup, [{%{}, {:map, []}}, {"x", :any}, {1, {:integer, [2]}}]},
+        {Generators, :defines?, [{%{}, {:map, []}}, {"x", :any}]},
+        {Generators, :check, [{%{}, {:map, []}}, {call, {:call, [1]}}]},
+        {Generators, :call,
+         [
+           {%{}, {:map, []}},
+           {call, {:call, [1]}},
+           {&Function.identity/1, {:function1, [2]}},
+           {%{}, {:map, [3]}}
+         ]}
+      ]
   end
 
   # spec/07 §17–§23: the drawing utilities.
@@ -376,7 +427,35 @@ defmodule Macaw.Frame.Test.ShapeTable do
       end)
 
   def wrong(:function), do: StreamData.filter(Generators.any(), &(not is_function(&1)))
-  def wrong(:integer), do: StreamData.filter(Generators.any(), &(not is_integer(&1)))
+
+  def wrong(:attrs),
+    do:
+      StreamData.filter(
+        Generators.any(),
+        &(not (is_map(&1) or (is_list(&1) and Keyword.keyword?(&1))))
+      )
+
+  def wrong(:child),
+    do: StreamData.filter(Generators.any(), &(not (is_list(&1) or is_struct(&1))))
+
+  def wrong(:element), do: Generators.any()
+  def wrong(:key), do: StreamData.filter(Generators.any(), &(not (is_atom(&1) or is_binary(&1))))
+  def wrong(:function1), do: StreamData.filter(Generators.any(), &(not is_function(&1, 1)))
+
+  def wrong(:call),
+    do: StreamData.filter(Generators.any(), &(not match?({:generate, _, a} when is_list(a), &1)))
+
+  def wrong(:name),
+    do:
+      StreamData.filter(
+        Generators.any(),
+        &(not ((is_atom(&1) and &1 not in [nil, true, false] and
+                  Atom.to_string(&1) =~ ~r/\A[a-z_][a-zA-Z0-9_]*\z/) or
+                 (is_binary(&1) and &1 =~ ~r/\A[a-z_][a-zA-Z0-9_]*\z/)))
+      )
+
+  def wrong(:integer),
+    do: StreamData.filter(Generators.any(), &(not is_integer(&1)))
 
   def wrong(:color),
     do: StreamData.filter(Generators.any(), &(not Macaw.Layers.Color.literal?(&1)))

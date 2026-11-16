@@ -136,6 +136,19 @@ defmodule Macaw.Draw.Shape.CurveTest do
     assert Curve.generate(:linear, [{0, 0}, :no]) == {:error, [{[1, 1], {:type, :point}}]}
     assert Curve.types() |> length() == 12
 
+    # Each type's own function draws what generate/3 draws for it.
+    pts = Enum.take(wave(20), 9)
+    assert Curve.linear(pts) == Curve.generate(:linear, pts)
+    assert Curve.basis(pts) == Curve.generate(:basis, pts)
+    assert Curve.cardinal(pts, 0.3) == Curve.generate(:cardinal, pts, tension: 0.3)
+    assert Curve.catmull_rom(pts, 0) == Curve.generate(:catmull_rom, pts, alpha: 0)
+    assert Curve.monotone_x(pts) == Curve.generate(:monotone_x, pts)
+    assert Curve.monotone_y(pts) == Curve.generate(:monotone_y, pts)
+    assert Curve.natural(pts) == Curve.generate(:natural, pts)
+    assert Curve.basis_closed(pts) == Curve.generate(:basis_closed, pts)
+    assert Curve.cardinal_closed(pts, 0) == Curve.generate(:cardinal_closed, pts)
+    assert Curve.step(pts, 0) == Curve.generate(:step_before, pts)
+
     # The ! twins raise exactly the faults their value twins answer.
     assert %Macaw.Draw.Error{reason: [{[], {:unknown, :curve, "wobbly"}}]} =
              catch_error(Line.curve!(Line.new(), :wobbly))

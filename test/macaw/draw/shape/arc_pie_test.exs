@@ -91,6 +91,9 @@ defmodule Macaw.Draw.Shape.ArcPieTest do
     assert Arc.radii(ring(), @quarter) == {50, 100}
     assert Arc.angles(ring(), @quarter) == {0, @pi / 2}
     assert Arc.angles(Arc.new(), nil) == {0, 2 * @pi}
+
+    turned = Arc.new() |> Arc.start_angle(:a) |> Arc.end_angle(fn d -> d.a + @pi / 2 end)
+    assert Arc.generate(turned, %{a: 0}) == Arc.generate(Arc.new(), @quarter)
   end
 
   # shapes-pie-rule

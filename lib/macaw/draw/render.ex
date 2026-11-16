@@ -4,10 +4,12 @@ defmodule Macaw.Draw.Render do
   of `Macaw.Draw.IR.Element` groups, paths, lines and texts. The dispatch over every
   target, the other node types and the canvases join it with the scene (proposal #7).
 
-  `to_string(node, opts)` answers `{:ok, svg}`. Attributes are written in name order, a
-  style key hyphenated (`font_size` as `font-size`), a number by
+  `to_string(node, opts)` answers `{:ok, svg}`, written through the one serializer of
+  spec/10 §3.2, the plain builder's `Macaw.Draw.SVG.Renderer`, from the tree
+  `Macaw.Draw.SVG.Element.from_ir/1` makes: attributes in SVG-name order, a key hyphenated
+  (`font_size` as `font-size`) unless SVG spells it in camel case, a number by
   `Macaw.Draw.IR.Path.format_number/1`, a literal color by `Macaw.Layers.Color.to_css/1`,
-  text and attribute values escaped. `:backend` names the target, `:svg` (the default and,
+  attribute values escaped and text escaped of `&`, `<` and `>`. `:backend` names the target, `:svg` (the default and,
   for now, the only one); another is `{[:backend], {:unknown, :backend, spelling}}`.
   Nothing is read from the application environment (spec/06 §1.1).
   """
@@ -19,7 +21,7 @@ defmodule Macaw.Draw.Render do
   @typedoc "A refusal: faults with their paths."
   @type error :: {:error, [Macaw.Layers.Fault.t()]}
 
-  @tags %{group: "g", root: "svg"}
+  @tags %{group: :g, root: :svg}
 
   @doc "The theme mode a backend writes: `:css` for SVG (spec/10 §3)."
   @spec mode(term()) :: :css | :literal
@@ -33,8 +35,12 @@ defmodule Macaw.Draw.Render do
 
   def to_string(%Element{} = node, opts) when is_list(opts) do
     case Keyword.get(opts, :backend, :svg) do
-      backend when backend in [:svg, "svg"] -> {:ok, node |> svg() |> IO.iodata_to_binary()}
-      backend -> {:error, [{[:backend], {:unknown, :backend, spelling(backend)}}]}
+      backend when backend in [:svg, "svg"] ->
+        {:ok,
+         node |> Macaw.Draw.SVG.Element.from_ir() |> Macaw.Draw.SVG.Renderer.render_to_string()}
+
+      backend ->
+        {:error, [{[:backend], {:unknown, :backend, spelling(backend)}}]}
     end
   end
 
@@ -44,23 +50,19 @@ defmodule Macaw.Draw.Render do
   defp spelling(backend) when is_atom(backend), do: Atom.to_string(backend)
   defp spelling(backend), do: backend
 
-  defp svg(%Element{type: type, children: children, content: content} = node) do
-    tag = Map.get(@tags, type, Atom.to_string(type))
-    attrs = attrs(node)
+  @doc false
+  # A node's SVG tag: `:group` is `g`, `:root` is `svg`, any other type its own name.
+  @spec tag(Element.t()) :: atom()
+  def tag(%Element{type: type}), do: Map.get(@tags, type, type)
 
-    case {children, content} do
-      {[], nil} ->
-        ["<", tag, attrs, "/>"]
-
-      _ ->
-        inner = [Enum.map(List.wrap(children), &svg/1), escape(content)]
-        ["<", tag, attrs, ">", inner, "</", tag, ">"]
-    end
-  end
-
-  defp svg(_other), do: []
-
-  defp attrs(%Element{} = node) do
+  @doc false
+  # A node's attributes as its SVG writer writes them: geometry, then style over it (`nil`
+  # left out), then the path's `d` and the transform, each key by its SVG name and each
+  # value as the text written (a number by `Macaw.Draw.IR.Path.format_number/1`, a literal
+  # color by `Macaw.Layers.Color.to_css/1`). `Macaw.Draw.SVG.Element.from_ir/1` builds the
+  # builder's element from these, and the builder's writer writes them.
+  @spec attributes(Element.t()) :: %{String.t() => String.t()}
+  def attributes(%Element{} = node) do
     geometric = for {k, v} <- node.attrs || %{}, do: {name(k), value(v)}
     styled = for {k, v} <- node.style || %{}, v != nil, do: {name(k), value(v)}
     drawn = if node.path, do: [{"d", Path.to_string(node.path)}], else: []
@@ -71,14 +73,12 @@ defmodule Macaw.Draw.Render do
         _ -> []
       end
 
-    (geometric ++ styled ++ drawn ++ moved)
-    |> Map.new()
-    |> Enum.sort()
-    |> Enum.map(fn {k, v} -> [" ", k, "=\"", escape(v), "\""] end)
+    Map.new(geometric ++ styled ++ drawn ++ moved)
   end
 
-  defp name(key) when is_atom(key), do: key |> Atom.to_string() |> String.replace("_", "-")
-  defp name(key) when is_binary(key), do: key
+  defp name(key) when is_atom(key) or is_binary(key),
+    do: Macaw.Draw.SVG.Renderer.attribute_name(key)
+
   defp name(key), do: inspect(key)
 
   defp value(%Color{} = color), do: Color.to_css(color)
@@ -86,20 +86,4 @@ defmodule Macaw.Draw.Render do
   defp value(v) when is_binary(v), do: v
   defp value(v) when is_atom(v), do: Atom.to_string(v)
   defp value(v), do: inspect(v)
-
-  defp escape(nil), do: []
-
-  defp escape(text) when is_binary(text) do
-    for <<c::utf8 <- text>>, into: "" do
-      case c do
-        ?& -> "&amp;"
-        ?< -> "&lt;"
-        ?> -> "&gt;"
-        ?" -> "&quot;"
-        c -> <<c::utf8>>
-      end
-    end
-  end
-
-  defp escape(other), do: escape(Kernel.to_string(other))
 end

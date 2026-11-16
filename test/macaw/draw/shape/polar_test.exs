@@ -86,6 +86,12 @@ defmodule Macaw.Draw.Shape.PolarTest do
 
     assert Rose.generate(rose(), []) == []
 
+    by_field = rose() |> Rose.angle(:bearing) |> Rose.outer_radius(:r)
+
+    assert Rose.generate(by_field, [%{bearing: 0, r: 100}]) == [
+             hd(Rose.generate(rose(), @compass))
+           ]
+
     reading = Scale.new!(:linear, domain: [0, 100], range: [-@pi / 2, @pi / 2])
     needle = Needle.new() |> Needle.scale(reading) |> Needle.angle(:v) |> Needle.length(100)
     assert Needle.generate(needle, [%{v: 50}]) == ["M3,0L-3,0L0,-100Z"]
@@ -113,6 +119,10 @@ defmodule Macaw.Draw.Shape.PolarTest do
              "M-6,0A6,6,0,1,1,6,0A6,6,0,1,1,-6,0Z"
 
     assert Needle.cap(needle, :sharp) == {:error, [{[], {:unknown, :cap, "sharp"}}]}
+
+    assert Enum.map(Needle.generate_path(needle, [%{v: 50}]), &Macaw.Draw.IR.Path.to_string/1) ==
+             ["M3,0L-3,0L0,-100Z"]
+
     assert Needle.cap(needle, "blunt") == {:error, [{[], {:unknown, :cap, "blunt"}}]}
   end
 

@@ -4,7 +4,7 @@ defmodule Macaw.Draw.Shape.CostTest do
   # the gate was written plus a tenth (spec/12 §1.2), with that count and its date.
   use ExUnit.Case, async: true
 
-  alias Macaw.Draw.Shape.{Arc, Area, Curve, Line, Pie}
+  alias Macaw.Draw.Shape.{Arc, Area, Band, Curve, Line, Pie, Rule, XBand}
   alias Macaw.Frame.Test.Work
 
   @moduletag :gate
@@ -81,13 +81,24 @@ defmodule Macaw.Draw.Shape.CostTest do
     assert count <= 298_251, "#{count} over the pin 298,251 (measured 271,137)"
   end
 
-  test "a line over 100,000 point tuples is within 1.15x of its curve alone, and an area within 1.15x of its two edges' curves, for every curve type" do
+  # shapes-cost-rule
+  @tag verifies: [
+         "spec/07-draw-shapes.md#shapes-cost-rule",
+         "spec/07-draw-shapes.md#shapes-cost"
+       ]
+  test "every curve type is linear in its points within 1.1x per decade of points; a line over 100,000 point tuples is within 1.15x of its curve alone, in reductions with ms beside; band, rule and x-band are linear in their data; text width reads no font",
+    do: shapes_cost_rule()
+
+  defp shapes_cost_rule do
+    decade = Enum.take(@wave, 10_000)
     bottom = Enum.reverse(for {x, _y} <- @wave, do: {x, 0})
 
     for type <- Curve.types() do
+      {small, _} = Work.gate(fn -> Curve.generate(type, decade) end)
       {:ok, line} = Line.curve(Line.new(), type)
       {:ok, area} = Area.curve(Area.new(), type)
       {curve, _} = Work.gate(fn -> Curve.generate(type, @wave) end)
+      assert curve <= 11 * small, "#{type}: 100,000 points #{curve}, 10,000 #{small}"
 
       {edges, _} =
         Work.gate(fn -> {Curve.generate(type, @wave), Curve.generate(type, bottom)} end)
@@ -97,5 +108,32 @@ defmodule Macaw.Draw.Shape.CostTest do
       assert drawn <= 1.15 * curve, "#{type}: line #{drawn}, curve #{curve}"
       assert filled <= 1.15 * edges, "#{type}: area #{filled}, edges #{edges}"
     end
+
+    # The element generators, and a scale they map through, per datum.
+    scale = Macaw.Draw.Scale.new!(:linear, domain: [0, 10_000], range: [0, 800])
+    spans = fn n -> for i <- 1..n, do: {i, i + 0.5} end
+
+    for {name, generate} <- [
+          band: &Band.generate(Band.new(), &1),
+          rule: &Rule.generate(Rule.scale(Rule.new(), scale), Enum.map(&1, fn {a, _} -> a end)),
+          x_band: &XBand.generate(XBand.scale(XBand.new(), scale), &1)
+        ] do
+      small = spans.(1_000)
+      large = spans.(10_000)
+      {a, _} = Work.gate(fn -> generate.(small) end)
+      {b, _} = Work.gate(fn -> generate.(large) end)
+      assert b <= 11 * a, "#{name}: 10,000 data #{b}, 1,000 #{a}"
+    end
+
+    # Text.width/2 reads no font: it calls String and arithmetic alone, and costs its
+    # grapheme count.
+    {:ok, {Macaw.Draw.Text, [imports: imports]}} =
+      :beam_lib.chunks(:code.which(Macaw.Draw.Text), [:imports])
+
+    assert Enum.all?(imports, fn {m, _f, _a} -> m in [:erlang, String, Macaw.Draw.Scale.Check] end)
+
+    {short, _} = Work.gate(fn -> Macaw.Draw.Text.width(String.duplicate("x", 100), 11) end)
+    {long, _} = Work.gate(fn -> Macaw.Draw.Text.width(String.duplicate("x", 1000), 11) end)
+    assert long <= 11 * short, "1,000 characters #{long}, 100 #{short}"
   end
 end

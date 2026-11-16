@@ -364,5 +364,11 @@
     class: :bang,
     reason:
       "convert_length/3's twin: raises the faults convert_length/3 answers, as Macaw.Draw.Error"
+  },
+  %{
+    at: {Macaw.Draw.Generators, :defgenerator, 2},
+    class: :compile,
+    reason:
+      "a defgenerator head without the context parameter is the host's bad code, refused while it compiles (spec/07 §25.2)"
   }
 ]

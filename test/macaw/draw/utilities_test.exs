@@ -221,6 +221,8 @@ defmodule Macaw.Draw.UtilitiesTest do
     state = Random.new(7)
     assert Random.normal(state) == Random.normal(state)
     assert Random.binomial(0, 0.5, state) == {0, state}
+    assert {ln, _} = Random.log_normal(0, 0.5, state)
+    assert ln > 0
     assert Random.samples(&Random.uniform/1, 0, state) == {[], state}
     assert {[_, _, _], _} = Random.samples(&Random.uniform/1, 3, state)
     assert {0, _} = Random.poisson(0, state)
@@ -290,6 +292,11 @@ defmodule Macaw.Draw.UtilitiesTest do
     refute Units.unit?(12)
 
     assert Units.length_units() == [:mm, :cm, :m, :km, :in, :ft, :yd, :mi]
+    assert Units.absolute_units() == [:px, :pt, :pc, :in, :cm, :mm]
+    assert Units.resolve!(em(2), %{em: 3}) == 6.0
+    assert Units.convert!(1, :pc, :pt) == 12.0
+    assert Units.to_meters!(2, :km) == 2000
+    assert Units.convert_length!(1, :m, :cm) == 100.0
     assert Units.to_meters(1, :in) == {:ok, 0.0254}
     assert Units.to_meters(1, "mi") == {:ok, 1609.344}
     assert {:ok, feet} = Units.convert_length(1, :mi, :ft)

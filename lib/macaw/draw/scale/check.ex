@@ -65,6 +65,7 @@ defmodule Macaw.Draw.Scale.Check do
   def type?(v, :flag), do: v in [0, 1]
   def type?(v, :integer), do: is_integer(v)
   def type?(v, :function), do: is_function(v)
+  def type?({:generate, _name, args}, :call), do: is_list(args)
   def type?(v, :list), do: is_list(v)
   def type?(v, :count), do: is_number(v)
   def type?(v, :atom), do: is_atom(v)
