@@ -248,5 +248,15 @@
     at: {Macaw.Draw.Scale.Time, :zone!, 2},
     class: :bang,
     reason: "zone/2's twin: raises the faults zone/2 answers, as Macaw.Draw.Error"
+  },
+  %{
+    at: {Macaw.Draw.Shape.Line, :curve!, 3},
+    class: :bang,
+    reason: "curve/3's twin: raises the faults curve/3 answers, as Macaw.Draw.Error"
+  },
+  %{
+    at: {Macaw.Draw.Shape.Area, :curve!, 3},
+    class: :bang,
+    reason: "curve/3's twin: raises the faults curve/3 answers, as Macaw.Draw.Error"
   }
 ]

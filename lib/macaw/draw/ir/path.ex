@@ -2,11 +2,15 @@ defmodule Macaw.Draw.IR.Path do
   @moduledoc """
   A path as data: a list of drawing commands and its SVG path string (spec/10 §1.2).
 
-  This is the core the axes need, copied from visualize's `Visualize.IR.Path`: the absolute
-  moves and lines, closing, and `to_string/1`; the curves, arcs, relative commands and
-  transforms join it with the rest of the scene (proposal #7). A command is a tuple:
-  `{:M, x, y}`, `{:L, x, y}`, `{:H, x}`, `{:V, y}`, the elliptical arc
-  `{:A, rx, ry, rotation, large_arc, sweep, x, y}` (a geo path's point, spec/09 §4.2) or `:Z`.
+  This is the core the axes and the shapes need, copied from visualize's
+  `Visualize.IR.Path`: the absolute moves, lines, cubic curves and arcs, closing,
+  `from_commands/1` and `to_string/1`; the relative builders, `expand_smooth/1`,
+  `absolute/1` and the transforms join it with the rest of the scene (proposal #7). A
+  command is a tuple tagged with its SVG letter, absolute upper-case and relative
+  lower-case: `{:M, x, y}`, `{:L, x, y}`, `{:H, x}`, `{:V, y}`,
+  `{:C, x1, y1, x2, y2, x, y}`, `{:S, x2, y2, x, y}`, `{:Q, x1, y1, x, y}`, `{:T, x, y}`,
+  `{:A, rx, ry, rotation, large_arc, sweep, x, y}` (and their lower-case forms) or `:Z`.
+  `metadata` is the producer's and is never written.
 
       iex> alias Macaw.Draw.IR.Path
       iex> Path.new() |> Path.move_to(10, 20) |> Path.line_to(100, 200.5) |> Path.to_string()
@@ -17,7 +21,7 @@ defmodule Macaw.Draw.IR.Path do
 
   alias Macaw.Draw.Scale.Check
 
-  defstruct commands: []
+  defstruct commands: [], metadata: %{}
 
   @typedoc "One drawing command."
   @type command ::
@@ -25,16 +29,30 @@ defmodule Macaw.Draw.IR.Path do
           | {:L, number(), number()}
           | {:H, number()}
           | {:V, number()}
+          | {:C, number(), number(), number(), number(), number(), number()}
           | {:A, number(), number(), number(), 0 | 1, 0 | 1, number(), number()}
+          | tuple()
           | :Z
 
-  @type t :: %__MODULE__{commands: [command()]}
+  @type t :: %__MODULE__{commands: [command()], metadata: map()}
   @typedoc "A refusal: faults with their paths."
   @type error :: {:error, [Macaw.Layers.Fault.t()]}
 
   @doc "An empty path."
   @spec new() :: t()
   def new, do: %__MODULE__{}
+
+  @doc """
+  A path of the commands given, in the order given (spec/10 §1.2; visualize spec/02 §2.2,
+  #414): a producer drawing one command per datum collects its commands and makes the path
+  once, so a path of n commands is built in work linear in n.
+
+      iex> Macaw.Draw.IR.Path.from_commands([{:M, 0, 0}, {:L, 10, 5}]).commands
+      [{:M, 0, 0}, {:L, 10, 5}]
+  """
+  @spec from_commands([command()]) :: t() | error
+  def from_commands(commands) when is_list(commands), do: %__MODULE__{commands: commands}
+  def from_commands(_commands), do: Check.bad(:list)
 
   @doc "Moves the pen to `(x, y)`."
   @spec move_to(t(), number(), number()) :: t() | error
@@ -64,10 +82,24 @@ defmodule Macaw.Draw.IR.Path do
   def vertical_to(%__MODULE__{} = path, y) when is_number(y), do: push(path, {:V, y})
   def vertical_to(path, y), do: Check.types([{path, {:struct, __MODULE__, :path}}, {y, :number}])
 
+  @doc "A cubic Bézier curve through the controls `(x1, y1)` and `(x2, y2)` to `(x, y)`."
+  @spec curve_to(t(), number(), number(), number(), number(), number(), number()) ::
+          t() | error
+  def curve_to(%__MODULE__{} = path, x1, y1, x2, y2, x, y)
+      when is_number(x1) and is_number(y1) and is_number(x2) and is_number(y2) and
+             is_number(x) and is_number(y),
+      do: push(path, {:C, x1, y1, x2, y2, x, y})
+
+  def curve_to(path, x1, y1, x2, y2, x, y),
+    do:
+      Check.types([
+        {path, {:struct, __MODULE__, :path}}
+        | Enum.map([x1, y1, x2, y2, x, y], &{&1, :number})
+      ])
+
   @doc """
-  An elliptical arc to `(x, y)` with radii `rx`, `ry`, the ellipse turned `rotation`
-  degrees, and the SVG `large_arc` and `sweep` flags, each 0 or 1 (visualize's
-  `Visualize.IR.Path.arc_to/8`).
+  An elliptical arc to `(x, y)`: radii `rx`, `ry`, the ellipse's rotation in degrees, and
+  the `large_arc` and `sweep` flags, each `0` or `1`.
   """
   @spec arc_to(t(), number(), number(), number(), 0 | 1, 0 | 1, number(), number()) ::
           t() | error
@@ -76,24 +108,18 @@ defmodule Macaw.Draw.IR.Path do
              sweep in [0, 1] and is_number(x) and is_number(y),
       do: push(path, {:A, rx, ry, rotation, large_arc, sweep, x, y})
 
-  def arc_to(path, rx, ry, rotation, large_arc, sweep, x, y) do
-    checks = [
-      {is_struct(path, __MODULE__), :path},
-      {is_number(rx), :number},
-      {is_number(ry), :number},
-      {is_number(rotation), :number},
-      {large_arc in [0, 1], :flag},
-      {sweep in [0, 1], :flag},
-      {is_number(x), :number},
-      {is_number(y), :number}
-    ]
-
-    faults =
-      for {{false, type}, i} <- Enum.with_index(checks),
-          do: {if(i == 0, do: [], else: [i]), {:type, type}}
-
-    {:error, faults}
-  end
+  def arc_to(path, rx, ry, rotation, large_arc, sweep, x, y),
+    do:
+      Check.types([
+        {path, {:struct, __MODULE__, :path}},
+        {rx, :number},
+        {ry, :number},
+        {rotation, :number},
+        {large_arc, :flag},
+        {sweep, :flag},
+        {x, :number},
+        {y, :number}
+      ])
 
   @doc "Closes the current subpath."
   @spec close(t()) :: t() | error
@@ -115,24 +141,20 @@ defmodule Macaw.Draw.IR.Path do
   defp command({:H, x}), do: ["H", format_number(x)]
   defp command({:V, y}), do: ["V", format_number(y)]
 
-  defp command({:A, rx, ry, rotation, large, sweep, x, y}) do
-    [
-      "A",
-      format_number(rx),
-      ",",
-      format_number(ry),
-      ",",
-      format_number(rotation),
-      ",",
-      format_number(large),
-      ",",
-      format_number(sweep),
-      ",",
-      format_number(x),
-      ",",
-      format_number(y)
-    ]
-  end
+  defp command({letter, x1, y1, x2, y2, x, y}) when letter in [:C, :c],
+    do: [Atom.to_string(letter) | numbers([x1, y1, x2, y2, x, y])]
+
+  defp command({letter, x2, y2, x, y}) when letter in [:S, :s, :Q, :q],
+    do: [Atom.to_string(letter) | numbers([x2, y2, x, y])]
+
+  defp command({letter, rx, ry, rot, large, sweep, x, y}) when letter in [:A, :a],
+    do: [Atom.to_string(letter) | numbers([rx, ry, rot, large, sweep, x, y])]
+
+  defp command({letter, x, y}) when letter in [:m, :l, :T, :t],
+    do: [Atom.to_string(letter) | numbers([x, y])]
+
+  defp command({letter, v}) when letter in [:h, :v],
+    do: [Atom.to_string(letter), format_number(v)]
 
   defp command(:Z), do: "Z"
   defp command(_other), do: []
@@ -165,6 +187,8 @@ defmodule Macaw.Draw.IR.Path do
   def format_number(other) when is_binary(other), do: other
   def format_number(other) when is_atom(other), do: Atom.to_string(other)
   def format_number(other), do: inspect(other)
+
+  defp numbers(values), do: values |> Enum.map(&format_number/1) |> Enum.intersperse(",")
 
   defp trim_zeros(text) do
     case byte_size(text) - 1 do

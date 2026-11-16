@@ -25,7 +25,7 @@ defmodule Macaw.Draw.TotalityTest do
     Time
   }
 
-  alias Macaw.Frame.Test.{Generators, Total}
+  alias Macaw.Frame.Test.{Generators, ShapeTable, Total}
 
   # Each public function with a valid argument list and, per position, the type it takes:
   # `{type, path}` where a term of another type is a fault at `path`, or `:any` for a
@@ -172,7 +172,7 @@ defmodule Macaw.Draw.TotalityTest do
         {Ticks, :nice, [{0, {:number, []}}, {1, {:number, [1]}}, {10, {:number, [2]}}]},
         {Macaw.Draw.Scale.Behaviour, :normalize,
          [{1, {:number, []}}, {0, {:number, [1]}}, {2, {:number, [2]}}]}
-      ] ++ facade() ++ geo()
+      ] ++ facade() ++ geo() ++ ShapeTable.table()
   end
 
   defp geo do
@@ -412,6 +412,8 @@ defmodule Macaw.Draw.TotalityTest do
 
   defp wrong(:list),
     do: StreamData.filter(Generators.any(), &(not (is_list(&1) or is_tuple(&1))))
+
+  defp wrong(kind), do: ShapeTable.wrong(kind)
 
   defp draw_modules do
     {:ok, modules} = :application.get_key(:macaw_frame, :modules)

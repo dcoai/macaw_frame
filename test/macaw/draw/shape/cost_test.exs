@@ -1,0 +1,69 @@
+defmodule Macaw.Draw.Shape.CostTest do
+  # The shapes row of spec/12 §8: each family's absolute reduction count at its reference
+  # size, pinned beside the ratio gates of spec/07 §26. A pin is the count measured when
+  # the gate was written plus a tenth (spec/12 §1.2), with that count and its date.
+  use ExUnit.Case, async: true
+
+  alias Macaw.Draw.Shape.{Area, Curve, Line}
+  alias Macaw.Frame.Test.Work
+
+  @moduletag :gate
+
+  @wave for i <- 0..99_999, do: {i * 1.0, :math.sin(i / 10) * 100}
+
+  # {measured, pinned}: Curve.generate/3 over the 100,000-point wave, measured 2026-11-16
+  # (macaw_frame#25).
+  @curve_pins %{
+    linear: {401_696, 441_866},
+    step: {603_363, 663_699},
+    step_before: {603_363, 663_699},
+    step_after: {603_363, 663_699},
+    basis: {2_015_859, 2_217_445},
+    cardinal: {2_161_306, 2_377_437},
+    catmull_rom: {3_361_575, 3_697_733},
+    monotone_x: {7_175_897, 7_893_487},
+    monotone_y: {7_575_900, 8_333_490},
+    natural: {10_239_232, 11_263_155},
+    cardinal_closed: {1_964_211, 2_160_632},
+    basis_closed: {2_564_216, 2_820_638}
+  }
+
+  for type <- Curve.types() do
+    @type_name type
+    test "the #{type} curve over 100,000 points counts within its pin" do
+      {count, _} = Work.gate(fn -> Curve.generate(@type_name, @wave) end)
+      {measured, pin} = @curve_pins[@type_name]
+      assert count <= pin, "#{count} over the pin #{pin} (measured #{measured})"
+    end
+  end
+
+  test "Line over 100,000 point tuples counts within its pin" do
+    {count, _} = Work.gate(fn -> Line.generate_path(Line.new(), @wave) end)
+    # Measured 2026-11-16 (macaw_frame#25): 404,820 reductions.
+    assert count <= 445_302, "#{count} over the pin 445,302 (measured 404,820)"
+  end
+
+  test "Area over 100,000 point tuples counts within its pin" do
+    {count, _} = Work.gate(fn -> Area.generate_path(Area.new(), @wave) end)
+    # Measured 2026-11-16 (macaw_frame#25): 806,701 reductions.
+    assert count <= 887_371, "#{count} over the pin 887,371 (measured 806,701)"
+  end
+
+  test "a line over 100,000 point tuples is within 1.15x of its curve alone, and an area within 1.15x of its two edges' curves, for every curve type" do
+    bottom = Enum.reverse(for {x, _y} <- @wave, do: {x, 0})
+
+    for type <- Curve.types() do
+      {:ok, line} = Line.curve(Line.new(), type)
+      {:ok, area} = Area.curve(Area.new(), type)
+      {curve, _} = Work.gate(fn -> Curve.generate(type, @wave) end)
+
+      {edges, _} =
+        Work.gate(fn -> {Curve.generate(type, @wave), Curve.generate(type, bottom)} end)
+
+      {drawn, _} = Work.gate(fn -> Line.generate_path(line, @wave) end)
+      {filled, _} = Work.gate(fn -> Area.generate_path(area, @wave) end)
+      assert drawn <= 1.15 * curve, "#{type}: line #{drawn}, curve #{curve}"
+      assert filled <= 1.15 * edges, "#{type}: area #{filled}, edges #{edges}"
+    end
+  end
+end
