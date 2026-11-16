@@ -10,7 +10,9 @@ defmodule Macaw.Draw.Layout.ConventionsTest do
   alias Macaw.Draw.Layout.{
     Chord,
     Cluster,
+    Force,
     Graph,
+    Hexbin,
     Hierarchy,
     Pack,
     Partition,
@@ -130,6 +132,30 @@ defmodule Macaw.Draw.Layout.ConventionsTest do
           {[:size], {:type, :size}}
         ],
         string: {"node_align", "center", :node_align, :center}
+      },
+      %{
+        module: Force,
+        bad: [
+          nodes: :many,
+          links: [{0, -1}],
+          forces: [:center],
+          alpha: "hot",
+          alpha_min: -1,
+          alpha_decay: 2,
+          alpha_target: nil,
+          velocity_decay: 1.5
+        ],
+        faults: [
+          {[:alpha], {:type, :number}},
+          {[:alpha_decay], {:type, :unit_interval}},
+          {[:alpha_min], {:type, :non_negative_number}},
+          {[:alpha_target], {:type, :number}},
+          {[:forces, 0], {:type, :force}},
+          {[:links, 0], {:type, :link}},
+          {[:nodes], {:type, :nodes}},
+          {[:velocity_decay], {:type, :unit_interval}}
+        ],
+        string: {"velocity_decay", 0.5, :velocity_decay, 0.5}
       }
     ]
   end
@@ -166,6 +192,9 @@ defmodule Macaw.Draw.Layout.ConventionsTest do
     {:ok, chords} = Chord.generate(chord, Chord.matrix(graph))
     {:ok, sankey} = Sankey.new()
     sankey = Sankey.compute(sankey, graph)
+    {:ok, force} = Force.new(nodes: graph)
+    force = Force.step(force, 2)
+    {:ok, cells} = Hexbin.bin([{0, 0}, {nil, 1}, {30, 4}, {1, 1}], 5)
 
     [
       {"tree nodes", Tree.columns(laid_tree, :nodes, [])},
@@ -179,12 +208,22 @@ defmodule Macaw.Draw.Layout.ConventionsTest do
       {"chord groups", Chord.columns(chords, :groups, radius: 10, graph: graph)},
       {"chord chords", Chord.columns(chords, :chords, radius: 10, center: {5, 5})},
       {"sankey nodes", Sankey.columns(sankey, :nodes)},
-      {"sankey links", Sankey.columns(sankey, :links)}
+      {"sankey links", Sankey.columns(sankey, :links)},
+      {"force nodes", Force.columns(force, :nodes)},
+      {"force links", Force.columns(force, :links)},
+      {"hexbin cells", Hexbin.columns(cells, :cells, 5)},
+      {"hexbin points", Hexbin.columns(cells, :points, 5)}
     ]
   end
 
   # layouts-options-faults
-  @tag verifies: ["spec/08-draw-layouts.md#layouts-options-faults"]
+  @tag verifies: [
+         "spec/08-draw-layouts.md#layouts-options-faults",
+         "spec/08-draw-layouts.md#layouts-pack-options",
+         "spec/08-draw-layouts.md#layouts-treemap-options",
+         "spec/08-draw-layouts.md#layouts-chord-options",
+         "spec/08-draw-layouts.md#layouts-sankey-options"
+       ]
   test "for every layout, new/1 with every option bad answers every fault at once with its option path, an unknown key is :unknown_key, a string key is read by spelling, and no input reaches a raise",
     do: layouts_options_faults()
 

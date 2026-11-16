@@ -12,7 +12,9 @@ defmodule Macaw.Draw.Layout.TotalityTest do
   alias Macaw.Draw.Layout.{
     Chord,
     Cluster,
+    Force,
     Graph,
+    Hexbin,
     Hierarchy,
     Links,
     Pack,
@@ -22,6 +24,7 @@ defmodule Macaw.Draw.Layout.TotalityTest do
     Treemap
   }
 
+  alias Macaw.Draw.Layout.Force.Forces
   alias Macaw.Frame.Test.{Generators, Total}
 
   # Each public function with a valid argument list and, per position, `{valid, {kind,
@@ -40,6 +43,7 @@ defmodule Macaw.Draw.Layout.TotalityTest do
     [a_chord | _] = result.chords
     {:ok, sankey} = Sankey.new()
     laid_sankey = Sankey.compute(sankey, graph)
+    {:ok, sim} = Force.new(nodes: graph)
     laid = Tree.generate(tree, root)
     schema = [{:a, 0, :number}]
 
@@ -102,6 +106,32 @@ defmodule Macaw.Draw.Layout.TotalityTest do
       {Sankey, :nodes_by_layer, [{laid_sankey, {:struct, []}}]},
       {Sankey, :link_path, [{hd(laid_sankey.links), {:link, []}}]},
       {Sankey, :columns, [{laid_sankey, {:struct, []}}, {:nodes, {:spelling, [1]}}]},
+      {Force, :new, [{[], {:options, []}}]},
+      {Force, :step, [{sim, {:struct, []}}, {1, {:non_negative_integer, [1]}}]},
+      {Force, :run, [{sim, {:struct, []}}]},
+      {Force, :run, [{sim, {:struct, []}}, {3, {:non_negative_integer, [1]}}]},
+      {Force, :running?, [{sim, {:struct, []}}]},
+      {Force, :tick_interval, [{sim, {:struct, []}}]},
+      {Force, :reheat, [{sim, {:struct, []}}, {0.5, {:number, [1]}}]},
+      {Force, :target, [{sim, {:struct, []}}, {0.5, {:number, [1]}}]},
+      {Force, :pin,
+       [{sim, {:struct, []}}, {"a", :any}, {1, {:number, [2]}}, {2, {:number, [3]}}]},
+      {Force, :unpin, [{sim, {:struct, []}}, {"a", :any}]},
+      {Force, :nodes, [{sim, {:struct, []}}]},
+      {Force, :columns, [{sim, {:struct, []}}, {:nodes, {:spelling, [1]}}]},
+      {Force, :warm, [{sim, {:struct, []}}, {graph, {:graph, [1]}}, {[], {:list, [2]}}]},
+      {Force, :rescale, [{sim, {:struct, []}}, {{1, 1}, {:point, [1]}}, {{2, 2}, {:point, [2]}}]},
+      {Forces, :apply,
+       [
+         {:center, {:spelling, []}},
+         {sim.nodes, {:list, [1]}},
+         {[], {:list, [2]}},
+         {1, {:number, [3]}},
+         {[], {:options, [4]}}
+       ]},
+      {Hexbin, :bin, [{[], {:list, []}}, {1, {:positive_number, [:radius]}}]},
+      {Hexbin, :hexagon, [{0, {:number, []}}, {0, {:number, [1]}}, {1, {:number, [2]}}]},
+      {Hexbin, :columns, [{[], {:list, []}}, {:cells, {:spelling, [1]}}, {1, {:number, [2]}}]},
       {Links, :path,
        [
          {:curve, {:spelling, []}},
@@ -118,6 +148,13 @@ defmodule Macaw.Draw.Layout.TotalityTest do
     do: StreamData.filter(Generators.any(), &(not (is_list(&1) or is_nil(&1))))
 
   defp wrong(:map), do: StreamData.filter(Generators.any(), &(not is_map(&1)))
+
+  defp wrong(:non_negative_integer),
+    do: StreamData.filter(Generators.any(), &(not (is_integer(&1) and &1 >= 0)))
+
+  defp wrong(:positive_number),
+    do: StreamData.filter(Generators.any(), &(not (is_number(&1) and &1 > 0)))
+
   defp wrong(:number), do: StreamData.filter(Generators.any(), &(not is_number(&1)))
 
   defp wrong(:options),
@@ -189,6 +226,19 @@ defmodule Macaw.Draw.Layout.TotalityTest do
     assert missing == []
   end
 
+  # A function-list section, and a section holding a layout's subsections, is verified by
+  # the property that drives every function it holds.
+  @tag verifies: [
+         "spec/08-draw-layouts.md#layouts-conventions",
+         "spec/08-draw-layouts.md#layouts-hierarchy",
+         "spec/08-draw-layouts.md#layouts-hierarchy-functions",
+         "spec/08-draw-layouts.md#layouts-tree",
+         "spec/08-draw-layouts.md#layouts-pack",
+         "spec/08-draw-layouts.md#layouts-treemap",
+         "spec/08-draw-layouts.md#layouts-chord",
+         "spec/08-draw-layouts.md#layouts-sankey",
+         "spec/08-draw-layouts.md#layouts-force"
+       ]
   test "every public layout function given a term of the wrong type in any position answers a type fault at that position" do
     positions =
       for {module, fun, args} <- table(),
@@ -282,7 +332,11 @@ defmodule Macaw.Draw.Layout.TotalityTest do
           {:error, faults} -> {:error, faults}
         end
       end,
-      fn -> Sankey.columns(Sankey.compute(sankey, graph), :links) end
+      fn -> Sankey.columns(Sankey.compute(sankey, graph), :links) end,
+      fn ->
+        {:ok, sim} = Force.new(nodes: graph, forces: [{:collision, radius: 3}, {:link, []}])
+        Force.columns(Force.step(sim, 3), :links)
+      end
     ]
   end
 

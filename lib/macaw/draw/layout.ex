@@ -305,5 +305,7 @@ defmodule Macaw.Draw.Layout do
   defp type?(v, :point), do: match?({x, y} when is_number(x) and is_number(y), v)
   defp type?(v, :spelling), do: is_atom(v) or is_binary(v)
   defp type?(v, :options), do: is_list(v) or is_map(v)
+  defp type?(_v, :any), do: true
+  defp type?(v, :size_pair), do: match?({w, h} when is_number(w) and is_number(h), v)
   defp type?(_v, _type), do: false
 end

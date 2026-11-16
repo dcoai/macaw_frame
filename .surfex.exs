@@ -5,7 +5,7 @@
 # judges only what is built: a test hint can't be deferred, and the spec is written ahead
 # of the code (spec/00 §8, the order of work). Each later proposal adds its files.
 [
-  sources: ["spec/README.md", "spec/06-draw-scales.md"],
+  sources: ["spec/README.md", "spec/06-draw-scales.md", "spec/08-draw-layouts.md"],
   heading_ids: ~r/\{#(?<id>[a-z0-9-]+)\}\s*$/,
   tests: ["test/**/*_test.exs"],
   require: [code: [:implements, :excuses], test_hint: [:verifies]],

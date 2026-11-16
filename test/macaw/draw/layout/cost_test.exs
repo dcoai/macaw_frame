@@ -8,7 +8,9 @@ defmodule Macaw.Draw.Layout.CostTest do
   alias Macaw.Draw.Layout.{
     Chord,
     Cluster,
+    Force,
     Graph,
+    Hexbin,
     Hierarchy,
     Pack,
     Partition,
@@ -58,6 +60,21 @@ defmodule Macaw.Draw.Layout.CostTest do
       )
 
     graph
+  end
+
+  # A force simulation of `n` nodes and `2n` links, every option at its default.
+  defp network(n) do
+    sources = for i <- 0..(2 * n - 1), do: rem(i, n)
+    targets = for i <- 0..(2 * n - 1), do: rem(i * 7 + 1, n)
+    {:ok, graph} = Graph.new(sources, targets, nil, Enum.to_list(0..(n - 1)), 1)
+    {:ok, sim} = Force.new(nodes: graph)
+    sim
+  end
+
+  # `n` points spread over a 700 by 450 plot.
+  defp points(n) do
+    for i <- 0..(n - 1),
+        do: {rem(i * 7919, 700) + rem(i, 13) / 13, rem(i * 104_729, 450) + rem(i, 7) / 7}
   end
 
   # An n-by-n flow matrix of small varied entries.
@@ -111,6 +128,20 @@ defmodule Macaw.Draw.Layout.CostTest do
          fn n ->
            m = matrix(n)
            fn -> Chord.generate(chord, m) end
+         end},
+        # n² in nodes plus linear in links: ten times both under 110 times; one tick
+        # pinned at 1,000 nodes and 2,000 links.
+        {:force_tick, 110, {100, 1_000},
+         fn n ->
+           sim = network(n)
+           fn -> Force.step(sim, 1) end
+         end},
+        # Linear in points plus cells · log cells: ten times the points under 14 times;
+        # pinned at 100,000 points.
+        {:hexbin, 14, {10_000, 100_000},
+         fn n ->
+           p = points(n)
+           fn -> Hexbin.bin(p, 8) end
          end}
       ]
   end
@@ -128,9 +159,10 @@ defmodule Macaw.Draw.Layout.CostTest do
     end
   end
 
-  # {measured, pinned}: the count measured on 2026-11-16 (macaw_frame#29, #30, #31) at the
+  # {measured, pinned}: the count measured on 2026-11-16 (macaw_frame#29 to #32) at the
   # pinned size, and the bound, a tenth above it (spec/12 §1.2): hierarchies of 10,000
-  # nodes, a sankey of 100 nodes and 500 links at 6 iterations, a chord of 20 groups.
+  # nodes, a sankey of 100 nodes and 500 links at 6 iterations, a chord of 20 groups, one
+  # force tick of 1,000 nodes and 2,000 links, a hexbin of 100,000 points.
   @pins %{
     stratify: {647_411, 712_152},
     tree: {3_607_842, 3_968_626},
@@ -143,7 +175,9 @@ defmodule Macaw.Draw.Layout.CostTest do
     treemap_dice: {268_983, 295_881},
     treemap_slice_dice: {268_983, 295_881},
     sankey: {4_199_446, 4_619_391},
-    chord: {12_078, 13_286}
+    chord: {12_078, 13_286},
+    force_tick: {6_060_207, 6_666_228},
+    hexbin: {2_155_931, 2_371_525}
   }
 
   for name <- Map.keys(@pins) do
