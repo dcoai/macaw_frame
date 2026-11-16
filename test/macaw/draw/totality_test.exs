@@ -232,6 +232,30 @@ defmodule Macaw.Draw.TotalityTest do
       {Graticule, :lines, [{grat, {:graticule, []}}]},
       {Graticule, :multi_line, [{grat, {:graticule, []}}]},
       {Graticule, :outline, [{grat, {:graticule, []}}]}
+    ] ++ geo_views(p)
+  end
+
+  defp geo_views(p) do
+    alias Macaw.Draw.Geo.{Tiles, Viewport}
+    size = {{100, 100}, {:size, [1]}}
+    box = %{west: 0, south: 0, east: 1, north: 1}
+
+    [
+      {Tiles, :aligned, [{p, :projection}]},
+      {Tiles, :zoom, [{p, :projection}]},
+      {Tiles, :zoom, [{p, :projection}, {[], {:options, []}}]},
+      {Tiles, :cover, [{p, :projection}, size]},
+      {Tiles, :cover, [{p, :projection}, size, {[], {:options, []}}]},
+      {Tiles, :values, [{%{z: 0, x: 0, y: 0}, {:tile, []}}, {[], {:list, [1]}}]},
+      {Tiles, :check_template, [{"/{z}", {:string, []}}, {[], {:list, [1]}}]},
+      {Viewport, :box, [{p, :projection}, size]},
+      {Viewport, :box, [{p, :projection}, size, {[], {:options, []}}]},
+      {Viewport, :fit_box, [{p, :projection}, size, {box, {:box, [2]}}]},
+      {Viewport, :fit_box, [{p, :projection}, size, {box, {:box, [2]}}, {[], {:options, [3]}}]},
+      {Viewport, :pan, [{p, :projection}, {{1, 2}, {:size, [1]}}]},
+      {Viewport, :zoom, [{p, :projection}, {2, {:positive, [1]}}, {{1, 2}, {:size, [2]}}]},
+      {Viewport, :zoom,
+       [{p, :projection}, {2, {:positive, [1]}}, {{1, 2}, {:size, [2]}}, {[], {:options, []}}]}
     ]
   end
 
@@ -284,6 +308,19 @@ defmodule Macaw.Draw.TotalityTest do
   defp wrong(:path), do: Generators.any()
   defp wrong(:projection), do: Generators.any()
   defp wrong(:geo_path), do: Generators.any()
+  defp wrong(:box), do: StreamData.filter(Generators.any(), &(not is_map(&1)))
+  defp wrong(:tile), do: StreamData.filter(Generators.any(), &(not is_map(&1)))
+
+  defp wrong(:size),
+    do:
+      StreamData.filter(
+        Generators.any(),
+        &(not match?({a, b} when is_number(a) and is_number(b), &1))
+      )
+
+  defp wrong(:positive),
+    do: StreamData.filter(Generators.any(), &(not (is_number(&1) and &1 > 0)))
+
   defp wrong(:flag), do: StreamData.filter(Generators.any(), &(&1 not in [0, 1]))
   defp wrong(:graticule), do: Generators.any()
   defp wrong(:projection_or_nil), do: StreamData.filter(Generators.any(), &(not is_nil(&1)))

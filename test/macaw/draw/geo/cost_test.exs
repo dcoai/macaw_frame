@@ -4,7 +4,7 @@ defmodule Macaw.Draw.Geo.CostTest do
   # (spec/12 §1.2).
   use ExUnit.Case, async: true
 
-  alias Macaw.Draw.Geo.{Path, Projection}
+  alias Macaw.Draw.Geo.{Path, Projection, Tiles, Viewport}
   alias Macaw.Frame.Test.Work
 
   @moduletag :gate
@@ -61,5 +61,34 @@ defmodule Macaw.Draw.Geo.CostTest do
       {measured, pin} = @world_pins[@type_]
       assert count <= pin, "#{count} over the pin #{pin} (measured #{measured})"
     end
+  end
+
+  # A Mercator view of London at zoom 12 on a 700 × 450 plot.
+  defp city do
+    k = 256 * 4096 / (2 * :math.pi())
+    merc = :math.log(:math.tan(:math.pi() / 4 + 51.5 * :math.pi() / 360))
+
+    {:ok, p} =
+      Projection.new(:mercator, scale: k, center: {-0.13, 0}, translate: {350, 225 + k * merc})
+
+    p
+  end
+
+  test "the tile cover at 700 x 450 counts within its pin" do
+    p = city()
+    {count, {:ok, tiles}} = Work.gate(fn -> Tiles.cover(p, {700, 450}) end)
+    assert length(tiles) in 6..20
+    # Measured 2026-11-16 (macaw_frame#23): 164 reductions.
+    assert count <= 180, "#{count} over the pin 180 (measured 164)"
+  end
+
+  test "the viewport box at 700 x 450 counts within its pins, sampled and exact" do
+    {:ok, ee} = Projection.new(:equal_earth, scale: 300, translate: {350, 225}, rotate: {-20, 0})
+    {sampled, {:ok, _}} = Work.gate(fn -> Viewport.box(ee, {700, 450}) end)
+    p = city()
+    {exact, {:ok, _}} = Work.gate(fn -> Viewport.box(p, {700, 450}) end)
+    # Measured 2026-11-16 (macaw_frame#23): 135,750 sampled, 71 exact.
+    assert sampled <= 149_325, "sampled #{sampled} over the pin 149,325 (measured 135,750)"
+    assert exact <= 78, "exact #{exact} over the pin 78 (measured 71)"
   end
 end
