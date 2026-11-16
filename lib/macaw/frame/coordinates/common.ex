@@ -6,7 +6,7 @@ defmodule Macaw.Frame.Coordinates.Common do
   # margin, and `prepare`, which answers its projection, layout or panels and the plot its
   # scales range over.
 
-  alias Macaw.Frame.{Coordinates, Scales}
+  alias Macaw.Frame.{Coordinates, Legend, Scales}
   alias Macaw.Frame.Coordinates.Model
   alias Macaw.Layers.{Names, Theme}
 
@@ -39,11 +39,18 @@ defmodule Macaw.Frame.Coordinates.Common do
         opts: opts,
         size: {fw * w, fh * h},
         box: box,
+        component: size,
         system: system,
         prepare: prepare
       }
 
-      over(base, margin)
+      legend_opts = legend_opts(opts, inputs)
+
+      with {:ok, model} <- over(base, margin),
+           grown = Legend.fit(model, legend_opts),
+           {:ok, model} <- if(grown == margin, do: {:ok, model}, else: over(base, grown)) do
+        {:ok, %{model | legend_fit: Legend.status(model, legend_opts)}}
+      end
     end
   end
 
@@ -81,6 +88,7 @@ defmodule Macaw.Frame.Coordinates.Common do
         frame: base.name,
         size: base.size,
         box: base.box,
+        component: base.component,
         margin: margin,
         plot: plot,
         scales: realized.scales,
@@ -180,6 +188,22 @@ defmodule Macaw.Frame.Coordinates.Common do
       {:error, _faults} ->
         []
     end
+  end
+
+  @doc false
+  # What the legend's layout reads beside the model: the theme, the design's styles and the
+  # slots' schemas, for declared names.
+  @spec legend_opts(keyword(), map()) :: keyword()
+  def legend_opts(opts, inputs) do
+    slots = inputs |> Map.get(:slots, %{}) |> map()
+
+    schemas =
+      for {name, %{schema: %Macaw.Data.Schema{} = schema}} <- slots,
+          into: %{},
+          do: {spelled(name), schema}
+
+    styles = inputs |> Map.get(:design, %{}) |> map() |> Map.get(:styles, %{}) |> map()
+    [theme: theme(opts), styles: styles, schemas: schemas, mode: :literal]
   end
 
   @doc false

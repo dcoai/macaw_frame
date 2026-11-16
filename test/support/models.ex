@@ -76,7 +76,7 @@ defmodule Macaw.Frame.Test.Models do
     @impl true
     def bend(_model, element), do: element
     @impl true
-    def furniture(_model, _opts), do: {:ok, []}
+    def furniture(model, opts), do: Macaw.Frame.Furniture.cartesian(model, opts)
     @impl true
     def clip(%Model{plot: plot}), do: {:rect, 0, 0, plot.width, plot.height}
     @impl true

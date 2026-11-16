@@ -154,5 +154,28 @@ defmodule Macaw.Frame.CoordinatesTest do
     assert small.plot == %{width: 180.0, height: 180}
     assert large.plot == %{width: 380.0, height: 380}
     assert small.margin == large.margin
+
+    # The same design at two sizes: identical furniture text, at the same font size, over
+    # two plots.
+    design =
+      Map.merge(frame, %{
+        scales: %{"step" => %{kind: :linear, domain: [0, 10]}},
+        axes: [%{scale: "step", side: :bottom, ticks: 5}]
+      })
+
+    {:ok, small} = Models.Grid.realize(design, %{}, size: {400, 200})
+    {:ok, large} = Models.Grid.realize(design, %{}, size: {800, 400})
+    {:ok, a} = Models.Grid.furniture(small, labels: [%{anchor: :title, text: "Title"}])
+    {:ok, b} = Models.Grid.furniture(large, labels: [%{anchor: :title, text: "Title"}])
+    assert texts(a) == texts(b)
+    assert small.plot != large.plot
   end
+
+  defp texts(elements) when is_list(elements), do: Enum.flat_map(elements, &texts/1)
+
+  defp texts(%Macaw.Draw.IR.Element{type: :text, content: c, style: style}),
+    do: [{c, Map.get(style, :font_size)}]
+
+  defp texts(%Macaw.Draw.IR.Element{children: children, style: style}),
+    do: Enum.map(texts(children), fn {c, size} -> {c, size || Map.get(style, :font_size)} end)
 end

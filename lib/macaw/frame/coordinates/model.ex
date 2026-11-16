@@ -7,7 +7,7 @@ defmodule Macaw.Frame.Coordinates.Model do
     * `name` - the model's name; `module` the module that realized it;
     * `frame` - the frame's name in the document, a string;
     * `size` - `{width, height}` of the frame's own pixel box (§1.4), and `box` that box as
-      `[x, y, w, h]` in the component's pixels;
+      `[x, y, w, h]` in the component's pixels, `component` the component's own size;
     * `margin` - `%{top, right, bottom, left}` in pixels, after a legend grew it (§3.3);
     * `plot` - `%{width, height}`, the box less the margins;
     * `scales` - the realized `Macaw.Draw.Scale` structs by name (§2);
@@ -33,6 +33,7 @@ defmodule Macaw.Frame.Coordinates.Model do
             frame: nil,
             size: {600, 400},
             box: [0, 0, 600, 400],
+            component: {600, 400},
             margin: %{top: 20, right: 20, bottom: 30, left: 40},
             plot: %{width: 540, height: 350},
             scales: %{},
@@ -59,6 +60,7 @@ defmodule Macaw.Frame.Coordinates.Model do
           frame: String.t() | nil,
           size: {number(), number()},
           box: [number()],
+          component: {number(), number()},
           margin: %{top: number(), right: number(), bottom: number(), left: number()},
           plot: %{width: number(), height: number()},
           scales: %{String.t() => struct()},

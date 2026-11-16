@@ -468,6 +468,9 @@ defmodule Macaw.Frame.Coordinates do
   defp type?(value, {:struct, module}), do: is_struct(value, module)
   defp type?(value, :model), do: is_atom(value) and value not in [nil, true, false]
   defp type?(value, :number), do: is_number(value)
+  defp type?(value, :string), do: is_binary(value)
+  defp type?(value, :integer), do: is_integer(value) and value >= 0
+  defp type?({x, y, w, h}, :rect), do: Enum.all?([x, y, w, h], &is_number/1)
   defp type?(value, :pair), do: match?({x, y} when is_number(x) and is_number(y), value)
   defp type?(_value, _type), do: false
 
