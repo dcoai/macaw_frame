@@ -6,7 +6,7 @@ defmodule Macaw.Draw.Layout.ConventionsTest do
 
   alias Macaw.Draw.IR.Path
   alias Macaw.Draw.Layout
-  alias Macaw.Draw.Layout.{Cluster, Hierarchy, Tree}
+  alias Macaw.Draw.Layout.{Cluster, Hierarchy, Pack, Partition, Tree, Treemap}
   alias Macaw.Frame.Test.{Generators, Total}
 
   doctest Layout
@@ -34,6 +34,52 @@ defmodule Macaw.Draw.Layout.ConventionsTest do
           {[:size], {:type, :size}}
         ],
         string: {"node_size", {2, 3}, :node_size, {2, 3}}
+      },
+      %{
+        module: Pack,
+        bad: [size: "big", padding: -1, radius: fn _, _ -> 1 end],
+        faults: [
+          {[:padding], {:type, :padding}},
+          {[:radius], {:type, :function1}},
+          {[:size], {:type, :size}}
+        ],
+        string: {"padding", 2, :padding, 2}
+      },
+      %{
+        module: Partition,
+        bad: [size: {1}, padding: :wide, round: "yes"],
+        faults: [
+          {[:padding], {:type, :non_negative_number}},
+          {[:round], {:type, :boolean}},
+          {[:size], {:type, :size}}
+        ],
+        string: {"round", true, :round, true}
+      },
+      %{
+        module: Treemap,
+        bad: [
+          size: nil,
+          tile: "spiral",
+          padding: -2,
+          padding_top: -1,
+          padding_right: :x,
+          padding_bottom: "1",
+          padding_left: [],
+          padding_inner: -3,
+          round: 1
+        ],
+        faults: [
+          {[:padding], {:type, :non_negative_number}},
+          {[:padding_bottom], {:type, :non_negative_number}},
+          {[:padding_inner], {:type, :non_negative_number}},
+          {[:padding_left], {:type, :non_negative_number}},
+          {[:padding_right], {:type, :non_negative_number}},
+          {[:padding_top], {:type, :non_negative_number}},
+          {[:round], {:type, :boolean}},
+          {[:size], {:type, :size}},
+          {[:tile], {:unknown, :tile, "spiral"}}
+        ],
+        string: {"tile", "binary", :tile, :binary}
       }
     ]
   end
@@ -48,7 +94,8 @@ defmodule Macaw.Draw.Layout.ConventionsTest do
     [
       {:shape, Macaw.Draw.Layout.Links.shapes(), &Tree.columns(laid, :links, shape: &1)},
       {:orientation, Macaw.Draw.Layout.Links.orientations(),
-       &Tree.columns(laid, :links, orientation: &1)}
+       &Tree.columns(laid, :links, orientation: &1)},
+      {:tile, Treemap.tiles(), &Treemap.new(tile: &1)}
     ]
   end
 
@@ -60,12 +107,19 @@ defmodule Macaw.Draw.Layout.ConventionsTest do
     {:ok, cluster} = Cluster.new(node_size: {2, 3})
     laid_tree = Tree.generate(tree, root)
     laid_cluster = Cluster.generate(cluster, root)
+    {:ok, pack} = Pack.new(size: {10, 10}, padding: 1)
+    {:ok, partition} = Partition.new(size: {10, 10})
+    {:ok, treemap} = Treemap.new(size: {10, 10}, tile: :binary)
 
     [
       {"tree nodes", Tree.columns(laid_tree, :nodes, [])},
       {"tree links", Tree.columns(laid_tree, :links, [])},
       {"cluster nodes", Cluster.columns(laid_cluster, :nodes, [])},
-      {"cluster links", Cluster.columns(laid_cluster, :links, orientation: :horizontal)}
+      {"cluster links", Cluster.columns(laid_cluster, :links, orientation: :horizontal)},
+      {"pack nodes", Pack.columns(Pack.generate(pack, root), :nodes, [])},
+      {"pack links", Pack.columns(Pack.generate(pack, root), :links, [])},
+      {"partition nodes", Partition.columns(Partition.generate(partition, root), :nodes, [])},
+      {"treemap nodes", Treemap.columns(Treemap.generate(treemap, root), :nodes, [])}
     ]
   end
 

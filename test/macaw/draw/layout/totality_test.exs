@@ -8,7 +8,7 @@ defmodule Macaw.Draw.Layout.TotalityTest do
   use ExUnitProperties
 
   alias Macaw.Draw.Layout
-  alias Macaw.Draw.Layout.{Cluster, Graph, Hierarchy, Links, Tree}
+  alias Macaw.Draw.Layout.{Cluster, Graph, Hierarchy, Links, Pack, Partition, Tree, Treemap}
   alias Macaw.Frame.Test.{Generators, Total}
 
   # Each public function with a valid argument list and, per position, `{valid, {kind,
@@ -17,6 +17,9 @@ defmodule Macaw.Draw.Layout.TotalityTest do
     {:ok, root, []} = Hierarchy.stratify(~w(r a b), [nil, "r", "r"], [])
     {:ok, tree} = Tree.new()
     {:ok, cluster} = Cluster.new()
+    {:ok, pack} = Pack.new()
+    {:ok, partition} = Partition.new()
+    {:ok, treemap} = Treemap.new()
     laid = Tree.generate(tree, root)
     schema = [{:a, 0, :number}]
 
@@ -53,6 +56,18 @@ defmodule Macaw.Draw.Layout.TotalityTest do
       {Cluster, :new, [{[], {:options, []}}]},
       {Cluster, :generate, [{cluster, {:struct, []}}, {root, {:node, [1]}}]},
       {Cluster, :columns,
+       [{laid, {:node, []}}, {:nodes, {:spelling, [1]}}, {[], {:options, [2]}}]},
+      {Pack, :new, [{[], {:options, []}}]},
+      {Pack, :generate, [{pack, {:struct, []}}, {root, {:node, [1]}}]},
+      {Pack, :columns, [{laid, {:node, []}}, {:nodes, {:spelling, [1]}}, {[], {:options, [2]}}]},
+      {Pack, :enclose, [{[], {:list, []}}]},
+      {Partition, :new, [{[], {:options, []}}]},
+      {Partition, :generate, [{partition, {:struct, []}}, {root, {:node, [1]}}]},
+      {Partition, :columns,
+       [{laid, {:node, []}}, {:nodes, {:spelling, [1]}}, {[], {:options, [2]}}]},
+      {Treemap, :new, [{[], {:options, []}}]},
+      {Treemap, :generate, [{treemap, {:struct, []}}, {root, {:node, [1]}}]},
+      {Treemap, :columns,
        [{laid, {:node, []}}, {:nodes, {:spelling, [1]}}, {[], {:options, [2]}}]},
       {Links, :path,
        [
@@ -194,10 +209,22 @@ defmodule Macaw.Draw.Layout.TotalityTest do
     {:ok, tree} = Tree.new(size: {100, 50})
     {:ok, cluster} = Cluster.new(node_size: {3, 4})
 
+    {:ok, pack} = Pack.new(size: {100, 50}, padding: 2)
+    {:ok, partition} = Partition.new(size: {100, 50}, padding: 1, round: true)
+
+    treemaps =
+      for tile <- Treemap.tiles() do
+        {:ok, treemap} = Treemap.new(size: {100, 50}, tile: tile, padding: 1, padding_inner: 2)
+        fn -> Treemap.columns(Treemap.generate(treemap, root), :nodes, []) end
+      end
+
     [
       fn -> Tree.columns(Tree.generate(tree, root), :links, []) end,
-      fn -> Cluster.columns(Cluster.generate(cluster, root), :nodes, []) end
-    ]
+      fn -> Cluster.columns(Cluster.generate(cluster, root), :nodes, []) end,
+      fn -> Pack.columns(Pack.generate(pack, root), :links, []) end,
+      fn -> Pack.columns(Pack.generate(pack, Hierarchy.count(root)), :nodes, []) end,
+      fn -> Partition.columns(Partition.generate(partition, root), :nodes, []) end
+    ] ++ treemaps
   end
 
   # The network layouts over one generated graph.

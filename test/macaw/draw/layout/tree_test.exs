@@ -7,8 +7,8 @@ defmodule Macaw.Draw.Layout.TreeTest do
   use ExUnit.Case, async: true
 
   alias Macaw.Draw.IR.Path
-  alias Macaw.Draw.Layout.{Cluster, Hierarchy, Links, Tree}
-  alias Macaw.Frame.Test.Golden
+  alias Macaw.Draw.Layout.{Cluster, Hierarchy, Links, Pack, Partition, Tree, Treemap}
+  alias Macaw.Frame.Test.{Golden, Total}
 
   doctest Tree
   doctest Cluster
@@ -193,6 +193,16 @@ defmodule Macaw.Draw.Layout.TreeTest do
 
     assert Links.path(:line, "diagonal", from, to) ==
              {:error, [{[1], {:unknown, :orientation, "diagonal"}}]}
+
+    # A pack's link is the straight segment between the centers whatever the shape asked.
+    {:ok, pack} = Pack.new(size: {100, 100})
+    root = hierarchy(%{name: "r", children: [%{name: "a"}, %{name: "b"}]}) |> Hierarchy.count()
+    links = Pack.columns(Pack.generate(pack, root), :links, shape: :curve)
+
+    for {path, x0, y0, x1, y1} <-
+          Enum.zip([links["path"], links["x0"], links["y0"], links["x1"], links["y1"]]) do
+      assert path.commands == [{:M, x0, y0}, {:L, x1, y1}]
+    end
   end
 
   # layouts-tree-columns-output
@@ -229,6 +239,23 @@ defmodule Macaw.Draw.Layout.TreeTest do
 
       assert module.columns(laid, :cells, []) ==
                {:error, [{[:output], {:unknown, :output, :cells}}]}
+    end
+
+    {:ok, pack} = Pack.new(size: {10, 10})
+    packed = Pack.columns(Pack.generate(pack, Hierarchy.count(root)), :nodes, [])
+    assert Map.keys(packed) |> Enum.sort() == ~w(depth height id r row value x y)
+
+    counted = Hierarchy.count(root)
+
+    for module <- [Partition, Treemap] do
+      {:ok, layout} = module.new(size: {10, 10})
+      laid = module.generate(layout, counted)
+      nodes = module.columns(laid, :nodes, [])
+      assert Map.keys(nodes) |> Enum.sort() == ~w(depth height id row value x0 x1 y0 y1)
+      assert nodes["x1"] == Enum.map(Hierarchy.descendants(laid), & &1.x1)
+
+      assert Total.assert_total(&module.columns/3, [laid, :links, []]) ==
+               {:error, [{[:output], {:unknown, :output, :links}}]}
     end
   end
 end
