@@ -38,7 +38,7 @@ a purge injected while the counted run is alive makes reductions/2 run it again,
 
 **The counted function waits on no other process** (visualize #1135, D-315). A `receive` that finds its message already queued costs fewer reductions than one that waits for it, so a wait's count is the race's, not the code's. Everything a gate counts is synchronous work in the calling process; a gate over work that spans processes (a contained cell's turn) is `macaw_live` 07's.
 
-**Gates count macaw_data's Elixir path** (visualize #1056). `reductions(fun, native: :elixir)` sets `Macaw.Data.Native.enter(:elixir)` inside the counted process itself, where it ends with the run; calling `Macaw.Data.Native.elixir/1` inside `fun` would do the work in a process of its own and count only its plumbing. Reductions do not count a native kernel's work, so every gate counts the Elixir path, and what the kernels are worth is a `:benchmark` test's milliseconds (§5.5).
+**Gates count macaw_data's Elixir path** (visualize #1056). `reductions(fun, native: :elixir)` sets `Macaw.Data.Native.enter(:elixir)` inside the counted process itself, where it ends with the run; calling `Macaw.Data.Native.elixir/1` inside `fun` would do the work in a process of its own and count only its plumbing. Reductions do not count a native kernel's work, so every gate counts the Elixir path; and since this package builds no native code (00, owner, 2026-11-16), every `:benchmark` test runs that path too. What macaw_data's kernels are worth is macaw_data's to measure, not this package's (§5.5).
 
 ```test:perf-work-native
 reductions/2 with native: :elixir counts the Elixir path's work in the counted process whether or not the kernels are loaded, and an unknown scope is an error naming it
@@ -170,7 +170,7 @@ every gate test of Macaw.Draw is tagged as a gate and named in this section's li
 
 **A live Frame is measured on its real loop** (visualize #988, #998). `Macaw.Frame.Test.FrameLoop` runs one full-width Frame (1,140 px plot, resolution `1`) over a slot holding a sliding window of 50,000 rows of three columns, `t` (integer microseconds one second apart, the window field), `v` and `w` (floats), held in 1,000-row chunks. Each frame delivers the window with one new chunk at its end and one gone from its start, then renders. The charts, one per run: `"dashboard"` (a line at the slot's derived budget, `4 × w` rows, 05), `"line"`, `"area"` and `"point"` (the whole window drawn), and `"lttb"` and `"m4"` (a line whose slot reduces through those operations to the plot). Every layer renders `:svg` (10 §2.7), so the run measures the whole drawing. The loop's other half (the source's merge and trim, the reduction to a budget, the process boundary) is `macaw_live` 07's; this file pins the Frame's part, `delivery/3` and the render.
 
-- **The benchmark** (`:benchmark`) reports the median and 95th-percentile milliseconds of a frame over 30 frames after 5 warm-up, the median reductions (§1.1, `native: :elixir`), the SVG's bytes and the parts of the drawing the delivery reused and computed (10 §6), once on the Elixir path and once with macaw_data's kernels loaded, whose worth is the milliseconds.
+- **The benchmark** (`:benchmark`) reports the median and 95th-percentile milliseconds of a frame over 30 frames after 5 warm-up, the median reductions (§1.1, `native: :elixir`), the SVG's bytes and the parts of the drawing the delivery reused and computed (10 §6), on macaw_data's Elixir path (§1.1), the one path a pure-Elixir package builds; there is no run with macaw_data's kernels, which this package cannot build (owner, 2026-11-16).
 - **The reference** is visualize's last measurement of the cell's share (macaw_data's Elixir path, hooks unarmed, D-277, #1076, #1084), which the parity gate (§7) holds the Frame to on the same workload:
 
   | Chart | Cell reductions a frame | SVG bytes | Reused / computed |
@@ -190,7 +190,7 @@ the frame loop at 2,000 rows draws every chart each frame with the window's size
 ```
 
 ```test:perf-live-frame-ms
-(benchmark) the frame loop at 50,000 rows reports median and p95 ms, median reductions on the Elixir path, SVG bytes and reuse for every chart, with and without macaw_data's kernels
+(benchmark) the frame loop at 50,000 rows, run inside macaw_data's Elixir path, reports median and p95 ms, median reductions, SVG bytes and reuse for every chart, and no run of it loads macaw_data's kernels
 ```
 
 ### 5.6 Hooks computed on interest {#perf-hooks-interest}
@@ -224,6 +224,21 @@ A layer drawn once per part would be twice its plain count or more, so the first
 
 ```test:perf-provisional
 over 50,000 rows a claim at 45,000 costs a line under 2x and an area, circle, symbol and rect under 1.5x their plain counts; the cost scales under 5.5x for 5x the rows; a claim past every row costs an area under 15 reductions a row more
+```
+
+### 5.8 The raster target {#perf-raster}
+
+**A raster pays one extra port open per call, and holds nothing between calls** ([10-rendering.md §9.4](10-rendering.md#rendering-raster-binary)). `Macaw.Draw.Render.Raster` reads its program from its `:resvg` option, else the `PATH`, and reads the program's version with `resvg --version` on every call, since it caches nothing: a render is two port opens, the probe and the render, and the probe is a short read of a few lines. That is its listed cost, the price of reading no application environment and keeping no `:persistent_term`. Reductions do not count the work of a program in its own OS process, so the gate is structural and the time a benchmark's.
+
+- **Structural**: one `to_png/2` opens exactly two ports, the version probe and the render, writes nothing to `:persistent_term` or the application environment, and a second call opens two again.
+- **Benchmark**: the median milliseconds of the probe alone and of a whole render of the line fixture at 700 × 450, reported side by side, so the probe's share of a render is visible.
+
+```test:perf-raster-probe
+a raster render traced opens two ports, the version probe and the render, and writes neither :persistent_term nor the application environment; a second render opens two again
+```
+
+```test:perf-raster-ms
+(benchmark) the version probe alone and a whole raster render of the line fixture at 700 x 450 report their median ms side by side
 ```
 
 ## 6. The benchmark harness {#perf-benchmark}
@@ -327,7 +342,8 @@ a Macaw.Draw module whose file states a cost ratio and has no absolute pin in th
 - **Still renders keep visualize's gallery budgets**, 4 M light and 40 M heavy at 700 × 450, applied to the catalog fixtures (§5.3).
 - **The benchmark harness counts reductions beside its times**, so its report and the gates speak one unit (§6).
 - **The frame budget is 16.7 ms**, a 60 Hz frame, as visualize took it when its own spec stated none; it is the target 08, 09 and §8 refer to, reported by benchmarks, never a gate (§5.5).
-- **Gates count on macaw_data's Elixir path**, since a native kernel's work is not in a reduction count; the kernels' worth is reported in milliseconds (§1.1, §5.5).
+- **Gates and benchmarks run on macaw_data's Elixir path**, since a native kernel's work is not in a reduction count and a pure-Elixir package cannot build the kernels; their worth is macaw_data's to measure (§1.1, §5.5).
+- **The raster's version probe runs per call**, one extra port open, rather than a cache in `:persistent_term`, so the raster target reads only its arguments; the cost is gated structurally and timed by a benchmark (§5.8).
 - **The live frame keeps visualize's workload** (50,000 rows, 1,000-row chunks, six charts) with only the Frame's half here; the board's half is `macaw_live` 07's (§5.5).
 - **Hooks' data is computed on interest**, carried from D-277 and D-278, with visualize's measurements as bounds rounded up (§5.6).
 - **The reference sizes of §8 are this file's choice**: the larger size of each ratio claim, or a size the catalog draws, so one run serves both the ratio and the pin (§8).

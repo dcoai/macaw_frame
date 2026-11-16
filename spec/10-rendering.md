@@ -35,7 +35,7 @@ This file is how a Frame becomes something a person sees: the **scene**, `Macaw.
 | `Macaw.Frame.Hooks.States` | view states (hover, focus) as data (§7.2) | `Visualize.Hooks.States` |
 | `priv/static/macaw_frame/*.js` | the hooks and their shared modules, static ES modules (§7) | the sources of `Visualize.Hooks.*`'s `js_hook/0`, `js_decoder/0`, `js_bus/0`, `js_motion/0`, `js_items/0` |
 | `priv/static/macaw_frame/frame.css` | the Frame's static stylesheet (§3.6) | `Visualize.Stylesheet` (`css/0`, its rules) |
-| `priv/fonts/` | the bundled faces (§9.6) | visualize's `test/support/fonts/` |
+| `priv/fonts/` | the bundled faces (§9.6) | visualize's `test/support/fonts/DejaVuSans.ttf` and `LICENSE` (the regular face); the bold face from the DejaVu fonts release |
 | `Macaw.Frame.Output` | the Frame's output targets: a standalone SVG with its rules embedded, and a PNG (§10) | `Visualize.Render.to_document/2`, `Visualize.Stylesheet` (`rules/1`, `classes/1`, `embed/1`), `Visualize.Render.to_png/2`, `Visualize.Chart.render/2` (`root: true`) |
 
 **Not carried over:** `Visualize.Backend.Hybrid`'s inline-styled container (its layering is §2.6, its styles §3.6); the `:js` canvas output and `CanvasChart`'s `data-script`, which need `new Function` (macaw spec/10 §1); the Nx dependency of the binary encoder (§4.5); `Visualize.Hooks.install!/0` and the bundle, since hooks are static files (§7); `BuilderHook` (the design builder is out of scope, 00) and `BoardHook` (a board is a surface, `macaw_live`'s: its width and ratio push is each cell's `FrameResize`, §7.11, and its `Selected: …` announcement the Frame's `selection` request, 11 §6); `Visualize.Hooks.Announcer` (`VisualizeAnnouncer`), since the page's one announcer is Macaw's client module's (macaw_component 02 §8.2, 11 §6); `Visualize.Sheets` and its plug, since a generated sheet is a declared stylesheet the host serves (§5); `Visualize.TileProxy`, since tiles go through Macaw's asset proxy (§8); `Visualize.Interaction`, the interaction holder, which is `Macaw.State` (01); `Visualize.Observation`'s holder and `{:visualize_observation, …}` message, since observation is Macaw's contract and the host's plan (macaw_component 01 §1.6; the hooks' part is §7.3); the frame acknowledgement of `data-ack` (backpressure is `macaw_live`'s, its 02); the drawing in a process of its own (D-206), which is `macaw_live`'s contained cell, heap-limited (its 02); the `visualize_event` wire, which is Macaw's event wire (§7.1).
@@ -1174,7 +1174,7 @@ tiles draw beneath a binary layer in the backdrop and their attribution over it;
 
 ## 9. The raster target {#rendering-raster}
 
-`Macaw.Draw.Render.Raster` rasterizes the package's SVG to PNG through **resvg run as a port** (visualize spec/09 §9, D-121, D-213). It is the one module that runs resvg, so the rasterizer is replaceable in one place.
+`Macaw.Draw.Render.Raster` rasterizes the package's SVG to PNG through **resvg run as a port** (visualize spec/09 §9, D-121, D-213). It is the one module that runs resvg, so the rasterizer is replaceable in one place. **It takes its program and its fonts as options and reads no application environment** (06 §1.1): a host names the binary where it calls, and the module holds nothing between calls.
 
 ```elixir
 @spec to_png(IR.Element.t() | String.t(), keyword()) ::
@@ -1194,16 +1194,17 @@ A `:root` scene is rendered as the **self-contained document** of §10.2 first, 
 
 | Option | Default | Meaning | Flag |
 |---|---|---|---|
+| `:resvg` | `System.find_executable("resvg")` | the path of the resvg program, expanded; a path that names no executable is `:no_rasterizer` (§9.4) | none |
 | `:scale` | `1` | device pixel ratio, positive; the PNG is the root's size times it | `--zoom` |
 | `:background` | `nil` | a CSS color painted beneath; `nil` transparent | `--background` |
-| `:fonts` | `Macaw.Draw.Render.Fonts.default()` | the font configuration (§9.6) | `--use-fonts-dir`, `--skip-system-fonts`, the five `--*-family` flags |
+| `:fonts` | `Macaw.Draw.Render.Fonts.default()` | the font configuration, its directories the bundled ones by default (§9.6) | `--use-fonts-dir`, `--skip-system-fonts`, the five `--*-family` flags |
 | `:font_family` | the theme's font list | written as the root's `font-family` unless it has one (§9.7) | none |
 | `:timeout` | `30_000` | milliseconds before the render is killed | none |
 
 Every render passes `--resources-dir` with `System.tmp_dir!/0`; the SVG holds no relative reference, so nothing is read from it. An option of the wrong type is `{:error, {:option, key, value}}`, checked before anything else, so it is answered whether or not a binary is installed (visualize raised `ArgumentError`).
 
 ```test:rendering-raster-options
-each option becomes its flag; a scale that is not positive, a background that is not a string, a font configuration naming a missing directory and a timeout that is not a positive integer are each an option error before any binary is looked for
+each option becomes its flag; a resvg path that is not a string, a scale that is not positive, a background that is not a string, a font configuration naming a missing directory and a timeout that is not a positive integer are each an option error before any binary is looked for
 ```
 
 ### 9.3 Results {#rendering-raster-results}
@@ -1212,7 +1213,7 @@ each option becomes its flag; a scale that is not positive, a background that is
 
 | Error | When |
 |---|---|
-| `:no_rasterizer` | no binary configured or on the `PATH`, or the configured path names no executable |
+| `:no_rasterizer` | no `:resvg` option and no `resvg` on the `PATH`, or the `:resvg` path names no executable |
 | `{:rasterizer_version, found, required}` | the binary is older than the supported minimum |
 | `:css_references` | the SVG holds `var(--` |
 | `:timeout` | the render outlasted `:timeout`; its processes were killed |
@@ -1224,10 +1225,10 @@ a frame's root renders to a PNG whose IHDR is its size times the scale, with no 
 
 ### 9.4 The binary and its version {#rendering-raster-binary}
 
-The binary is the host's setting, `config :macaw_frame, :resvg, path`, expanded and accepted when it names an executable; else the first `resvg` on the `PATH`. **A configured path that names nothing is `:no_rasterizer`, never replaced by the `PATH`'s.** The setting is read at every call. The version is read from `resvg --version` before the first render and cached in `:persistent_term` under the binary's path, modification time and size, so a binary replaced in place is read again. **The minimum supported version is pinned** in the module (`minimum/0`), the oldest one the raster goldens hold on (14 §2), and the CI's binary is pinned by its release and checksum (14 §6); the spec names no number, so moving the pin is a change to the module and the CI together. `to_png/3` takes availability as a boolean, the seam a test uses to reach the absent branch.
+The binary is the caller's `:resvg` option, expanded and accepted when it names an executable; without the option, `System.find_executable("resvg")`, the first `resvg` on the `PATH`. **A given path that names nothing is `:no_rasterizer`, never replaced by the `PATH`'s.** No application environment is read (06 §1.1; the family reads none, macaw#325), so the module moves to `macaw_draw` unchanged. **The version is probed on every call** from `resvg --version`, one port open before the render, and **nothing is cached**: no `:persistent_term`, no ETS, so a binary replaced in place is read on the next call and the package holds no rasterizer state. The probe is the raster's listed extra cost ([12-performance.md §5.8](12-performance.md#perf-raster)). **The minimum supported version is pinned** in the module (`minimum/0`), the oldest one the raster goldens hold on (14 §2), and the CI's binary is pinned by its release and checksum (14 §6); the spec names no number, so moving the pin is a change to the module and the CI together. `to_png/3` takes availability as a boolean, the seam a test uses to reach the absent branch.
 
 ```test:rendering-raster-binary
-a configured path naming nothing is no_rasterizer even with resvg on the PATH; a stand-in printing a version under the minimum, or none, is refused; the absent branch is reached through the availability argument
+a resvg option naming nothing is no_rasterizer even with resvg on the PATH; with no option the PATH's binary is used; a stand-in printing a version under the minimum, or none, is refused; a stand-in replaced between two calls is probed again; the module reads no application environment and writes no persistent term; the absent branch is reached through the availability argument
 ```
 
 ### 9.5 The port {#rendering-raster-port}
@@ -1268,7 +1269,7 @@ with TMPDIR at a fresh empty directory a render leaves it empty and the working 
 | `system` | `false` | whether the system's fonts are loaded too |
 | `families` | each of `serif`, `sans_serif`, `monospace`, `cursive`, `fantasy` → `"DejaVu Sans"` | the family each CSS generic names |
 
-- **The bundled faces** ship in the package: `priv/fonts/DejaVuSans.ttf` and `DejaVuSans-Bold.ttf` (the regular and bold faces, the weights a frame draws), under the Bitstream Vera license with DejaVu's changes in the public domain, its notice in `priv/fonts/LICENSE`. `Fonts.bundled_dir/0` is that directory. visualize bundled one face for its tests only and defaulted to the system's fonts; here the default **is** the bundled faces with the system off, so a host on a slim image draws text, and two hosts draw the same pixels. **Only DejaVu Sans regular and bold are bundled**: no serif, monospace or italic face. A serif or a monospace face is a later addition, made when a design asks for one; until then every generic maps to DejaVu Sans, and a design that names another family draws it only where a host adds it.
+- **The bundled faces** ship in the package: `priv/fonts/DejaVuSans.ttf` and `DejaVuSans-Bold.ttf` (the regular and bold faces, the weights a frame draws), under the Bitstream Vera license with DejaVu's changes in the public domain, its notice in `priv/fonts/LICENSE`. `Fonts.bundled_dir/0` is that directory. **The two come from different places**: the regular face is copied from visualize, which ships it alone, in `test/support/fonts/DejaVuSans.ttf` with its `LICENSE`; visualize has no bold face, so `DejaVuSans-Bold.ttf` is taken from the DejaVu fonts release, under the same license, and placed beside it. visualize bundled one face for its tests only and defaulted to the system's fonts; here the default **is** the bundled faces with the system off, so a host on a slim image draws text, and two hosts draw the same pixels. **Only DejaVu Sans regular and bold are bundled**: no serif, monospace or italic face. A serif or a monospace face is a later addition, made when a design asks for one; until then every generic maps to DejaVu Sans, and a design that names another family draws it only where a host adds it.
 - **A host adds** directories and maps generics to families it ships (`Fonts.new(dirs: [...], families: [sans_serif: "Inter"])`), or turns the system on; a wrong configuration fails loudly in the warnings (§9.7).
 - **Nothing is cached**: resvg builds its font database per call from the flags (a few milliseconds per directory), so a font added to a directory is seen by the next render and the package holds no font state.
 - **One text estimate.** The server lays text out by `Macaw.Draw.Text.width/2` (07; 0.6 × the font size per character, visualize's `Visualize.Chart.Text.width/2`), the one the layout, the legend and a label's fit read, and the bundled sans face is the face that estimate is held to: a label laid out on the server fits when rasterized (14 §2).
@@ -1359,7 +1360,8 @@ png/3 of every catalog fixture answers a PNG of the frame's size and no warnings
 - **Hover sends nothing to the server**: the crosshair's `{index}` event is not carried over (§7.4).
 - **A zoom emits only when the view needs more detail** (under half the drawn domain visible, or an undrawn domain exposed) (§7.6).
 - **Resize reports a size through the `macaw:size` DOM event that macaw_live reads, not the event wire**, and drops visualize's `reduced_motion` push: reduced motion is CSS's and the hooks', and reaches the server as the context's `motion:` once the contract carries it (§7.11, 01 §9).
-- **The raster's default fonts are the bundled DejaVu Sans regular and bold, system fonts off, every generic mapped to it** (§9.6).
+- **The raster's default fonts are the bundled DejaVu Sans regular and bold, system fonts off, every generic mapped to it** (§9.6); the regular face is visualize's, the bold the DejaVu fonts release's, since visualize ships no bold.
+- **The raster takes its program as the `:resvg` option**, where visualize read `config :visualize, :resvg`; it reads no application environment and probes the version per call rather than caching it in `:persistent_term` (§9.4).
 - **The resvg minimum is pinned in the module and the CI, named nowhere in the spec** (§9.4).
 - **A standalone SVG keeps tile hrefs at the proxy route**; inlining tiles as `data:` URIs is not specified, and a raster draws no tiles (§8, §10.2).
 - **The raster bundles DejaVu Sans regular and bold only**; serif and monospace faces are a later addition, if a design asks (§9.6).

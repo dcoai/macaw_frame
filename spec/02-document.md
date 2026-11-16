@@ -25,7 +25,6 @@ Names in a design are strings, matched by spelling. The library's own vocabulari
 | `Macaw.Frame.Text` | a text's parts, holes and lines; widths through `Macaw.Draw.Text.width/2` (07 §20) | `Visualize.Chart.Text` |
 | `Macaw.Frame.Style` | style resolution, merge, projection and binding | `Visualize.Chart.Style` |
 | `Macaw.Frame.Style.Parts`, `.Defaults`, `.Sizes`, `.Motion`, `.Generated`, `.Inherited`, `.Explain` | the parts and their shorthands, defaults by container, unit sizes, motion parts, generator results, inherited keys, and `explain/2` of an element | `Visualize.Chart.Style.Parts`, `.Defaults`, `.Sizes`, `.Motion`, `.Generated`, `.Inherited`, `.Explain` |
-| `Macaw.Frame.Generators` | a host's generators: `use`, `defgenerator`, the registry | `Visualize.Generators` |
 | `Macaw.Frame.Fact` | a schema fact in a design | `Visualize.Chart.Fact` |
 | `Macaw.Frame.Document.Facts` | the contract and the facts, resolved against slot schemas | `Visualize.Chart.Facts` |
 | `Macaw.Frame.Document.Coverage` | coverage of a field's declared values | `Visualize.Chart.Coverage` |
@@ -655,27 +654,17 @@ enter and exit parts resolve with their defaults in place; :explode's piece dist
 
 A style that depends on the row, the viewer or anything learned later is a **call** the design stores and the Frame resolves at render (visualize #654, #680, D-177).
 
-```elixir
-defmodule MyApp.Generators do
-  use Macaw.Frame.Generators
+**Generators have one home, `Macaw.Draw.Generators`** ([07-draw-shapes.md §25](07-draw-shapes.md#shapes-generators)): the stored call `{:generate, name, args}` and its JSON form, the host module's `use Macaw.Draw.Generators` and `defgenerator/2`, the context a generator receives, and the registry built from an explicit list of modules (`registry/1`, `lookup/3`, `check/2`, `call/4`) are specified there and nowhere else; this package defines no second generator module. What follows is the frame document's part: where a call may stand, how its arguments are read, what it must return, and how it is validated.
 
-  defgenerator tenant_style(tenant_id, ctx) do
-    MyApp.Tenants.theme(tenant_id, ctx.assigns.viewer).message_style
-  end
-end
-```
-
-- **`use Macaw.Frame.Generators`** imports `defgenerator/2` and compiles `__generators__/0`, `[{name, arity}]` in definition order. A generator is a plain public function whose last parameter is the context.
-- **Registration is by module, explicit and default closed**: the generator modules a host lists in the options of `read/2`, `compile/3` and the Frame's host configuration ([01-components](01-components.md)). The registry (`Macaw.Frame.Generators.registry/1`) is `%{{name, arity} => module}`; a name two modules define at one arity, and a module without `__generators__/0`, are faults of the registry, `{:error, faults}`. A design names a generator by string, matched by spelling, never code.
-- **Arguments** are literal terms or field bindings, read from the datum by §3.2's rule, `nil` where there is no datum.
-- **The context** is `%{theme: theme, vars: vars, assigns: assigns}`: the theme the Frame draws in, the variables' values at application, and the host's assigns.
+- **Registration.** The generator modules a host lists in the `generators:` option of `read/2` and `compile/3` and in the Frame's host configuration ([01-components](01-components.md)) are handed to `Macaw.Draw.Generators.registry/1`; its faults are the read's. A design names a generator by string, matched by spelling, never code.
+- **Arguments** are literal terms or field bindings, read from the datum by §3.2's rule through the reader the Frame hands `Macaw.Draw.Generators.call/4`, `nil` where there is no datum.
 - **Typed results.** A generator in a stack returns a style (a name, a node or a list of them, with no generator and no gradient written in place); one in a `:color` position returns a typed color or `:none`. A result of another type is a **fault at that site that applies nothing**, the layers under it showing through, reported in the compiled value's faults (§12.3) at the site's path; it never fails the render.
-- **A generator that raises is a host bug and surfaces as one**: nothing rescues it.
+- **A generator that raises is a host bug and surfaces as one**: nothing rescues it (07 §25.2).
 - **Caching.** A generator is called once per distinct `(name, arguments)` within one site's drawing, the context fixed within a render, so it must be pure in its arguments and context.
-- **Validation.** Each `{:generate, name, args}` is checked against the registry the read was given: `{:undeclared, :generator, name}`, `{:arity, :generator, name, n}`, `{:type, :generator}`. A fragment validated alone does not look names up. A generator is accepted in a stack and in a solid paint's or an effect's `color`; anywhere else (a gradient's stops, `defs`, a theme, a defaults node, a scale's range) it is that position's type fault.
+- **Validation.** Each `{:generate, name, args}` is checked against the registry the read was given, by `Macaw.Draw.Generators.check/2`: `{:undeclared, :generator, name}`, `{:arity, :generator, name, n}`, `{:type, :generator}`. A fragment validated alone does not look names up. A generator is accepted in a stack and in a solid paint's or an effect's `color`; anywhere else (a gradient's stops, `defs`, a theme, a defaults node, a scale's range) it is that position's type fault.
 
 ```test:document-style-generators
-a generator entry lays its result per datum and is called once per distinct argument list in a site; a result that is no style applies nothing and is a fault in the compiled value at the site's path; an unregistered name is {:undeclared, :generator, name}
+a generator entry lays its result per datum and is called once per distinct argument list in a site; a result that is no style applies nothing and is a fault in the compiled value at the site's path; an unregistered name is {:undeclared, :generator, name}; no module of this package but Macaw.Draw.Generators defines __using__ for generators or a generator registry
 ```
 
 ## 4. The frames {#document-frame}

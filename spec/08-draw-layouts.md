@@ -45,7 +45,7 @@ Every layout with options is built by one function:
 
 visualize built a layout by a pipeline of setters (`Tree.new() |> Tree.size(...)`), each guarded, so a bad value was a `FunctionClauseError` and an unknown tile atom an `ArgumentError`. Here the setters are not carried over: `new/1` is the one door, so a document's bad option is a fault with a path, never a raise (decision 1).
 
-The layout functions (`generate/2`, `compute/3`, `bin/2`, …) take a checked layout and input of the declared Elixir shapes. **Input drawn from data never raises**: a missing parent, an unknown node, a cycle, a zero or `nil` value, an empty input each has a defined result or a fault in the answer. An argument of the wrong Elixir shape (a layout struct of another module, a binary where a list is declared) is the caller's bug and fails its function clause; the Frame never passes one, since it builds every argument from checked columns.
+The layout functions (`generate/2`, `compute/3`, `bin/2`, …) take a checked layout and input of the declared Elixir shapes. **Input drawn from data never raises**: a missing parent, an unknown node, a cycle, a zero or `nil` value, an empty input each has a defined result or a fault in the answer. An argument of the wrong Elixir shape (a layout struct of another module, a binary where a list is declared) is `{:error, [{path, {:type, expected}}]}` at its position, never a clause error (06 §1.2); the Frame never passes one, since it builds every argument from checked columns.
 
 ```test:layouts-options-faults
 for every layout, new/1 with every option bad answers every fault at once with its option path, an unknown key is :unknown_key, a string key is read by spelling, and no input reaches a raise
@@ -851,7 +851,7 @@ for each layout, the reductions of a tenfold input stay within the ratio its row
 
 ## Decisions made in this file {#layouts-decisions}
 
-1. **One door for options.** Each layout is built by `new/1`, which checks every option and answers every fault at once; visualize's guarded setters are dropped, since a pipeline of setters cannot report several faults or avoid a `FunctionClauseError` on a document's value. An argument of the wrong Elixir shape stays a function-clause failure: it is a programming error, and the Frame never builds one.
+1. **One door for options.** Each layout is built by `new/1`, which checks every option and answers every fault at once; visualize's guarded setters are dropped, since a pipeline of setters cannot report several faults or avoid a `FunctionClauseError` on a document's value. An argument of the wrong Elixir shape is a type fault, as every `Macaw.Draw` function answers it (06 §1.2), though the Frame never builds one.
 2. **stratify reports what it drops.** Rows the root does not reach are answered as `unreached`, and a duplicate id is a fault; visualize dropped the first silently and let the second resolve arbitrarily. A summary that says "3 rows not drawn" is better than a tree that silently lacks them.
 3. **`sum/2`'s function takes the node**, not its datum, so a column read by row index and a nested datum read by key are both one-argument functions.
 4. **Network layouts share `Graph`.** The node order, the `nodes` slot and the faults for unknown endpoints, which visualize kept in its chart transform, move into `Macaw.Draw` so chord, sankey, force, layered and swimlanes read one structure, and output rows join back to slot rows by index instead of by id.

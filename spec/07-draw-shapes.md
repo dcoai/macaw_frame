@@ -78,7 +78,7 @@ a falsy defined, a nil and a non-number coordinate each break a line and an area
 
 ### 1.4 What a generator reads {#shapes-data}
 
-**A generator that takes data takes a list.** visualize passed every list generator's input through `Visualize.Data.Rows.of/1` (`Visualize.Data.Table.rows/1` before visualize D-289), which passes a list through and reads any other source with `Macaw.Data.Table.rows!/1`, so a column map or a tensor was accepted wherever a row list was, and a source it could not read raised; here a source is read into rows by its caller (`Macaw.Data.Table.rows/1`, which answers a source it refuses as faults), and a generator's guard takes a list.
+**A generator that takes data takes a list.** visualize passed every list generator's input through `Visualize.Data.Rows.of/1` (`Visualize.Data.Table.rows/1` before visualize D-289), which passes a list through and reads any other source with `Macaw.Data.Table.rows!/1`, so a column map or a tensor was accepted wherever a row list was, and a source it could not read raised; here a source is read into rows by its caller (`Macaw.Data.Table.rows/1`, which answers a source it refuses as faults), and a generator takes a list, answering any other term as `{:error, [{[], {:type, :list}}]}` (06 §1.2).
 
 **A layer hands generators points built from packed columns** (macaw#334 §9): it reads a delivery's x and y columns as packed numbers, maps them through the frame's scales, and gives a generator a list of `{x, y}` tuples (the default accessors of §3, §4, §6, §11, §15, §16 read tuple elements 0 and 1) or a list of `{x, y0, y1}` with function accessors. **No layer reads a row through `Macaw.Data.Table.get/2` per datum**: a generic per-row read cost 1.25× over 100,000 rows and broke visualize's viewport budget (macaw_data#294). The layer kit checks it ([04-layer-kinds.md](04-layer-kinds.md)).
 
@@ -96,7 +96,7 @@ Line.runs_path/2 and Area.runs_path/2 over runs of point tuples equal generate_p
 
 ## 2. The facade {#shapes-facade}
 
-`Macaw.Draw.Shape` constructs every generator and dispatches setters on the struct's type (visualize spec/04 §2, D-21). A setter given a generator that lacks the setting fails the dispatch's guard: a programming error, out of scope (06 §1.2).
+`Macaw.Draw.Shape` constructs every generator and dispatches setters on the struct's type (visualize spec/04 §2, D-21). A setter given a generator that lacks the setting answers `{:error, [{[], {:type, expected}}]}`, `expected` the generators that have it, never a clause error (06 §1.2).
 
 | Function | Dispatches to |
 |---|---|

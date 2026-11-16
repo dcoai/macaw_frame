@@ -76,7 +76,7 @@ every d attribute in every frame golden is in the form IR.Path.to_string/1 write
 
 **Every catalog fixture has a raster golden** (visualize spec/12 §6, #474), `test/support/golden/raster/<fixture>.png`: the fixture's `Macaw.Frame.Output.png/3` (10 §10.2) at `scale: 1` and `background: "#ffffff"`, with the **default font configuration**, the bundled faces with the system's fonts off (10 §9.6).
 
-- **The bundled font.** The goldens see only `priv/fonts/`, **DejaVu Sans regular and bold, and no other face**, so they do not depend on the host's fonts, and the CI image has none. Serif and monospace faces are a later addition, bundled only if a catalog design asks for one; until then a fixture that names a serif or monospace family is drawn in the bundled sans and is not a raster fixture. The faces ship in the package, under the Bitstream Vera license with DejaVu's changes in the public domain, their notice `priv/fonts/LICENSE`.
+- **The bundled font.** The goldens see only `priv/fonts/`, **DejaVu Sans regular and bold, and no other face**, so they do not depend on the host's fonts, and the CI image has none. Serif and monospace faces are a later addition, bundled only if a catalog design asks for one; until then a fixture that names a serif or monospace family is drawn in the bundled sans and is not a raster fixture. The faces ship in the package, under the Bitstream Vera license with DejaVu's changes in the public domain, their notice `priv/fonts/LICENSE`. The regular face is copied from visualize's `test/support/fonts/`, which holds no other; the bold face comes from the DejaVu fonts release, under the same license, beside it (10 §9.6).
 - **No warnings.** Each fixture answers `{:ok, png, []}`: no family missing against the bundled faces, nothing else resvg reports. A fixture that gains a family the configuration lacks fails here, not in a host's alert.
 - **Within a per-pixel tolerance.** Both PNGs are decoded to RGBA by `Macaw.Frame.Test.PNG` (inflate the `IDAT` data, undo the five scanline filters of PNG §9). They have the same width and height; a pixel matches when each of its four channels is within **8** of the golden's; a fixture matches when at most **0.1 %** of its pixels do not. The tolerance absorbs anti-aliasing that moves a step between rasterizer builds; a mark that moves, recolors or disappears exceeds it.
 - **The rasterizer is pinned.** The goldens are rendered by the CI's pinned resvg (§6) and hold on the supported minimum (10 §9.4) with no pixel outside the tolerance; moving either pin is regenerating against it.
@@ -93,7 +93,7 @@ the decoder reads a two-by-two image built by hand, one row unfiltered and one S
 ```
 
 ```test:conformance-raster-fonts
-priv/fonts holds DejaVu Sans regular and bold and no other face, and every raster fixture names only the sans family
+priv/fonts holds DejaVu Sans regular and bold and no other face, its LICENSE carries the Bitstream Vera notice covering both, and every raster fixture names only the sans family
 ```
 
 **A reduced drawing keeps its ink where the whole one is** (visualize #1035, D-268). The device-pixel rules of 04 §1.12 and the `4 × w` budget of 05 are close to drawing every row, not equal, and the raster is where that is held. Tagged `:resvg`, so the `test` job runs it: two seeded 10,000-row series (a noisy sine and a near-flat line with rare spikes), drawn whole and drawn reduced to `4 × w` rows on a 150-high plot with no margin, at 200 px and 1× and at 150 px and 2×, are rasterized on white, and `PNG.ink_beyond/3` answers the fraction of one image's inked pixels with no ink of the other within one device pixel, counted both ways. The bounds are a little wider than visualize measured (04 §1.12 gives the measurements, 0.08 % lost and 0.03 % invented for M4), since a resvg release moves anti-aliasing, not where a line is:
@@ -192,7 +192,7 @@ every module under Macaw.Draw.Render is in the encoders' list with its replaying
 
 - **Two warning gates**, both required (visualize D-91): `mix compile --warnings-as-errors` reads `lib` and `test/support`, never a `*_test.exs`; `mix test --warnings-as-errors` fails on a warning raised compiling the suite.
 - **The pinned resvg.** The `test` and `verify:hooks` jobs download one resvg release by its URL, check it against a SHA-256 written in the CI file, extract the binary and set `MACAW_FRAME_RESVG`; a tarball that does not match fails the job before any test runs. Moving the pin is the URL and the checksum together, and the raster goldens regenerated when pixels move beyond the tolerance.
-- **The test helper reads `MACAW_FRAME_RESVG`**: set, it configures `:resvg`, and a value naming no executable stops the suite with an error rather than skipping; unset, the `PATH`'s binary; none, the `:resvg` tests are excluded with one line. The absent branch (`:no_rasterizer`) runs everywhere through the availability argument (10 §9.4).
+- **The test helper reads `MACAW_FRAME_RESVG`**: set, every raster test passes it as the `:resvg` option (10 §9.2; the raster reads no application environment, so nothing is configured), and a value naming no executable stops the suite with an error rather than skipping; unset, the option is left out and the `PATH`'s binary is used; none, the `:resvg` tests are excluded with one line. The absent branch (`:no_rasterizer`) runs everywhere through the availability argument (10 §9.4).
 - **The CI image has no system fonts**, so every raster test draws with the bundled faces.
 - **The consumer compile.** A throwaway project depending on `macaw_frame` by path and nothing else compiles in `MIX_ENV=prod`; it asserts the package's test-only and dev-only dependencies (`StreamData`, `LazyHTML`, visualize, `surfex`) cannot be loaded and its runtime modules can, and that `Macaw.Frame.Output.png/3` answers `{:error, :no_rasterizer}` with no setting and an empty `PATH`.
 - **The family's gates**, the `ci/*.exs` scripts every Macaw package runs:
@@ -216,7 +216,7 @@ macaw_frame's dependencies, optional ones included, carry no NIF, Zig or Rust to
 ```
 
 ```test:conformance-ci-resvg
-the test helper configures the binary MACAW_FRAME_RESVG names, stops the suite when it names nothing executable, and excludes the resvg tests with one line when no binary exists
+the test helper passes the binary MACAW_FRAME_RESVG names as the resvg option of every raster test, sets no application environment, stops the suite when it names nothing executable, and excludes the resvg tests with one line when no binary exists
 ```
 
 ```test:conformance-consumer

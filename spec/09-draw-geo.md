@@ -31,7 +31,7 @@ Polygon measures over planar `{x, y}` lists (`Macaw.Draw.Polygon`: area, centroi
 
 ## 1. Conventions {#geo-conventions}
 
-**Options and faults.** Each configurable module has `new/1` (for projections `new/2`, the type first) checking every option at once, as [08-draw-layouts.md](08-draw-layouts.md) §1.1 states: an option path, `{:type, …}`, `{:unknown, key, string}` or `:unknown_key`, string keys read by spelling. visualize's setters (`Projection.scale/2`, `Contour.thresholds/2`, …) are kept **only for `Projection`**, whose interactive transforms (§8.4) update one field of a checked value at a time; each is guarded on the field's type and answers the struct, and no document value reaches one unchecked (decision 1).
+**Options and faults.** Each configurable module has `new/1` (for projections `new/2`, the type first) checking every option at once, as [08-draw-layouts.md](08-draw-layouts.md) §1.1 states: an option path, `{:type, …}`, `{:unknown, key, string}` or `:unknown_key`, string keys read by spelling. visualize's setters (`Projection.scale/2`, `Contour.thresholds/2`, …) are kept **only for `Projection`**, whose interactive transforms (§8.4) update one field of a checked value at a time; each answers the struct for a value of the field's type and `{:error, faults}` for any other term (06 §1.2), and no document value reaches one unchecked (decision 1).
 
 **Accessors.** Where visualize read points through accessor functions over row maps (`Density.x/2`, a `:projection` step's `Table.get/2`), `Macaw.Draw` takes columns: lists of numbers, or of `{lon, lat}`, of one length. A `nil` reading drops its point; its row is still reported where the function answers rows.
 
@@ -526,7 +526,7 @@ density stays under 40 reductions per padded cell per threshold at the default a
 
 ## Decisions made in this file {#geo-decisions}
 
-1. **Options through `new`, setters only on `Projection`.** Every module checks its options once and answers every fault at once. `Projection` keeps its setters because the viewport's transforms (§8.3) change one field of a checked value at a time; each is guarded, and no document value reaches one unchecked.
+1. **Options through `new`, setters only on `Projection`.** Every module checks its options once and answers every fault at once. `Projection` keeps its setters because the viewport's transforms (§8.3) change one field of a checked value at a time; each answers a value of the wrong type as a type fault (06 §1.2), and no document value reaches one unchecked.
 2. **Shapes are IR paths; path text is the renderer's.** visualize's `render*` functions answered SVG path strings; here every shape is a `Macaw.Draw.IR.Path`, and `IR.Path.to_string/1` writes text, so the SVG and canvas renderers read one form.
 3. **The graticule samples meridians at `precision`,** where d3 samples them every 90° and relies on its stream's adaptive resampling, which `Macaw.Draw` does not have.
 4. **Voronoi bounds are required,** since every Voronoi layer is bounded by its plot.
