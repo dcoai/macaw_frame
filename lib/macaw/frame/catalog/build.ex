@@ -197,7 +197,8 @@ defmodule Macaw.Frame.Catalog.Build do
       bind: Keyword.get(opts, :bind, %{}),
       slots: Keyword.get(opts, :slots, %{}),
       bindings: Keyword.get(opts, :bindings, %{}),
-      cost: Keyword.get(opts, :cost, :light)
+      cost: Keyword.get(opts, :cost, :light),
+      site: Keyword.get(opts, :site)
     }
   end
 

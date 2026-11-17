@@ -8,7 +8,7 @@ defmodule Macaw.Frame.Catalog.Use do
   alias Macaw.Frame.Document.{Apply, Choice, Facts}
   alias Macaw.Layers.{Fault, Names, Var}
 
-  @scalars [:number, :integer, :boolean, :string, :text, :color, :scale_kind, :margin]
+  @scalars [:number, :integer, :boolean, :string, :text, :color, :scale_kind, :margin, :url]
   @scale_kinds ~w(linear log power sqrt symlog time ordinal band quantize quantile threshold) ++
                  ~w(sequential diverging radial)
 
@@ -44,6 +44,13 @@ defmodule Macaw.Frame.Catalog.Use do
 
   def value?(:margin, %{} = m) when not is_struct(m),
     do: Enum.all?(m, fn {k, v} -> k in [:top, :right, :bottom, :left] and is_number(v) end)
+
+  def value?(:url, %Macaw.Layers.Url{}), do: true
+
+  def value?(:url, v) when is_binary(v),
+    do:
+      match?({:ok, _}, Macaw.Layers.Url.new(v, subdomains: ["a"])) or
+        match?({:ok, _}, Macaw.Layers.Url.new(v))
 
   def value?({:list, :number}, v) when is_list(v), do: Enum.all?(v, &is_number/1)
   def value?({:list, :string}, v) when is_list(v), do: Enum.all?(v, &is_binary/1)
@@ -88,11 +95,13 @@ defmodule Macaw.Frame.Catalog.Use do
 
     with {:ok, module} <- module(registry, ref),
          :ok <- shapes(bind, stack),
-         :ok <- bindings(module.parameters(), bind) do
+         :ok <- bindings(module.parameters(), bind),
+         {:ok, stack} <- stacked(stack, registry) do
       bind = Map.new(bind, fn {k, v} -> {Names.name(k), v} end)
       {state, literal} = Map.split_with(bind, fn {_k, v} -> match?({:state, _}, v) end)
 
-      with {:ok, bound} <- Choice.resolve(Var.bind(Document, module.fragment(), literal)),
+      with {:ok, bound} <-
+             Choice.resolve(Var.bind(Document, module.fragment(), urls(module, literal))),
            stacked when is_map(stacked) <- Document.stack([bound | stack]),
            registry_opts = [registry: Keyword.get(opts, :registry, Macaw.Frame.__registry__())],
            {:ok, design} <- Document.check(stacked, registry_opts),
@@ -101,6 +110,74 @@ defmodule Macaw.Frame.Catalog.Use do
         {:ok, design}
       end
     end
+  end
+
+  # The site's stack, each element a fragment or a use site of a catalog fragment (a map
+  # layer stacked into `maps.map`, spec/13 §6): a site's fragment with its parameters
+  # bound, those it is not given at their defaults, so two stacked fragments never share
+  # a variable by name. A parameter bound to a state source stays a variable with its
+  # declaration. Faults are at `["stack", i | path]`.
+  defp stacked(stack, registry) do
+    {fragments, faults} =
+      stack
+      |> Enum.with_index()
+      |> Enum.map_reduce([], fn {element, i}, faults ->
+        case field(element, "ref") do
+          nil ->
+            {element, faults}
+
+          _ref ->
+            case nested(element, registry) do
+              {:ok, fragment} -> {fragment, faults}
+              {:error, found} -> {nil, faults ++ for({p, r} <- found, do: {["stack", i | p], r})}
+            end
+        end
+      end)
+
+    if faults == [], do: {:ok, fragments}, else: {:error, Fault.sort(faults)}
+  end
+
+  defp nested(site, registry) do
+    bind = field(site, "bind") || %{}
+
+    with {:ok, module} <- module(registry, field(site, "ref")),
+         :ok <- shapes(bind, []),
+         :ok <- bindings(module.parameters(), bind) do
+      bind = Map.new(bind, fn {k, v} -> {Names.name(k), v} end)
+      {state, literal} = Map.split_with(bind, fn {_k, v} -> match?({:state, _}, v) end)
+
+      defaults =
+        for {name, %{default: default}} <- module.parameters(),
+            not Map.has_key?(bind, name),
+            into: %{},
+            do: {name, default}
+
+      fragment = module.fragment()
+      vars = fragment |> Map.get(:vars, %{}) |> Map.take(Map.keys(state))
+      fragment = if vars == %{}, do: Map.delete(fragment, :vars), else: %{fragment | vars: vars}
+
+      Choice.resolve(Var.bind(Document, fragment, urls(module, Map.merge(defaults, literal))))
+    end
+  end
+
+  # A `:url` parameter given as text is read as the URL it names, so a host's URL policy
+  # judges it (spec/02 §10.3); a template's `{s}` hosts rotate over the fragment's
+  # `subdomains` parameter, given or at its default.
+  defp urls(module, values) do
+    parameters = Map.new(module.parameters())
+
+    subdomains =
+      Map.get(values, "subdomains") || get_in(parameters, ["subdomains", :default]) || []
+
+    Map.new(values, fn {name, value} ->
+      with %{type: :url} <- Map.get(parameters, name),
+           true <- is_binary(value),
+           {:ok, url} <- Macaw.Layers.Url.new(value, subdomains: subdomains) do
+        {name, url}
+      else
+        _other -> {name, value}
+      end
+    end)
   end
 
   # The design applied at its defaults and validated whole: its facts read from the

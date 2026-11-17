@@ -154,7 +154,15 @@ defmodule Macaw.Frame.Value do
 
     # Each slot's schema read by its roles, so its requires and the facts the design reads
     # name the roles a surface binds.
-    slots = document |> Map.get(:slots, %{}) |> Map.take(Map.keys(bound))
+    # An optional role the cell leaves unbound is no requirement: it draws without what it
+    # adds (spec/13 §1.2).
+    slots =
+      document
+      |> Map.get(:slots, %{})
+      |> Map.take(Map.keys(bound))
+      |> Map.new(fn {slot, node} ->
+        {slot, unbound_optional(node, bound[slot], bindings, slot)}
+      end)
 
     case Macaw.Frame.Document.Facts.check(
            Map.put(document, :slots, slots),
@@ -169,6 +177,26 @@ defmodule Macaw.Frame.Value do
         end
     end
   end
+
+  defp unbound_optional(
+         %{requires: requires} = node,
+         %Macaw.Data.Schema{fields: fields},
+         bindings,
+         slot
+       )
+       when is_map(requires) do
+    binding = Map.get(bindings || %{}, slot) || %{}
+    optional = Map.get(node, :optional) || []
+
+    kept =
+      Map.reject(requires, fn {role, _keys} ->
+        role in optional and not Map.has_key?(binding, role) and not Map.has_key?(fields, role)
+      end)
+
+    %{node | requires: kept}
+  end
+
+  defp unbound_optional(node, _schema, _bindings, _slot), do: node
 
   defp carry(value, %__MODULE__{registry: registry} = from) when registry == value.registry do
     %{

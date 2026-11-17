@@ -66,7 +66,14 @@ defmodule Macaw.Frame.Package do
       Macaw.Frame.Charts.Pack,
       Macaw.Frame.Charts.Sankey,
       Macaw.Frame.Charts.Chord,
-      Macaw.Frame.Charts.ForceGraph
+      Macaw.Frame.Charts.ForceGraph,
+      Macaw.Frame.Maps.Map,
+      Macaw.Frame.Maps.Tiles,
+      Macaw.Frame.Maps.Points,
+      Macaw.Frame.Maps.Hexbin,
+      Macaw.Frame.Maps.Density,
+      Macaw.Frame.Maps.Contour,
+      Macaw.Frame.Maps.Voronoi
     ]
   end
 end

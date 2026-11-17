@@ -92,15 +92,18 @@ defmodule Macaw.Frame.Layers.Tiles do
     tiles = tiles(layer)
     path = path ++ [Enum.find(Map.keys(layer), :tiles, &(to_string(&1) == "tiles"))]
 
+    # A variable (a catalog fragment's parameter) is judged once it is resolved.
     url =
       case Map.get(tiles, :url) do
         %Macaw.Layers.Url{} = url -> unfilled(Macaw.Layers.Url.text(url), path ++ [:url])
+        %Macaw.Layers.Var{} -> []
         _other -> [{path ++ [:url], {:type, :url}}]
       end
 
     attribution =
       case Map.get(tiles, :attribution) do
         text when is_binary(text) and text != "" -> []
+        %Macaw.Layers.Var{} -> []
         _none -> [{path ++ [:attribution], :required}]
       end
 

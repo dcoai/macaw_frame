@@ -64,6 +64,9 @@ defmodule Macaw.Frame.Coordinates.Geographic do
 
   def validate(_frame, _context), do: []
 
+  # A projection whose type is a variable is typed once the variable is resolved.
+  defp projection_faults(%{type: %Macaw.Layers.Var{}}, _path), do: []
+
   defp projection_faults(%{type: type}, path) do
     case Projection.new(type, []) do
       {:ok, _projection} ->

@@ -702,6 +702,22 @@ defmodule Macaw.Frame.Scales do
 
   defp color?(node, name), do: name == "color" or color_map?(Map.get(node, :range))
 
+  # A scale a layer reads its color family through by a rename (`scales: %{"color" =>
+  # "points.color"}`, spec/02 §5.1) is a color scale as the one named `color` is: a map
+  # layer's own color scale (spec/13 §6).
+  defp renamed_color?(reads, name) when is_list(reads) do
+    Enum.any?(reads, fn
+      {_scale, layer, _channel, _reading} when is_map(layer) ->
+        layer |> Map.get(:scales, %{}) |> map_or_empty() |> Names.keys() |> Map.get("color") ==
+          name
+
+      _other ->
+        false
+    end)
+  end
+
+  defp renamed_color?(_reads, _name), do: false
+
   defp color_map?(%{ring: _}), do: false
   defp color_map?(range) when is_map(range) and not is_struct(range), do: true
   defp color_map?(_range), do: false
@@ -764,7 +780,8 @@ defmodule Macaw.Frame.Scales do
       kind in @color_kinds ->
         ramp(kind, Atom.to_string(kind), domain, ctx.theme, worth, path)
 
-      kind in [:ordinal, :quantize, :threshold] and color?(node, name) ->
+      kind in [:ordinal, :quantize, :threshold] and
+          (color?(node, name) or renamed_color?(reads, name)) ->
         {:ok, {domain, series(kind, domain, reads, inputs, name, ctx.theme)}}
 
       Map.has_key?(@offsets, name) ->

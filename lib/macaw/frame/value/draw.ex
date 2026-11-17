@@ -52,6 +52,18 @@ defmodule Macaw.Frame.Value.Draw do
         targets = targets(value)
         chosen = Map.new(targets, fn {index, target, _budget} -> {index, target} end)
         {layers, pipeline, faults} = layers(value, models, tables, chosen, resolve)
+
+        {models, layers, late_faults} =
+          late(
+            %{value | cache: pipeline},
+            models,
+            layers,
+            Map.merge(tables, stepped),
+            served,
+            resolve
+          )
+
+        faults = faults ++ late_faults
         layers = selected(layers, compiled)
         {frames, more} = frames(value, models, layers, resolve)
         root = Element.group(frames, attrs: %{class: "mw-frame-scene"})
@@ -61,7 +73,7 @@ defmodule Macaw.Frame.Value.Draw do
             {:ok, svg} ->
               {%{
                  scene: root,
-                 svg: IO.iodata_to_binary(svg),
+                 svg: svg |> IO.iodata_to_binary() |> scoped(context.instance),
                  size: context.size,
                  models: models,
                  layers: layers,
@@ -725,6 +737,136 @@ defmodule Macaw.Frame.Value.Draw do
         field when is_binary(field) -> field not in names
         _constant -> false
       end
+    end)
+  end
+
+  # The drawing's clip and mask definitions scoped to the Frame's instance, each written
+  # once (spec/01 §4.1, macaw_component 02: an id in a component's markup is its
+  # instance's): the renderer names a clip by its shape's hash (spec/10 §3.1), so two
+  # clipped layers of one frame name one clip, and two Frames on a page clipping equal
+  # plots would share it.
+  defp scoped(svg, instance) when is_binary(instance) and instance != "" do
+    if clips?(svg), do: scoped_ids(svg, instance), else: svg
+  end
+
+  defp scoped(svg, _instance), do: svg
+
+  defp scoped_ids(svg, instance) do
+    prefixed = Regex.replace(~r/\bmw-(clip|mask)-/, svg, "#{instance}-mw-\\1-")
+
+    {kept, _seen} =
+      ~r/<(clipPath|mask) id="([^"]+)".*?<\/\1>/s
+      |> Regex.split(prefixed, include_captures: true)
+      |> Enum.map_reduce(MapSet.new(), fn part, seen ->
+        case Regex.run(~r/\A<(?:clipPath|mask) id="([^"]+)"/, part, capture: :all_but_first) do
+          [id] -> if MapSet.member?(seen, id), do: {"", seen}, else: {part, MapSet.put(seen, id)}
+          nil -> {part, seen}
+        end
+      end)
+
+    IO.iodata_to_binary(kept)
+  end
+
+  # Whether the markup names a clip or a mask at all: a drawing that names none is
+  # handed on as it is, so a draw scans its markup once and compiles no pattern.
+  defp clips?(svg), do: :binary.match(svg, ["mw-clip-", "mw-mask-"]) != :nomatch
+
+  # A layer whose spatial steps make a column a scale reads (a hexbin's count, a layout's
+  # branch, spec/04 §7) is known only once its steps ran in its frame: the frames are
+  # realized again over those layers' tables, keyed `{:layer, index}`, so a scale
+  # inferring its domain reads them (a hexbin's count through its color scale), and the
+  # layers are drawn again in the models realized; their steps do not run again. A frame's
+  # plot and projection follow from its slots, never from these columns, so the steps'
+  # pixels stay where they were drawn.
+  defp late(
+         %Value{compiled: compiled, cache: %Pipeline{registry: registry}} = value,
+         models,
+         layers,
+         tables,
+         served,
+         resolve
+       ) do
+    by_index = Map.new(compiled.layers, &{&1.index, &1})
+
+    late =
+      for entry <- layers,
+          layer = Map.fetch!(by_index, entry.index),
+          table = Map.get(tables, layer.slot),
+          table != nil,
+          spatial?(registry, layer.steps),
+          scaled_made?(compiled, layer, table),
+          into: %{},
+          do: {{:layer, entry.index}, entry.table}
+
+    if late == %{} do
+      {models, layers, []}
+    else
+      case Compile.realize(compiled, Map.merge(tables, late), value.context.size, served) do
+        {:ok, models} ->
+          {drawn, faults} =
+            Enum.map_reduce(layers, [], fn entry, faults ->
+              layer = Map.fetch!(by_index, entry.index)
+
+              case drawn(
+                     value,
+                     layer,
+                     entry.table,
+                     Map.fetch!(models, entry.frame),
+                     entry.target,
+                     resolve
+                   ) do
+                {:ok, again} -> {again, faults}
+                {:error, found} -> {entry, faults ++ found}
+              end
+            end)
+
+          {models, drawn, faults}
+
+        {:error, faults} ->
+          {models, layers, faults}
+      end
+    end
+  end
+
+  defp late(_value, models, layers, _tables, _served, _resolve), do: {models, layers, []}
+
+  # Whether a layer reads a column its slot's table lacks through a scale: a channel that
+  # is no pixel, or its style's color bound to a field.
+  defp scaled_made?(compiled, layer, table) do
+    names = Table.names(table)
+
+    channels =
+      for {channel, reading} <- layer.channels,
+          Map.get(layer.scales, channel) not in [nil, :pixels],
+          field = Layer.Channel.field(reading),
+          is_binary(field),
+          do: field
+
+    node = get_in(compiled.styles, [:sites, layer.style, :node]) || %{}
+
+    colors =
+      for part <- [:fill, :stroke],
+          field <- [color_field(Map.get(node, part))],
+          is_binary(field),
+          do: field
+
+    Enum.any?(channels ++ colors, &(&1 not in names))
+  end
+
+  defp color_field({:field, f}), do: f
+  defp color_field(%{color: {:field, f}}), do: f
+  defp color_field(_value), do: nil
+
+  defp spatial?(registry, steps) do
+    Enum.any?(steps, fn
+      %{"op" => op} ->
+        case Macaw.Data.Operations.transform(registry, op) do
+          {:ok, module} -> module.needs() != []
+          _unknown -> false
+        end
+
+      _other ->
+        false
     end)
   end
 

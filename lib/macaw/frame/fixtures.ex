@@ -101,7 +101,8 @@ defmodule Macaw.Frame.Fixtures do
   @spec catalog_fixture(module(), non_neg_integer()) :: map()
   def catalog_fixture(module, index \\ 0) do
     spec = Enum.at(module.fixtures(), index)
-    site = %{"ref" => module.id(), "bind" => spec.bind}
+    # A map layer's fixture is a map with the layer stacked into it (spec/13 §6).
+    site = Map.get(spec, :site) || %{"ref" => module.id(), "bind" => spec.bind}
     {:ok, store} = Macaw.Frame.Catalog.store([])
     {:ok, design} = Macaw.Frame.Catalog.place(site, store)
 

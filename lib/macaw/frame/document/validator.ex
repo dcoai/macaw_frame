@@ -245,6 +245,11 @@ defmodule Macaw.Frame.Document.Validator do
 
   # -- keys ---------------------------------------------------------------------------------
 
+  # An optional node given `nil` is the node left out: what a choice resolves to where a
+  # parameter leaves the node out (a map's fit with no slot to fit, §7.5).
+  defp key(_kind, %{type: {:node, _node}, required: false, default: nil}, nil, _path, _ctx),
+    do: []
+
   # A style value may be a field binding at any key of a part (§3.2).
   defp key(kind, _spec, {:field, f}, path, ctx) when kind in @style_kinds and is_binary(f),
     do: Types.check(:field_ref, {:field, f}, path, ctx)

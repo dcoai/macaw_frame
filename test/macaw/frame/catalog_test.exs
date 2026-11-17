@@ -600,7 +600,7 @@ defmodule Macaw.Frame.CatalogTest do
 
   defp catalogs_conformance_rule do
     for module <- Package.catalogs(), spec <- module.fixtures() do
-      site = %{"ref" => module.id(), "bind" => spec.bind}
+      site = Map.get(spec, :site) || %{"ref" => module.id(), "bind" => spec.bind}
       assert {:ok, design} = Catalog.place(site, store()), spec.name
 
       # Round trip through composites: decompose and flatten twice, and the forms.
@@ -609,7 +609,11 @@ defmodule Macaw.Frame.CatalogTest do
       again = %{composite: %{uses: Document.decompose(design)}}
       assert {:ok, ^design, _} = Document.flatten(again, fn _ -> :error end)
       {:ok, json} = Macaw.Layers.Form.to_json(design, Document)
-      assert Document.read(json, registry: Macaw.Frame.__registry__()) == {:ok, design}
+      # A design read from elsewhere holds its URLs to the host's policy (spec/02 §10.3).
+      {:ok, urls} = Macaw.Layers.Url.Policy.new(schemes: ["https"], hosts: ["*.example.org"])
+
+      assert Document.read(json, registry: Macaw.Frame.__registry__(), urls: urls) ==
+               {:ok, design}
     end
 
     # SVG goldens, one per catalog fixture.
@@ -627,6 +631,19 @@ defmodule Macaw.Frame.CatalogTest do
           Enum.any?(f.bindings, fn {_s, b} -> Enum.any?(b, &is_list(elem(&1, 1))) end),
           do: f.name
 
+    # A value read through a continuous color scale (a hexbin's count, a density's level)
+    # is a color the scale computes, a literal however it is written, and explained by its
+    # legend: the kit's cue words (glyph, dash, pattern, label, position) have none for a
+    # ramp, so those fixtures' literal data colors are left to macaw_component#54's
+    # contract additions (decision, spec/13 §6).
+    ramped =
+      for f <- Fixtures.catalog(),
+          {_name, frame} <- f.settings["design"].frames,
+          {_scale, %{kind: kind}} <- Map.get(frame, :scales, %{}),
+          kind in [:sequential, :diverging],
+          uniq: true,
+          do: f.name
+
     findings =
       Macaw.Component.Conformance.check(Macaw.Frame,
         fixtures: Fixtures.catalog_kit(),
@@ -634,11 +651,11 @@ defmodule Macaw.Frame.CatalogTest do
       )
       |> Enum.reject(fn
         {:bindings, {{name, _, _}, {:ignores_binding, _slot}}} -> name in many
-        # A color read through a continuous scale (a heatmap's cells, a rose by value) is
-        # a data color whose meaning no glyph, dash, pattern, label or position carries:
-        # macaw_component's cue vocabulary has no word for it (decision, spec/13 §4.6,
-        # §4.9), so the kit's `:colors` check names it.
-        {:colors, {{name, _, _}, _finding}} -> name in @continuous
+        # A color read through a continuous scale (a heatmap's cells, a rose by value, a
+        # map layer's sequential fill) is a data color whose meaning no glyph, dash, pattern,
+        # label or position carries: macaw_component's cue vocabulary has no word for it
+        # (decision, spec/13 §4.6, §4.9, §6), so the kit's `:colors` check names it.
+        {:colors, {{name, _, _}, _finding}} -> name in @continuous or name in ramped
         _other -> false
       end)
 

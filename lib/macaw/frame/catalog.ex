@@ -47,6 +47,7 @@ defmodule Macaw.Frame.Catalog do
           | :color
           | :scale_kind
           | :margin
+          | :url
           | {:list, :number | :string}
 
   @typedoc "A catalog parameter: its type, its default (absent: required) and its doc."
@@ -205,7 +206,10 @@ defmodule Macaw.Frame.Catalog do
   `["bind", name]`; `{:state, source}` leaves the parameter for the Frame's
   `"vars.<name>"`; a name the fragment does not take is `:unknown_param` there; a required
   parameter left unbound is `{:unbound, name}` there; an id the store lacks is `{:unknown,
-  :catalog, id}` at `["ref"]`. With `schemas:` (each slot's `Macaw.Data.Schema`, by the
+  :catalog, id}` at `["ref"]`. An element of `stack` may itself be a use site of a
+  catalog fragment (a map layer placed in `maps.map`, §6): its fragment with its
+  parameters bound, those not given at their defaults, its faults at `["stack", i |
+  path]`. With `schemas:` (each slot's `Macaw.Data.Schema`, by the
   roles' names), a scale its bound field's type cannot take is `{:scale_type, scale,
   type}` and a field missing an attribute a role requires `{:requires, role, key}`, both at
   `["slots", slot, role]`.

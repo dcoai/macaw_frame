@@ -190,9 +190,28 @@ defmodule Macaw.Frame.Summary.Layers do
             %{field: f, label: label(entry, f), scale: scale, channel: channel}
         end
 
+      # A path layer of cells colored by a field (a hexbin's count, a density's level): its
+      # value is that field, read through no position (spec/11 §4).
+      (f = path_color_field(entry)) && Columns.type(entry.table, f) != nil ->
+        %{field: f, label: label(entry, f), scale: nil, channel: nil}
+
       true ->
         nil
     end
+  end
+
+  defp path_color_field(%{kind: "path"} = entry), do: color_field(entry)
+  defp path_color_field(_entry), do: nil
+
+  defp color_field(%{layer: layer}) do
+    style = Map.get(layer, "style") || %{}
+
+    Enum.find_value([:fill, :stroke], fn part ->
+      case Map.get(style, part) do
+        {:field, f} when is_binary(f) -> f
+        _other -> nil
+      end
+    end)
   end
 
   defp hierarchy(entry), do: Enum.find(entry.steps, &(op_of(&1) in @hierarchies))
