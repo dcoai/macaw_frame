@@ -261,6 +261,14 @@ function drawPathCommands(ctx, view, bytes, offset, count, width, end, opcode, s
   const w = width;
   ctx.beginPath();
   let curX = 0, curY = 0, startX = 0, startY = 0;
+  // A path opens at the origin the walk starts from: a first command that draws and is no
+  // move would otherwise open the canvas's subpath where it ends, and a Z would return
+  // there while the walk returns to the origin (macaw_frame#85). A Z before any is a no-op.
+  let first = offset;
+  while (first < end && first - offset < count && bytes[first] === 0x05) first++;
+  if (first < end && first - offset < count && bytes[first] !== 0x01 && bytes[first] !== 0x0C) {
+    ctx.moveTo(0, 0);
+  }
   for (let i = 0; i < count; i++) {
     if (offset + 1 > end) throw truncated(opcode, start);
     const sub = bytes[offset++];

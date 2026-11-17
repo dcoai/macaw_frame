@@ -316,21 +316,20 @@ defmodule Macaw.Frame.Test.CanvasReplay do
           [other]
       end)
 
-    # A path whose first command is no move starts where that command ends, as a
-    # canvas takes a first lineTo for a moveTo.
+    # A canvas ellipse that opens a path opens it at its own first point; one after a
+    # point is joined to it by a line, as its samples are. Any other path whose first
+    # command is no move opens at the origin, as every canvas target opens it with
+    # `moveTo(0, 0)` (macaw_frame#85).
+    commands =
+      case {path, commands} do
+        {[{:ellipse, _, _, _, _, _, _, _, _} | _], [{:L, x, y} | rest]} -> [{:M, x, y} | rest]
+        _ -> commands
+      end
+
     commands =
       case Path.absolute(%Path{commands: commands}) do
-        %Path{commands: [{:M, _, _} | _] = absolute} ->
-          absolute
-
-        %Path{commands: [{:L, x, y} | rest]} ->
-          [{:M, x, y} | rest]
-
-        %Path{commands: absolute} ->
-          absolute
-
-        {:error, _} ->
-          commands
+        %Path{commands: absolute} -> absolute
+        {:error, _} -> commands
       end
 
     case IRPaint.bounds(%Element{type: :path, path: %Path{commands: commands}}) do

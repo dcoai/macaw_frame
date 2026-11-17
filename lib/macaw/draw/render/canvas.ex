@@ -326,6 +326,12 @@ defmodule Macaw.Draw.Render.Canvas do
   `closePath`, and an arc as `ellipse` by the endpoint-to-center conversion (a zero radius
   a `lineTo`, nothing when its end is the current point).
 
+  A path opens at the origin, as `Macaw.Draw.IR.Path.absolute/1` walks it, so one whose
+  first command that draws is no move begins with `moveTo(0, 0)`. A canvas has no such
+  point: its first `lineTo` would open the subpath where it ends, and a `closePath` would
+  return there, not to the origin this walk returns to, so an arc after it would be drawn
+  from a point the canvas is not at (macaw_frame#85).
+
       iex> Macaw.Draw.Render.Canvas.path_data(Macaw.Draw.IR.Path.from_commands([{:M, 1, 2}, {:l, 3, 0}, :Z]))
       [{:moveTo, [1, 2]}, {:lineTo, [4, 2]}, {:closePath, []}]
   """
@@ -338,7 +344,7 @@ defmodule Macaw.Draw.Render.Canvas do
             command(cmd, cur, start)
           end)
 
-        canvas
+        opened(commands, canvas)
 
       {:error, faults} ->
         {:error, faults}
@@ -360,6 +366,17 @@ defmodule Macaw.Draw.Render.Canvas do
     do: {Arc.to_command(cur, {x, y}, rx, ry, rot, large, sweep), {{x, y}, start}}
 
   defp command(:Z, _cur, start), do: {[{:closePath, []}], {start, start}}
+
+  # The canvas's subpath opened at the origin the walk starts from, unless a move is the
+  # first command that draws: a `closePath` before any is a canvas no-op, as a `Z` at the
+  # origin is to the walk.
+  defp opened(commands, canvas) do
+    case Enum.drop_while(commands, &(&1 == :Z)) do
+      [] -> canvas
+      [{:M, _, _} | _] -> canvas
+      _drawn -> [{:moveTo, [0, 0]} | canvas]
+    end
+  end
 
   # -- a node's commands -----------------------------------------------------------------
 

@@ -365,6 +365,30 @@ defmodule Macaw.Frame.Client.CanvasTest do
     assert length(commands) > 100
     assert Helpers.same?(commands, binary)
 
+    # The regression (seeds 28 and 780286, macaw_frame#85): a path that opens with no move,
+    # closes, then arcs to where it opened. It opens at the origin on every target, so the
+    # close returns there and the arc is drawn from it, not dropped by one target and drawn
+    # by the other.
+    opened =
+      Element.path(
+        Path.from_commands([
+          {:L, 1000.0, 1000.0},
+          :Z,
+          {:A, 50.0, 50.0, 180.0, 0, 0, 1000.0, 1000.0}
+        ]),
+        %{fill: "#3b6fa8", stroke: :current_color}
+      )
+
+    assert [{:moveTo, [0, 0]}, {:lineTo, [1000.0, 1000.0]}, {:closePath, []}, {:ellipse, _}] =
+             Canvas.path_data(opened.path)
+
+    assert Helpers.same?(
+             CanvasReplay.geometric(CanvasReplay.draws(:canvas, opened)),
+             CanvasReplay.draws(:binary, opened)
+           )
+
+    assert File.read!("priv/static/macaw_frame/decoder.js") =~ "ctx.moveTo(0, 0);"
+
     check all(scene <- Generators.scene(), max_runs: 200) do
       assert Helpers.same?(
                CanvasReplay.geometric(CanvasReplay.draws(:canvas, scene)),
