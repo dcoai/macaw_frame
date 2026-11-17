@@ -59,20 +59,24 @@ defmodule Macaw.Draw.GatesTest do
 
   defp perf_pinning_rule(dir) do
     # Two counts of a gate: agreeing, the higher is answered; apart by over 0.5 %, the gate
-    # fails with both numbers. The function counts a thousand steps on its first two runs,
-    # the first count's, and two thousand on the next two, the second's.
+    # fails with both numbers. The disagreeing counts are given to the gate as its count,
+    # the first 1,000 and the second 2,000: a function made to do more work on a later call
+    # cannot stand in for them, because which of its calls is counted moves with the code
+    # purges of the tests around it (macaw_frame#85).
     assert {count, 500_500} = Work.gate(fn -> Enum.sum(1..1_000) end)
     assert count > 0
-    runs = :counters.new(1, [])
+    assert {1_004, :ok} = Work.gate(fn -> :ok end, count: counts([1_000, 1_004]))
 
-    drifts = fn ->
-      :counters.add(runs, 1, 1)
-      steps(if :counters.get(runs, 1) <= 2, do: 1_000, else: 2_000)
-    end
+    error =
+      assert_raise ExUnit.AssertionError, fn ->
+        Work.gate(fn -> :ok end, count: counts([1_000, 2_000]))
+      end
 
-    error = assert_raise ExUnit.AssertionError, fn -> Work.gate(drifts) end
-    assert [_, a, b] = Regex.run(~r/disagree by over 0\.5 %: (\d+) and (\d+)/, error.message)
-    assert String.to_integer(b) > String.to_integer(a)
+    assert error.message =~ "disagree by over 0.5 %: 1000 and 2000"
+
+    # The regression (seed 976265, CI job 77854): a purge crossing a counted run calls the
+    # function again, so the call a counter numbers is not the one counted.
+    assert purge_crossed_calls() > 2
 
     # Every gate of the suite counts twice, is tagged a gate, and covers one scene; every
     # pin carries its measured count and date and is that count plus at most a tenth.
@@ -96,8 +100,37 @@ defmodule Macaw.Draw.GatesTest do
     assert Enum.any?(problems, &(&1 =~ ~r/:17: the pin 200 is not a tenth over 100/))
   end
 
-  defp steps(0), do: :ok
-  defp steps(n), do: steps(n - 1)
+  # A count for `Work.gate/2` answering `counts` in turn, one per call.
+  defp counts(counts) do
+    calls = :counters.new(1, [])
+
+    fn fun, [] ->
+      :counters.add(calls, 1, 1)
+      {Enum.at(counts, :counters.get(calls, 1) - 1), fun.()}
+    end
+  end
+
+  # How many times `Work.reductions/2` calls a function that purges a module of its own on
+  # its second call, the first counted run: the purge crosses that run, which is run again.
+  defp purge_crossed_calls do
+    module = Module.concat(__MODULE__, "Purged#{System.unique_integer([:positive])}")
+    Code.compile_string("defmodule #{inspect(module)}, do: def(x, do: [1, 2, 3])")
+    calls = :counters.new(1, [])
+
+    {_count, :ok} =
+      Work.reductions(fn ->
+        :counters.add(calls, 1, 1)
+
+        if :counters.get(calls, 1) == 2 do
+          :code.delete(module)
+          :code.purge(module)
+        end
+
+        :ok
+      end)
+
+    :counters.get(calls, 1)
+  end
 
   # perf-draw-listed
   @tag :tmp_dir

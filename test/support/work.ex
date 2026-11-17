@@ -86,11 +86,18 @@ defmodule Macaw.Frame.Test.Work do
   required to agree within 0.5 %, and the higher answered with the result. A disagreement
   is not a property of the code, so it fails with both numbers rather than reading as a
   regression.
+
+  `count:` replaces `reductions/2` as what is called for each of the two counts, with `fun`
+  and the remaining options, so the rule itself can be shown failing on two counts that
+  disagree (macaw_frame#85). A test cannot make the real counts disagree by counting
+  `fun`'s calls: `reductions/2` calls `fun` once before each count and again for each
+  counted run a code purge crosses, so the call that is counted is not a fixed one.
   """
   @spec gate((-> result), keyword()) :: {pos_integer(), result} when result: term()
   def gate(fun, opts \\ []) do
-    {a, result} = reductions(fun, opts)
-    {b, _result} = reductions(fun, opts)
+    {count, opts} = Keyword.pop(opts, :count, &reductions/2)
+    {a, result} = count.(fun, opts)
+    {b, _result} = count.(fun, opts)
 
     if abs(a - b) > 0.005 * max(a, b) do
       raise ExUnit.AssertionError,
