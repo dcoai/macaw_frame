@@ -288,6 +288,34 @@ defmodule Macaw.Frame.Style do
     end
   end
 
+  # -- explain (§15.3) -----------------------------------------------------------------------
+
+  @doc """
+  Where one element's look came from (§15.3): `explain(compiled, at: path, datum: datum,
+  state: state)`, `at` the path of a layer, a layer's label, a label, an axis or a legend
+  (or of its style site), `datum` the row a field or generator entry reads, `state` a view
+  state laid at its layer. `{:ok, %{at, kind, state, parts}}`, for each part its resolved
+  `value`, whether the kind `drawn` it, and its `chain` of contributions lowest first,
+  each `%{layer, container, style, via, field, value, set, generators, reading}` with the
+  layers of §3.7 (`:theme`, `:defaults`, `:kind`, `:palette`, `:style`, `:field`,
+  `:generator`, `:state`, `:inline`, `:local`), `reading` the datum's value a field entry
+  read. A generator is called as the Frame calls it; a result that applied nothing is
+  `{:fault, reason}` in its entry's `generators`. A path compilation holds no site at is
+  `{:unknown, :site, at}`.
+  """
+  @spec explain(term(), term()) :: {:ok, map()} | {:error, [Macaw.Layers.Fault.t(), ...]}
+  def explain(%Macaw.Frame.Compiled{} = compiled, opts) when is_list(opts),
+    do: Macaw.Frame.Style.Explain.explain(compiled, opts)
+
+  def explain(compiled, opts) do
+    {:error,
+     if(is_struct(compiled, Macaw.Frame.Compiled),
+       do: [],
+       else: [{[:compiled], {:type, :compiled}}]
+     ) ++
+       if(is_list(opts), do: [], else: [{[:opts], {:type, :keyword}}])}
+  end
+
   # -- resolution (§3.4) ---------------------------------------------------------------------
 
   @doc """

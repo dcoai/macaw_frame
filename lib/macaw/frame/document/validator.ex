@@ -43,7 +43,7 @@ defmodule Macaw.Frame.Document.Validator do
   def validate(design, opts) when is_map(design) and not is_struct(design) and is_list(opts) do
     design = Migration.canonical(design)
 
-    with {:ok, opts} <- Generators.registry(opts) do
+    with {:ok, opts} <- Generators.options(opts) do
       ctx = Context.design(design, opts)
 
       case node(:design, design, [], ctx) ++ Cycles.faults(design) ++ Domain.faults(design, ctx) do

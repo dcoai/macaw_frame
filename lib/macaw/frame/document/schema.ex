@@ -251,6 +251,7 @@ defmodule Macaw.Frame.Document.Schema do
   defp shape?(:generator, v), do: match?({:generate, _, _}, v)
   defp shape?(:adopted, v), do: match?({:frame, _, _}, v)
   defp shape?(:ramp, v), do: match?({:ramp, _}, v)
+  defp shape?(:color, {:generate, _, _}), do: false
   defp shape?(:color, v), do: not is_map(v) or is_struct(v)
   defp shape?(:term, _v), do: true
   defp shape?(_other, v), do: not is_map(v) or is_struct(v)

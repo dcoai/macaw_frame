@@ -215,21 +215,29 @@ defmodule Macaw.Frame.Labels do
   # -- how a text sits on its point --------------------------------------------------------
 
   @doc """
-  A placed text with its style node's position keys applied (§3.4): `vertical_align`
-  sets its `dy`; `margin_x` and `margin_y` move it along `outward`; `text_angle` turns it
-  about its own point. `box` is `{width, height}` an offset in `pct` is of.
+  A placed text with its style node's position keys applied (§3.4; spec/02 §6.3): the
+  `text` part's `baseline` (or `vertical_align`) sets its `dy`; its `offset` `[x, y]` (or
+  `margin_x` and `margin_y`) moves it along `outward`; its `angle` (or `text_angle`) turns
+  it about its own point. `box` is `{width, height}` an offset in `pct` is of.
   """
   @spec position(Element.t(), map(), term(), {number(), number()}) :: Element.t()
   def position(%Element{type: :text} = text, node, outward, {width, height}) when is_map(node) do
     layout = Map.get(node, :text, %{}) |> then(&if(is_map(&1), do: &1, else: %{}))
-    get = fn key -> Map.get(node, key, Map.get(layout, key)) end
-    mx = sized(get.(:margin_x), width)
-    my = sized(get.(:margin_y), height)
+    get = fn key, part -> Map.get(node, key, Map.get(layout, key, Map.get(layout, part))) end
+
+    {ox, oy} =
+      case Map.get(layout, :offset) do
+        [ox, oy] -> {ox, oy}
+        _none -> {nil, nil}
+      end
+
+    mx = sized(Map.get(node, :margin_x, Map.get(layout, :margin_x, ox)), width)
+    my = sized(Map.get(node, :margin_y, Map.get(layout, :margin_y, oy)), height)
 
     text
-    |> aligned(get.(:vertical_align))
+    |> aligned(get.(:vertical_align, :baseline))
     |> margined(mx, my, outward)
-    |> angled(get.(:text_angle))
+    |> angled(get.(:text_angle, :angle))
   end
 
   def position(element, _node, _outward, _box), do: element

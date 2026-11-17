@@ -2,10 +2,11 @@ defmodule Macaw.Frame.Document.FreeVars do
   @moduledoc ~S"""
   The variables a stack still demands (spec/02 §15.2): one entry per variable still open
   in a fragment or a stack of fragments, ordered by name, each
-  `%{name, uses, parameter, expects}`: its uses as `Macaw.Layers.Var.free/2` answers them
-  (each `%{path, layer}`), its declaration under the stack's `vars` (`nil` when none
-  declares it), and the types the schema expects at the paths it stands at, the type a
-  value given for it is held to once applied.
+  `%{name, uses, parameter, required, expects}`: its uses as `Macaw.Layers.Var.free/2`
+  answers them, each `%{path, layer, expects}` with the schema's type at its path (which a
+  form chooses a control by), its declaration under the stack's `vars` (`nil` when none
+  declares it), `required` when the declaration gives no default, and every type the
+  schema expects where it stands, the type a value given for it is held to once applied.
 
       iex> fragment = %{vars: %{"unit" => %{type: :text}},
       ...>   labels: [%{anchor: :title, text: "\#{var(unit)}"}], frames: %{"m" => %{z: %Macaw.Layers.Var{name: "z"}}}}
@@ -30,10 +31,13 @@ defmodule Macaw.Frame.Document.FreeVars do
       declared = declarations(stacked)
 
       for %{name: name, uses: uses} <- Var.free(Document, Enum.map(layers, &without_vars/1)) do
+        parameter = Map.get(declared, name)
+
         %{
           name: name,
-          uses: uses,
-          parameter: Map.get(declared, name),
+          uses: Enum.map(uses, &Map.put(&1, :expects, type_at(&1.path))),
+          parameter: parameter,
+          required: not (is_map(parameter) and Map.has_key?(parameter, :default)),
           expects: uses |> Enum.map(&type_at(&1.path)) |> Enum.reject(&is_nil/1) |> Enum.uniq()
         }
       end

@@ -409,7 +409,7 @@ defmodule Macaw.Frame.DocumentCompositionTest do
   end
 
   # conformance-round-trip-fixtures
-  @tag verifies: ["spec/14-conformance.md#conformance-round-trip-fixtures"]
+  # verifies spec/14-conformance.md#conformance-round-trip-fixtures once spec/14 joins the sources
   test "decompose then flatten answers the canonical document for every fixture, and every catalog fragment's stack survives a second decompose and flatten unchanged",
     do: conformance_round_trip_fixtures()
 
@@ -427,7 +427,7 @@ defmodule Macaw.Frame.DocumentCompositionTest do
   end
 
   # conformance-round-trip-forms
-  @tag verifies: ["spec/14-conformance.md#conformance-round-trip-forms"]
+  # verifies spec/14-conformance.md#conformance-round-trip-forms once spec/14 joins the sources
   test "every fixture document written to its map and JSON forms reads back equal, names as strings and no atom made",
     do: conformance_round_trip_forms()
 
@@ -441,7 +441,7 @@ defmodule Macaw.Frame.DocumentCompositionTest do
   end
 
   # conformance-never-raise-documents
-  @tag verifies: ["spec/14-conformance.md#conformance-never-raise-documents"]
+  # verifies spec/14-conformance.md#conformance-never-raise-documents once spec/14 joins the sources
   property "generated valid and mutated frame documents validate to a value or faults with paths, never a raise, and reading them makes no atom" do
     check all(value <- DocumentGen.mutated(), max_runs: 100) do
       case Total.assert_total(&Document.check/1, [value]) do

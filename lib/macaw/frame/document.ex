@@ -289,6 +289,77 @@ defmodule Macaw.Frame.Document do
   def check_types(design, schemas),
     do: Macaw.Frame.Document.Types.check_types(Migration.canonical(design), schemas)
 
+  # -- compilation (§12) ----------------------------------------------------------------------
+
+  @doc """
+  A design compiled once per document change (§12.1): `{:ok, %Macaw.Frame.Compiled{}}`,
+  what the Frame's `init/2` holds, sized at the context's size; or the faults of the first
+  step that found any, so a binding fault is never mixed with a validator fault.
+
+  `context` is the component context's fields compilation reads (a
+  `Macaw.Component.Context` when macaw_component joins with the Frame, #11): `theme:`
+  (the page's, the default theme without one), `size:` (`{width, height}`, `{600, 400}`),
+  `schemas:` (each slot's `Macaw.Data.Schema`, its facts read from it), `standalone:`
+  (`true` when the Frame draws alone, so the design's theme applies), `sync:` (the cell's
+  group), `units:` and `zone:`. Options: `vars:` (each variable's value, `{:state,
+  source}` for one bound to state), `fetch:` (a store's fetch, for a composite's
+  references), `registry:` (`%{layers: %{name => module}, models: %{name => module},
+  operations: registry, step_context: map}`; macaw_frame's models when it gives none;
+  layer kinds join macaw_frame's package with #10), `generators:`, `urls:`, `profile:`,
+  `limits:`, `ceiling:` (`1000`), `motion:` (`:full` or `:reduce`) and `themes:` (the
+  host's themes by name).
+
+  The steps (§12.1): flatten, resolve variables, resolve facts, validate the whole,
+  resolve the theme, resolve kinds and models, resolve styles, set up the scales, plan
+  regions and declarations.
+
+      iex> design = %{frames: %{"main" => %{kind: "cartesian"}}}
+      iex> {:ok, compiled} = Macaw.Frame.Document.compile(design, %{size: {300, 200}})
+      iex> compiled.models["main"].plot
+      %{width: 240, height: 150}
+  """
+  @spec compile(term(), term(), term()) ::
+          {:ok, Macaw.Frame.Compiled.t()} | {:error, [fault(), ...]}
+  def compile(design, context, opts \\ []),
+    do: Macaw.Frame.Document.Compile.run(design, context, opts)
+
+  @doc """
+  What a Frame drawing `design` declares (§12.3), without a context, every bindable
+  variable at its default: `slots`, `writes`, `local`, `events`, `announces`,
+  `stylesheets`, `proxy_routes` and `isolation`. The `local` keys are named under the
+  placeholder group `"<group>"`, which the cell's `sync` setting names; `registry` as
+  `compile/3`'s.
+
+      iex> {:ok, declared} = Macaw.Frame.Document.declarations(%{frames: %{"main" => %{kind: "cartesian"}}}, %{})
+      iex> {declared[:announces], declared[:events]}
+      {["point"], []}
+  """
+  @spec declarations(term(), term()) :: {:ok, keyword()} | {:error, [fault(), ...]}
+  defdelegate declarations(design, registry),
+    to: Macaw.Frame.Document.Compile,
+    as: :design_declarations
+
+  # -- inspecting a stack (§15) ---------------------------------------------------------------
+
+  @doc """
+  Provenance (§15.1): `Macaw.Layers.Fragment.explain/2` with this type, for the layers of
+  a stack (each a fragment, or `{name, fragment}`), one entry per leaf of the stacked
+  result, `%{path, value, layer, overrode}`, recomputed by `stack/1`'s own merge. A term
+  that is no list of fragments answers `[]`.
+
+      iex> [entry] = Macaw.Frame.Document.explain([{"house", %{meta: %{name: "a"}}}, {"mine", %{meta: %{name: "b"}}}])
+      iex> {entry.path, entry.value, entry.layer, entry.overrode}
+      {[:meta, :name], "b", "mine", ["house"]}
+  """
+  @spec explain(term()) :: [map()]
+  def explain(layers) when is_list(layers) do
+    if Enum.all?(layers, &layer?/1),
+      do: Fragment.explain(__MODULE__, Enum.map(layers, &canonical_layer/1)),
+      else: []
+  end
+
+  def explain(_layers), do: []
+
   @doc """
   The variables a fragment or a stack still demands (§15.2), each with its uses, its
   parameter declaration and the types expected where it stands.

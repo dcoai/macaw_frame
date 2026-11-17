@@ -65,6 +65,7 @@ defmodule Macaw.Frame.Test.Kinds do
 
     def options, do: [{"closed", %Option{type: :boolean, default: false}}]
     def models, do: :any
+    def parts, do: [:stroke, :marker]
     def validate(_layer, _context), do: []
     def budget(_layer, width), do: 2 * width
     def targets, do: [:svg, :canvas, :binary]
@@ -100,6 +101,7 @@ defmodule Macaw.Frame.Test.Kinds do
 
     def options, do: [{"corner_radius", %Option{type: :number, default: 0}}]
     def models, do: :any
+    def parts, do: [:fill]
     def validate(_layer, _context), do: []
     def budget(_layer, width), do: width
     def targets, do: [:svg, :canvas, :binary]
@@ -218,6 +220,15 @@ defmodule Macaw.Frame.Test.Kinds do
     def keys, do: [spec("tiles", :term, :content, required: true)]
     def budget(_layer, _width), do: nil
     def targets, do: [:svg]
+    def order, do: :beneath
+
+    # Its proxy route (04 §1.1 `assets/1`): the design's template, one image type.
+    def assets(layer) do
+      tiles = Map.get(layer, "tiles") || Map.get(layer, :tiles) || %{}
+      url = Map.get(tiles, :url) || Map.get(tiles, "url")
+      template = if is_struct(url, Macaw.Layers.Url), do: Macaw.Layers.Url.text(url), else: url
+      %{proxy_routes: [%{name: "tiles", url: template, types: ["image/png"]}], hooks: []}
+    end
 
     # The tiles kind's own check (spec/02 §5.3): a url and an attribution.
     def validate(layer, %{path: path}) do

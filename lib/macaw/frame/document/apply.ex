@@ -133,6 +133,37 @@ defmodule Macaw.Frame.Document.Apply do
   def apply(_design, opts) when is_list(opts), do: {:error, [{[], {:type, {:node, :design}}}]}
   def apply(_design, _opts), do: {:error, [{[:opts], {:type, :keyword}}]}
 
+  @doc """
+  A design's variables resolved (§7.2, step 2 of compilation, §12.1): `{:ok, design,
+  values, bound}`, the design with every variable replaced (its `vars` declarations
+  kept), each variable's value, and each variable `given` binds to state with the paths it
+  stood at (`%{name => [path]}`), which `Macaw.Frame.Compiled.bound/3` re-resolves; or
+  every fault, `{:unresolved, :var, name}` and `{:var_binding, name}` at each path.
+  """
+  @spec variables(term(), term()) ::
+          {:ok, map(), map(), %{String.t() => [list()]}} | {:error, [Fault.t(), ...]}
+  def variables(design, given) when is_map(design) and not is_struct(design) and is_map(given) do
+    design = Migration.canonical(design)
+
+    with {:ok, values} <- bindings(design, given),
+         {:ok, resolved} <- substitute(design, values) do
+      state = for {name, {:state, _source}} <- given, into: MapSet.new(), do: name
+
+      bound =
+        for %{name: name, uses: uses} <- Var.free(Document, Map.delete(design, :vars)),
+            MapSet.member?(state, name),
+            into: %{},
+            do: {name, Enum.map(uses, & &1.path)}
+
+      {:ok, resolved, values, bound}
+    end
+  end
+
+  def variables(design, _given) when is_map(design) and not is_struct(design),
+    do: {:error, [{[:vars], {:type, :map}}]}
+
+  def variables(_design, _given), do: {:error, [{[], {:type, {:node, :design}}}]}
+
   # Every variable the design uses given its value, single level: a value that is itself a
   # variable, or a variable with no value, is a fault at every path it stands.
   defp substitute(design, values) do

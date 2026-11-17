@@ -19,8 +19,8 @@ defmodule Macaw.Frame.Document.Validator.Generators do
   # The reader's `generators:` option as a registry: a list of modules handed to
   # `Macaw.Draw.Generators.registry/1`, whose faults are the read's under `[:generators]`;
   # a registry it built (a map) as it is; none, `nil`.
-  @spec registry(keyword()) :: {:ok, keyword()} | {:error, [Macaw.Layers.Fault.t(), ...]}
-  def registry(opts) do
+  @spec options(keyword()) :: {:ok, keyword()} | {:error, [Macaw.Layers.Fault.t(), ...]}
+  def options(opts) do
     case Keyword.get(opts, :generators) do
       nil ->
         {:ok, opts}
