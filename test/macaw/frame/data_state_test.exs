@@ -212,6 +212,7 @@ defmodule Macaw.Frame.DataStateTest do
 
   # data-viewport-rule
   @tag verifies: ["spec/05-data-and-state.md#data-viewport-rule"]
+  @tag :gate
   test "a viewport line over a holding 16 times its span costs at most 60,000 reductions more per delivery than over a holding of its span alone, reported with milliseconds; reading the newest reading touches the last chunk only",
     do: data_viewport_rule()
 
@@ -228,10 +229,10 @@ defmodule Macaw.Frame.DataStateTest do
     long = holding(16 * 3600)
 
     {alone, alone_value} =
-      Work.reductions(fn -> Value.delivery(start, "s", Delivery.new!(span)) end)
+      Work.gate(fn -> Value.delivery(start, "s", Delivery.new!(span)) end)
 
     {sixteen, long_value} =
-      Work.reductions(fn -> Value.delivery(start, "s", Delivery.new!(long)) end)
+      Work.gate(fn -> Value.delivery(start, "s", Delivery.new!(long)) end)
 
     # Measured 2026-11-17: 4,793 reductions more at 16× (about 14 ms a delivery of the
     # 16× holding, the milliseconds a :benchmark run reports, spec/12).
@@ -303,6 +304,7 @@ defmodule Macaw.Frame.DataStateTest do
   # data-carried-budgets-rule
   @tag verifies: ["spec/05-data-and-state.md#data-carried-budgets-rule"]
   @tag timeout: 300_000
+  @tag :gate
   test "over the parity fixtures, a delivery compiles nothing at an unchanged size and schema, and the 2,500-item grid's move stays under 100 ms of server work and 200 KB of changed dynamics, measured as 12 says",
     do: data_carried_budgets_rule()
 
@@ -350,7 +352,7 @@ defmodule Macaw.Frame.DataStateTest do
     # Measured 2026-11-17 (macaw_frame#61): 2,738,483 on SVG, the rows packed in the
     # count, down from 4,173,711 once each item's identity and fields are written by
     # column (`Macaw.Frame.Events.write/3`).
-    {work, moved} = Work.reductions(fn -> Value.delivery(first, "g", move) end)
+    {work, moved} = Work.gate(fn -> Value.delivery(first, "g", move) end)
 
     assert work <= 3_350_000,
            "the move spent #{work} reductions, over 3,350,000 (measured 2,738,483)"

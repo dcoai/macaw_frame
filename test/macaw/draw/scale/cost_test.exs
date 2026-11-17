@@ -68,6 +68,8 @@ defmodule Macaw.Draw.Scale.CostTest do
     radial: {900_007, 990_008}
   }
 
+  # {measured, pinned}: ticks/2 at 10 of each continuous kind, the count measured on
+  # 2026-11-16 (macaw_frame#17) and the bound, a tenth above it (spec/12 §1.2).
   @ticks_pins %{
     linear: {82, 91},
     log: {372, 410},
@@ -128,6 +130,15 @@ defmodule Macaw.Draw.Scale.CostTest do
     scale = Scale.new!(:band, domain: Enum.to_list(1..1000), range: [0, 1000])
     {count, _} = Work.gate(fn -> Enum.map(1..1000, &Band.apply(scale, &1)) end)
     # Measured 2026-11-16 (macaw_frame#18): 7,006 reductions.
+    assert count <= 7_707, "#{count} over the pin 7,707 (measured 7,006)"
+  end
+
+  # Ordinal states its lookup constant in the domain (spec/06 §20) and had no absolute pin
+  # beside the ratio; the listing gate asks for one (spec/12 §8).
+  test "Ordinal.apply/2 over 1,000 categories counts within its pin" do
+    scale = Scale.new!(:ordinal, domain: Enum.to_list(1..1000), range: [:a, :b, :c])
+    {count, _} = Work.gate(fn -> Enum.map(1..1000, &Ordinal.apply(scale, &1)) end)
+    # Measured 2026-11-17 (macaw_frame#76): 7,006 reductions.
     assert count <= 7_707, "#{count} over the pin 7,707 (measured 7,006)"
   end
 

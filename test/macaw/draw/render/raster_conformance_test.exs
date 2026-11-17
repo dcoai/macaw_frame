@@ -220,4 +220,59 @@ defmodule Macaw.Draw.Render.RasterConformanceTest do
     end
     |> Enum.reject(&is_nil/1)
   end
+
+  # perf-raster-ms
+  @tag :benchmark
+  @tag :resvg
+  @tag verifies: ["spec/12-performance.md#perf-raster-ms"]
+  test "perf-raster-ms", do: perf_raster_ms()
+
+  # The probe's share of a render, in time (spec/12 §5.8): reductions do not count the work
+  # of a program in its own OS process, so the gate is perf-raster-probe's two ports and
+  # the time this benchmark's, reported beside it and never asserted (§1.1). Each median is
+  # of eleven runs after two warm-up runs, the line fixture drawn by the Frame at 700 × 450.
+  # The Frame draws its theme as custom properties with literal fallbacks, which a page's
+  # stylesheet resolves; a raster reads none (spec/10 §9.1), so the fixture's SVG is written
+  # with each reference's fallback before it is timed.
+  defp perf_raster_ms do
+    binary = Resvg.path()
+    fixture = Macaw.Frame.Test.Host.fixture("line")
+
+    context =
+      Macaw.Frame.Test.Host.context(fixture, size: {700, 450}, mode: :socketless)
+
+    %{drawing: %{scene: %Element{} = scene}} =
+      Macaw.Frame.Test.Host.value(fixture, context: context)
+
+    {:ok, svg} =
+      Macaw.Draw.Render.to_string(Element.root(700, 450, children: [scene]), :svg,
+        resolve: :literal
+      )
+
+    svg = Regex.replace(~r/var\(--[\w-]+, ((?:[^()]|\([^()]*\))*)\)/, svg, "\\1")
+    refute svg =~ "var(--"
+
+    probe = median_ms(fn -> :ok = Raster.check_version(binary) end)
+
+    render =
+      median_ms(fn -> {:ok, <<137, "PNG", _::binary>>, _} = Raster.to_png(svg, Resvg.opts()) end)
+
+    IO.puts(
+      "raster at 700 x 450, the line fixture: the version probe #{probe} ms, " <>
+        "a whole render #{render} ms (the probe #{Float.round(100 * probe / render, 1)} % of it)"
+    )
+
+    assert probe > 0 and render > probe
+  end
+
+  defp median_ms(fun) do
+    for _ <- 1..2, do: fun.()
+
+    1..11
+    |> Enum.map(fn _ -> fun |> :timer.tc() |> elem(0) end)
+    |> Enum.sort()
+    |> Enum.at(5)
+    |> Kernel./(1000)
+    |> Float.round(2)
+  end
 end

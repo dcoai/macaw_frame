@@ -72,7 +72,7 @@ defmodule Macaw.Frame.Layers.Symbol do
     ctx = Draw.context(layer, table, model)
     read = Read.pixels(layer, table, model)
     {glyph, size} = marker(ctx.static)
-    mask = Points.mask(layer, table, model)
+    states = Points.states(layer, table, model, ctx)
     glyphs = glyphs(ctx, glyph, table)
     shapes = Map.new(Enum.uniq([glyph(glyph) | Map.values(glyphs)]), &{&1, shape(&1)})
 
@@ -85,7 +85,7 @@ defmodule Macaw.Frame.Layers.Symbol do
         sized = Shape.size(shape, value || size)
         path = Shape.generate_path(sized, nil)
         element = Element.path(path) |> Element.set_transform(Transform.translate(x, y))
-        Points.stated(%{element: element, row: i, series: s, anchor: {x, y}}, ctx, mask)
+        Points.stated(%{element: element, row: i, series: s, anchor: {x, y}}, states)
       end)
 
     Draw.group(ctx, children)

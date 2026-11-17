@@ -191,11 +191,42 @@ defmodule Macaw.Frame.Layer.Device do
   """
   @spec claim(map(), Table.t(), Model.t()) :: map() | nil
   def claim(layer, %Table{} = table, %Model{} = model) do
+    case boundary(layer, table, model) do
+      {x, sign} ->
+        claimed = layer |> Map.get("context", %{}) |> Map.get(:served) |> claimed()
+        channels = Map.get(layer, "channels", %{})
+        {axis, field} = axis(channels)
+
+        mask =
+          case {axis, Map.get(channels, "x1")} do
+            {"x0", {:field, end_field}} ->
+              Enum.zip_with(Read.field(table, field), Read.field(table, end_field), fn x0, x1 ->
+                at_or_after?(x0, claimed) or past?(x1, claimed)
+              end)
+
+            _one ->
+              table |> Read.field(field) |> Enum.map(&at_or_after?(&1, claimed))
+          end
+
+        %{x: x, sign: sign, mask: mask}
+
+      nil ->
+        nil
+    end
+  end
+
+  @doc """
+  Where a layer's claim cuts it (§1.12): `{x, sign}`, the claim's place on the `x` scale
+  and the way time runs along `x`, or `nil` when the delivery serves none or the layer
+  does not read it. A path is cut here and needs no row's state, so the boundary is read
+  without the mask `claim/3` adds, and a claim costs a line or an area its cut alone
+  (spec/12 §5.7).
+  """
+  @spec boundary(map(), Table.t(), Model.t()) :: cut_at() | nil
+  def boundary(layer, %Table{} = _table, %Model{} = model) do
     context = Map.get(layer, "context", %{})
     claim = context |> Map.get(:served, %{}) |> Map.get(:complete_until)
-
-    channels = Map.get(layer, "channels", %{})
-    {axis, field} = axis(channels)
+    {axis, field} = layer |> Map.get("channels", %{}) |> axis()
 
     with true <- claim != nil,
          true <- field != nil,
@@ -204,23 +235,25 @@ defmodule Macaw.Frame.Layer.Device do
          scale when scale != nil <- x_scale(layer, model, axis),
          px when is_number(px) <- Scale.apply(scale, claim) do
       [r0, r1] = range(scale)
-      claimed = measure(claim)
-      at_or_after = fn v -> measure(v) != nil and measure(v) >= claimed end
-
-      mask =
-        case {axis, Map.get(channels, "x1")} do
-          {"x0", {:field, end_field}} ->
-            Enum.zip_with(Read.field(table, field), Read.field(table, end_field), fn x0, x1 ->
-              at_or_after.(x0) or (measure(x1) != nil and measure(x1) > claimed)
-            end)
-
-          _one ->
-            table |> Read.field(field) |> Enum.map(at_or_after)
-        end
-
-      %{x: px * 1.0, sign: if(r1 >= r0, do: 1, else: -1), mask: mask}
+      {px * 1.0, if(r1 >= r0, do: 1, else: -1)}
     else
       _none -> nil
+    end
+  end
+
+  defp claimed(%{complete_until: claim}), do: measure(claim)
+
+  defp at_or_after?(v, claimed) do
+    case measure(v) do
+      nil -> false
+      m -> m >= claimed
+    end
+  end
+
+  defp past?(v, claimed) do
+    case measure(v) do
+      nil -> false
+      m -> m > claimed
     end
   end
 

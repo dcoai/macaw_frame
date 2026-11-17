@@ -271,9 +271,10 @@ defmodule Macaw.Frame.DataBudgetTest do
   # The budget is cheap (§2.1, its cost pinned in 12): read from the compiled document's
   # frames and layers, never applying it to data, so no row reaches it.
   # Measured 2026-11-17: 25,587 reductions for a two-layer design; pinned 10 % above.
+  @tag :gate
   test "budget/3 costs no more than its pinned reductions" do
     settings = %{"design" => design([layer("line"), layer("symbol")])}
-    {work, 2000} = Work.reductions(fn -> Macaw.Frame.budget("s", settings, {560, 200}) end)
+    {work, 2000} = Work.gate(fn -> Macaw.Frame.budget("s", settings, {560, 200}) end)
     assert work <= 28_200, "budget/3 spent #{work} reductions"
   end
 end

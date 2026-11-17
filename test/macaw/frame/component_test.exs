@@ -408,6 +408,7 @@ defmodule Macaw.Frame.ComponentTest do
 
   # components-delivery-same
   @tag verifies: ["spec/01-components.md#components-delivery-same"]
+  @tag :gate
   test "a delivery Table.equal? to the one held answers the value unchanged, its token and drawing included, at no more than a pinned count of reductions",
     do: components_delivery_same()
 
@@ -418,7 +419,7 @@ defmodule Macaw.Frame.ComponentTest do
     same = delivery(rows)
     assert Value.delivery(value, "series", same) == value
 
-    {reductions, again} = Work.reductions(fn -> Value.delivery(value, "series", same) end)
+    {reductions, again} = Work.gate(fn -> Value.delivery(value, "series", same) end)
     assert again == value
     # Measured 2026-11-17: 1,958 reductions for 21 rows.
     assert reductions <= 2_200
@@ -665,6 +666,7 @@ defmodule Macaw.Frame.ComponentTest do
 
   # document-compile-once
   @tag verifies: ["spec/02-document.md#document-compile-once"]
+  @tag :gate
   test "compiling a design then delivering 1,000 deliveries, 20 resizes and 1,000 ticks runs flatten, variable resolution, validation, kind resolution and style resolution once each; a tick's reductions do not grow with the design's number of styles or palette names",
     do: document_compile_once()
 
@@ -701,8 +703,8 @@ defmodule Macaw.Frame.ComponentTest do
     end
 
     {few_value, many_value} = {styled.(2), styled.(200)}
-    {few, _} = Work.reductions(fn -> Value.tick(few_value, 16) end)
-    {many, _} = Work.reductions(fn -> Value.tick(many_value, 16) end)
+    {few, _} = Work.gate(fn -> Value.tick(few_value, 16) end)
+    {many, _} = Work.gate(fn -> Value.tick(many_value, 16) end)
     # A tick with nothing running is the same few reductions whatever the design holds.
     assert many <= few + 100
   end

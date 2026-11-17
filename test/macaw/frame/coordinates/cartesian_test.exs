@@ -60,6 +60,7 @@ defmodule Macaw.Frame.Coordinates.CartesianTest do
 
   # coords-cartesian-viewport-rule
   @tag verifies: ["spec/03-coordinates.md#coords-cartesian-viewport-rule"]
+  @tag :gate
   test "a viewport scale's domain is the newest reading less the span per delivery and is never inferred; only its furniture redraws; a viewport on an undeclared or discrete scale is a fault; a 16x window adds under 60k reductions to a delivery",
     do: coords_cartesian_viewport_rule()
 

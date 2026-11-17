@@ -163,6 +163,7 @@ defmodule Macaw.Draw.IR.SceneTest do
 
   # rendering-path-linear
   @tag verifies: ["spec/10-rendering.md#rendering-path-linear"]
+  @tag :gate
   test "building a path of n commands through from_commands/1 costs work linear in n, counted in reductions for n and 16n",
     do: rendering_path_linear()
 
@@ -175,8 +176,8 @@ defmodule Macaw.Draw.IR.SceneTest do
       end
     end
 
-    {small, {1_001, _}} = Work.reductions(build.(1_000))
-    {large, {16_001, _}} = Work.reductions(build.(16_000))
+    {small, {1_001, _}} = Work.gate(build.(1_000))
+    {large, {16_001, _}} = Work.gate(build.(16_000))
 
     # Linear is 16x the work; a builder appending one command at a time is a square of it,
     # 256x (visualize #414).

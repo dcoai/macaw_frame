@@ -96,6 +96,7 @@ defmodule Macaw.Draw.Shape.CurveTest do
          "spec/07-draw-shapes.md#shapes-curve-types",
          "spec/07-draw-shapes.md#shapes-curve-functions"
        ]
+  @tag :gate
   test "every curve type over ten times the points costs at most eleven times the reductions; [] and one point are empty; the spline types fall back to linear for two points; an unknown type is the empty path from generate/3 and a fault from each curve setter",
     do: shapes_curve_linear_work()
 

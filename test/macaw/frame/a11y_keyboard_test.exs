@@ -218,6 +218,7 @@ defmodule Macaw.Frame.A11yKeyboardTest do
 
   # a11y-reach-cost
   @tag verifies: ["spec/11-accessibility.md#a11y-reach-cost"]
+  @tag :gate
   test "indexing a 50,000-row series stays within the reductions bound 12-performance pins, and an answer's reductions do not grow with the series' length",
     do: a11y_reach_cost()
 
@@ -227,11 +228,11 @@ defmodule Macaw.Frame.A11yKeyboardTest do
 
     # spec/12 §5.6: a followed point costs a 50,000-row line under 300,000 reductions a
     # frame; the index is its largest part.
-    {indexing, reach} = Work.reductions(fn -> Reach.new(value, placements) end)
+    {indexing, reach} = Work.gate(fn -> Reach.new(value, placements) end)
     assert indexing < 300_000, "#{indexing} reductions to index"
 
     {followed, _value} =
-      Work.reductions(fn ->
+      Work.gate(fn ->
         Keyboard.follow(%{value | keyboard: %{reach: reach, at: {0, 25_000}, seq: 1}}, value)
       end)
 
@@ -244,7 +245,7 @@ defmodule Macaw.Frame.A11yKeyboardTest do
 
     answer = fn reach, at ->
       elem(
-        Work.reductions(fn -> Keyboard.answer(reach, 1, Reach.move(reach, at, [:next])) end),
+        Work.gate(fn -> Keyboard.answer(reach, 1, Reach.move(reach, at, [:next])) end),
         0
       )
     end

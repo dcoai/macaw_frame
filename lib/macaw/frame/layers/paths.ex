@@ -150,10 +150,7 @@ defmodule Macaw.Frame.Layers.Paths do
   # The claim's cut point in a cartesian or facet frame, `nil` without one (§1.12).
   @spec cut_at(map(), Macaw.Data.Table.t(), Model.t()) :: {number(), 1 | -1} | nil
   def cut_at(layer, table, %Model{name: name} = model) when name in [:cartesian, :facet] do
-    case Device.claim(layer, table, model) do
-      %{x: x, sign: sign} -> {x, sign}
-      nil -> nil
-    end
+    Device.boundary(layer, table, model)
   end
 
   def cut_at(_layer, _table, _model), do: nil

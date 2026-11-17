@@ -8,6 +8,13 @@
 # More or fewer sites than `count` fail the check, so the list shrinks as uses go.
 [
   %{
+    file: "test/macaw/draw/render/raster_conformance_test.exs",
+    call: ":timer.tc",
+    count: 1,
+    reason:
+      "the :benchmark test of spec/12 §5.8 (perf-raster-ms) reports the version probe's and a whole raster render's median milliseconds side by side; excluded from the default suite, whose raster gate counts ports"
+  },
+  %{
     file: "test/macaw/frame/perf_grid_test.exs",
     call: ":timer.tc",
     count: 1,

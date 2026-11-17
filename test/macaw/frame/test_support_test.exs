@@ -2,14 +2,8 @@ defmodule Macaw.Frame.TestSupportTest do
   # The test infrastructure holds what the suites rely on (spec/12 §1, spec/14 §2, §9).
   use ExUnit.Case, async: true
 
-  alias Macaw.Frame.Test.{Golden, Total, Work}
-
-  test "a counted run is stable: two counts of one function agree within 0.5%" do
-    fun = fn -> Enum.reduce(1..20_000, 0, &(&1 + &2)) end
-    {a, 200_010_000} = Work.reductions(fun)
-    {b, 200_010_000} = Work.reductions(fun)
-    assert abs(a - b) / max(a, b) < 0.005
-  end
+  # The counted run's own tests are Macaw.Frame.Test.WorkTest's (spec/12 §1.1).
+  alias Macaw.Frame.Test.{Golden, Total}
 
   test "totality is observed without a try: a value, or the raise it ended with" do
     assert Total.answer(&Kernel.+/2, [1, 2]) == {:value, 3}

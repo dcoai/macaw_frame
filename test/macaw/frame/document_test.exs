@@ -369,6 +369,7 @@ defmodule Macaw.Frame.DocumentTest do
 
   # document-functions-schema
   @tag verifies: ["spec/02-document.md#document-functions-schema"]
+  @tag :gate
   test "describe/1 answers every kind's specs in table order with the documented fields, and key/2 is a table lookup that builds no table per call",
     do: document_functions_schema()
 
@@ -388,9 +389,9 @@ defmodule Macaw.Frame.DocumentTest do
            ]
 
     # A lookup costs the same whichever key: no table is built per call.
-    {one, _spec} = Work.reductions(fn -> Schema.key(:design, :frames) end)
-    {other, _spec} = Work.reductions(fn -> Schema.key(:scale, :zone) end)
-    {missing, nil} = Work.reductions(fn -> Schema.key(:scale, :nope) end)
+    {one, _spec} = Work.gate(fn -> Schema.key(:design, :frames) end)
+    {other, _spec} = Work.gate(fn -> Schema.key(:scale, :zone) end)
+    {missing, nil} = Work.gate(fn -> Schema.key(:scale, :nope) end)
     # Measured 2026-11-16: 76 reductions for each. A lookup builds nothing, whichever key.
     assert one <= 100 and other <= 100 and missing <= 100
   end

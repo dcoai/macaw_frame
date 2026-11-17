@@ -124,6 +124,7 @@ defmodule Macaw.Frame.GapsTest do
 
   # layers-gaps-columns
   @tag verifies: ["spec/04-layer-kinds.md#layers-gaps-columns"]
+  @tag :gate
   test "breaks are a mask over packed columns with no row inserted, computed once per delivery in one linear pass, and an area or a percentile band breaks all its paths where any of its fields breaks; a gap survives an m4 or lttb reduction",
     do: layers_gaps_columns()
 
@@ -154,8 +155,8 @@ defmodule Macaw.Frame.GapsTest do
 
     # Linear in the rows.
     big = fn n -> table(for t <- 0..(n - 1), do: %{"t" => t, "v" => 1, "lo" => 1}) end
-    {small, _} = Work.reductions(fn -> Gaps.of(layer(channels, numeric), big.(2_000), ["y0"]) end)
-    {large, _} = Work.reductions(fn -> Gaps.of(layer(channels, numeric), big.(8_000), ["y0"]) end)
+    {small, _} = Work.gate(fn -> Gaps.of(layer(channels, numeric), big.(2_000), ["y0"]) end)
+    {large, _} = Work.gate(fn -> Gaps.of(layer(channels, numeric), big.(8_000), ["y0"]) end)
     assert large < 5 * small
 
     # A gap survives a reduction: each run keeps its first row, and the delivery reports the

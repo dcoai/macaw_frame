@@ -28,13 +28,11 @@ defmodule Macaw.Frame.Layers.Points do
   end
 
   # A child in its row's state: provisional rows draw in the provisional look (§1.12).
-  @spec stated(map(), map(), [boolean()] | nil) :: map()
-  def stated(child, _ctx, nil), do: child
+  @spec stated(map(), {tuple(), map()} | nil) :: map()
+  def stated(child, nil), do: child
 
-  def stated(%{row: row} = child, ctx, mask) do
-    if Enum.at(mask, row) do
-      look = Draw.provisional(ctx)
-
+  def stated(%{row: row} = child, {mask, look}) do
+    if elem(mask, row) do
       %{child | element: %{child.element | style: Map.merge(child.element.style, look)}}
       |> Map.put(:provisional, true)
     else
@@ -42,11 +40,14 @@ defmodule Macaw.Frame.Layers.Points do
     end
   end
 
-  # The per-row state mask, `nil` without a claim the layer reads.
-  @spec mask(map(), Macaw.Data.Table.t(), Model.t()) :: [boolean()] | nil
-  def mask(layer, table, model) do
+  # The rows' states, `nil` without a claim the layer reads: the mask as a tuple indexed by
+  # row, read in constant time, and the provisional look resolved once, so a claim costs
+  # the layer its mask and its provisional rows' styles, not its rows squared nor a style
+  # resolution a row (spec/12 §5.7).
+  @spec states(map(), Macaw.Data.Table.t(), Model.t(), map()) :: {tuple(), map()} | nil
+  def states(layer, table, model, ctx) do
     case Device.claim(layer, table, model) do
-      %{mask: mask} -> mask
+      %{mask: mask} -> {List.to_tuple(mask), Draw.provisional(ctx)}
       nil -> nil
     end
   end

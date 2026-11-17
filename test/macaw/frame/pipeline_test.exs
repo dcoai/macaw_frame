@@ -53,6 +53,7 @@ defmodule Macaw.Frame.PipelineTest do
 
   # layers-pipeline-run-rule
   @tag verifies: ["spec/04-layer-kinds.md#layers-pipeline-run-rule"]
+  @tag :gate
   test "a layer's steps run once per delivery and on a resize only when one reads the frame, never per render; layers sharing a step prefix run it once; a step's fault stops only its layer, carried at its path; now is the surface's",
     do: layers_pipeline_run_rule()
 
@@ -80,8 +81,8 @@ defmodule Macaw.Frame.PipelineTest do
     assert Pipeline.last(held) == %{ran: 0, reused: 2}
     assert again == answers
 
-    {first, _} = Work.reductions(fn -> Pipeline.run(pipeline(), layers, @context) end)
-    {render, _} = Work.reductions(fn -> Pipeline.run(held, layers, @context) end)
+    {first, _} = Work.gate(fn -> Pipeline.run(pipeline(), layers, @context) end)
+    {render, _} = Work.gate(fn -> Pipeline.run(held, layers, @context) end)
     assert render * 4 < first, "a render cost #{render} reductions, the delivery #{first}"
 
     # A resize re-runs only the step that reads the frame.

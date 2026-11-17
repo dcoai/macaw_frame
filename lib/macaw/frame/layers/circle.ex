@@ -67,7 +67,7 @@ defmodule Macaw.Frame.Layers.Circle do
     ctx = Draw.context(layer, table, model)
     read = Read.pixels(layer, table, model)
     radius = number(layer["options"]["radius"], 3)
-    mask = Points.mask(layer, table, model)
+    states = Points.states(layer, table, model, ctx)
 
     children =
       read
@@ -78,8 +78,7 @@ defmodule Macaw.Frame.Layers.Circle do
 
         Points.stated(
           %{element: Element.circle(x, y, r), row: i, series: s, anchor: {x, y}, extent: 2 * r},
-          ctx,
-          mask
+          states
         )
       end)
 

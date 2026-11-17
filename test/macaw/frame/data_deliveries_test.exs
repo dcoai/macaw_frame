@@ -122,6 +122,7 @@ defmodule Macaw.Frame.DataDeliveriesTest do
   # data-delivery-columns-rule
   @tag verifies: ["spec/05-data-and-state.md#data-delivery-columns-rule"]
   @tag timeout: 300_000
+  @tag :gate
   test "a delivery holding a table is held as that very table; a tick of a line, an area and a symbol over a 100,000-row table calls no Table.get/2, Table.rows/1 or Delivery.named_rows/1 (traced) and costs no more reductions than a pinned bound per row; rows that do not pack are a fault at the slot with the drawing kept",
     do: data_delivery_columns_rule()
 
@@ -145,7 +146,7 @@ defmodule Macaw.Frame.DataDeliveriesTest do
     # Measured 2026-11-17: 1,554 reductions a row for the three layers' tick over
     # 100,000 rows, the text summary each realization derives from the layers'
     # contributions included (spec/11 §2.1, 189 a row; 1,368 before it); pinned 10 % above.
-    {work, _value} = Work.reductions(fn -> Value.delivery(value, "s", delivery) end)
+    {work, _value} = Work.gate(fn -> Value.delivery(value, "s", delivery) end)
     assert work / @rows <= 1_710, "#{work / @rows} reductions a row"
 
     # Rows that do not pack: a fault at the slot, the drawing kept.

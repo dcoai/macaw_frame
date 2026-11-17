@@ -169,6 +169,18 @@ defmodule Macaw.Draw.Geo.CostTest do
     assert count <= 953_673, "#{count} over the pin 953,673 (measured 866,975)"
   end
 
+  # Density states its ratios, a budget per padded cell and threshold and ten times the
+  # points under one and a half times the work (spec/09 §13), and had no absolute pin
+  # beside them; the listing gate asks for one (spec/12 §8), at the ratio's larger input.
+  @tag timeout: 300_000
+  test "Density.compute/4 of 120 points at the default grid counts within its pin" do
+    {xs, ys} = Enum.unzip(uniform(120))
+    {:ok, d} = Density.new()
+    {count, _} = Work.gate(fn -> Density.compute(d, xs, ys, nil) end)
+    # Measured 2026-11-17 (macaw_frame#76): 11,033,196 reductions.
+    assert count <= 12_136_516, "#{count} over the pin 12,136,516 (measured 11,033,196)"
+  end
+
   # geo-cost-gates
   @tag timeout: 300_000
   @tag verifies: ["spec/09-draw-geo.md#geo-cost-gates", "spec/09-draw-geo.md#geo-performance"]

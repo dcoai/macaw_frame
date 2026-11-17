@@ -64,7 +64,8 @@ defmodule Macaw.Frame.Test.Work do
 
   `native: :elixir` runs it on macaw_data's Elixir path, the scope set in the counted
   process itself (`Macaw.Data.Native.enter/1`, as macaw_data's own counted run sets it),
-  which ends with the run. Since macaw_data 0.14 `Macaw.Data.Native.elixir/1` runs its
+  which ends with the run; a scope macaw_data does not have is an `ArgumentError` naming
+  it, before anything runs. Since macaw_data 0.14 `Macaw.Data.Native.elixir/1` runs its
   function in a process of its own, so one called inside `fun` would do the work out of
   the counted process and the count would see only its plumbing (visualize #1056).
 
@@ -74,7 +75,7 @@ defmodule Macaw.Frame.Test.Work do
   """
   @spec reductions((-> result), keyword()) :: {pos_integer(), result} when result: term()
   def reductions(fun, opts \\ []) when is_function(fun, 0) do
-    scope = Keyword.get(opts, :native)
+    scope = scope!(Keyword.get(opts, :native))
     %{words: words} = run(fun, scope, [])
     heap = words + div(words, @margin) + @floor
     counted(fun, scope, heap, words, cleaners(:erlang.processes(), @cleaners, []))
@@ -98,6 +99,21 @@ defmodule Macaw.Frame.Test.Work do
 
     {max(a, b), result}
   end
+
+  # The scope a run is counted in: none, or one of macaw_data's, named before any run so an
+  # unknown one is an error that names it, not a crash inside the counted process
+  # (spec/12 §1.1).
+  @scopes [:elixir, :normal_schedulers]
+
+  defp scope!(nil), do: nil
+  defp scope!(scope) when scope in @scopes, do: scope
+
+  defp scope!(scope),
+    do:
+      raise(ArgumentError,
+        message:
+          "native: #{inspect(scope)} is not a scope of Macaw.Data.Native, one of #{inspect(@scopes)} (spec/12 §1.1)"
+      )
 
   # The counted run, run again while a purge crosses it. Each cleaner's reductions are
   # read before the process is spawned; after it is down, a cleaner that is not waiting

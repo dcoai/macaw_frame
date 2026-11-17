@@ -175,6 +175,7 @@ defmodule Macaw.Frame.DocumentCompileTest do
 
   # document-compile-transitions
   @tag verifies: ["spec/02-document.md#document-compile-transitions"]
+  @tag :gate
   test "a bound variable that stands in a style restyles without re-flattening or re-validating the design; a delivery naming a new schema version re-resolves that slot's facts; a resize recompiles nothing",
     do: document_compile_transitions()
 
@@ -239,10 +240,10 @@ defmodule Macaw.Frame.DocumentCompileTest do
     assert Map.delete(restyled.design, :layers) == Map.delete(compiled.design, :layers)
 
     # Restyling runs no validation: a fraction of what compiling the same design costs.
-    {bind, _} = Work.reductions(fn -> Compiled.bound(compiled, "accent", {:color, "bad"}) end)
+    {bind, _} = Work.gate(fn -> Compiled.bound(compiled, "accent", {:color, "bad"}) end)
 
     {again, _} =
-      Work.reductions(fn ->
+      Work.gate(fn ->
         Document.compile(composite, context,
           registry: @registry,
           fetch: fn id -> Map.fetch(entries, id) end,

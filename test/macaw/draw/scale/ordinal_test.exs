@@ -16,6 +16,7 @@ defmodule Macaw.Draw.Scale.OrdinalTest do
 
   # scales-ordinal
   @tag verifies: ["spec/06-draw-scales.md#scales-ordinal-rule"]
+  @tag :gate
   test "apply finds the first equal domain element and cycles the range; an absent value and an empty range give unknown; ticks are the domain; 1 finds 1.0; apply over a 1,000-category domain costs the reductions of one over 10",
     do: scales_ordinal()
 
