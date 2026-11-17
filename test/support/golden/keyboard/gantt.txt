@@ -1,0 +1,12 @@
+focus	Release: 5 tasks, 4 dependencies.
+ArrowRight	Design, 2026-01-05 to 2026-01-09, 1 of 5
+ArrowRight	to Review
+ArrowRight	to Build
+ArrowRight	to Test
+ArrowRight	to Ship
+ArrowRight	Ship, 2026-01-23: no dependent task
+Shift+ArrowLeft	from Test
+Shift+ArrowLeft	from Build
+PageDown	Test, 2026-01-20 to 2026-01-23, 4 of 5
+Home	Design, 2026-01-05 to 2026-01-09, 1 of 5
+Shift+ArrowLeft	Design, 2026-01-05 to 2026-01-09: no prerequisite

@@ -16,6 +16,7 @@ This file is visualize's accessibility (visualize spec/14 §21, #546, #557–#56
 | `Macaw.Frame.Placements` | each item placed once, shared by the drawing and the keyboard (§5.5) | `Visualize.Chart.Placements` |
 | `Macaw.Frame.Reach` | the keyboard's points held on the server, answered one at a time (§5) | `Visualize.Chart.Reach`, and the arming and following `Visualize.Visual` does around it |
 | `Macaw.Frame.Keyboard` | the keyboard's request and answer, and its hook declared through the component contract (§5.6) | `Visualize.Hooks.Keyboard` |
+| `Macaw.Frame.Keyboard.Graph` | a diagram's stops and edges as the keyboard follows them, written for the hook (§5.7) | new: visualize has no move along edges |
 
 ## 1. Complete without a socket {#a11y-socketless}
 
@@ -221,13 +222,67 @@ a realization that draws a 2,500-cell grid and answers a keyboard move places ea
 the hook sends key requests with joined moves while a request is in flight and applies only the newest answer; request/1 refuses a payload with an unknown move string and makes no atom; Enter on a keyed point emits the layer's event with the identity and declared fields a click sends, and no ordinal
 ```
 
+### 5.7 Along a diagram's edges {#a11y-edges}
+
+A diagram is read by its relations, as a sighted reader follows a flowchart's `yes` branch, not only by its nodes in order (frame proposal #14 item 5, #95). **A Frame that lays out a diagram** — a `layered`, `sequence` or `gantt` step, the diagrams of [13-catalogs](13-catalogs.md) §7.3 — keeps the one tab stop of §5.6, and its keys move over the diagram's **stops** along its **edges**:
+
+| Diagram | A stop | Its edges |
+|---|---|---|
+| a graph (`layered`: a flowchart, a state, class or ER diagram) | a node, in data order | the edge table's rows, `source` to `target`, in edge order |
+| a sequence diagram (`sequence`) | a message, in time order | each message to the next one, labeled by the next one's label |
+| a Gantt chart or a timeline (`gantt`) | a task or an event, the bars then the milestones in data order | each dependency, the task to the one that waits on it |
+
+- **Arrows follow edges.** From the stop the keyboard stands on, an arrow key follows one of its **outgoing** edges and Shift with an arrow key one of its **incoming** ones. Of a stop's edges, the arrow takes the one whose direction in the layout — the bearing from this stop's center to the other end's — is nearest the arrow's own (right, down, left, up), among those within 90° of it, ties in edge order. Where none lies within 90°, or the layout places neither end, the arrow takes the edges **in edge order**, the first. **An arrow pressed at the stop a Shift+arrow just came back to takes, of its choice, the edge after the one it came back along**, cycling: so going back and pressing the same arrow again tries the next branch, and every outgoing edge is reached from its node.
+- **The announcement.** Each move along an edge announces the edge's label and the stop it reached: `yes, to Ship` along an outgoing edge, `yes, from Ready?` along an incoming one, `to Ship` for an edge with no label. A stop's name is its label's first line, else its id; a message's is the participant it is sent to; a task's its label.
+- **A dead end.** At a stop with no outgoing edges an arrow announces that it has none — `Done: no outgoing edges` (`no later message` in a sequence, `no dependent task` in a Gantt chart) — and Shift+arrow at one with no incoming edges `no incoming edges` (`no earlier message`, `no prerequisite`); the keyboard stays where it is.
+- **In order beside it.** The in-order move of §5.1 stays: **PageDown** and **PageUp** move to the next and previous stop in the table's order, **Home** and **End** to the first and last, each announcing the stop's readout and its place, `Ready?, 2 of 5` (a message's `select orders, API to Database`, a task's `Review, 2026-01-09 to 2026-01-11`). The first arrow or in-order key from no stop lands on the first stop. A diagram's arrow keys follow edges, so they do not also move across series, and a diagram is one series of stops.
+- **Cycles never trap focus.** Following edges around a cycle only moves within the tab stop; the in-order keys, Escape (which forgets the stop, §5.6) and Tab (never handled) always leave it, and the edge after the one just come back along takes an arrow out of a cycle's branch.
+- **Focus** announces `<name>: <n> nodes, <m> edges.` (`<n> messages.` in a sequence, `<n> tasks, <m> dependencies.` in a Gantt chart, `<n> events.` in a timeline); the element's `aria-label` is `<name>, diagram: arrow keys follow edges`. Enter, the Menu key and Shift+F10 at a stop are §5.6's at its drawn item, and the focus marker is drawn at the stop's center.
+- **Written, answered on the client.** A diagram's stops are few — its nodes, not a series' rows — so the Frame writes its walk on the keyboard element as `data-mw-graph` (`Macaw.Frame.Keyboard.Graph`) and the hook answers every diagram move from it, sending no `key` request and arming nothing. For each stop it writes its drawn item's key (`<frame>.<layer>.<row>`), its center in the drawing's pixels, its name and readout, and its outgoing and incoming edges, each `[stop, direction, label, edge]`: the stop at the other end, the bearing towards it in degrees clockwise from the right (`null` unplaced), the label and the edge's number. It is read from the laid-out tables' columns (`Macaw.Frame.Columns`), the positions folded from their packed buffers: no row is read as a map. A newer realization's walk finds the stop stood on again by its item.
+
+```test:a11y-edges-rule
+from the flowchart fixture's decision node Ready?, ArrowUp announces "yes, to Ship" and ArrowDown "no, to Backlog"; Shift+ArrowLeft from Ship announces "yes, from Ready?"; every edge of the fixture is followed by some key from its source
+```
+
+```test:a11y-edges-choice
+an arrow takes the edge nearest its direction within 90°, ties in edge order; with none within 90° or no positions it takes the first in edge order; after Shift+arrow back along an edge the same arrow takes the next edge of its choice
+```
+
+```test:a11y-edges-dead-end
+at Done, which has no outgoing edges, ArrowRight announces "Done: no outgoing edges" and the keyboard stays on Done; Shift+ArrowLeft at Start announces "Start: no incoming edges"
+```
+
+```test:a11y-edges-cycle
+following Ready? → Backlog → Ready? around the fixture's cycle keeps returning, and from any stop of the cycle the next branch, PageDown, Home and Escape each leave it; the hook handles no Tab
+```
+
+```test:a11y-edges-order
+PageDown and PageUp move through the stops in order announcing "Ready?, 2 of 5", Home and End to the ends, and the first key from no stop lands on the first stop; a diagram Frame is named "<name>, diagram: arrow keys follow edges" and a chart keeps its name
+```
+
+```test:a11y-edges-messages
+in the sequence fixture the arrows walk the messages in time order, "select orders, to Database" after "GET /orders", and the last message announces "no later message"
+```
+
+```test:a11y-edges-dependencies
+in the Gantt fixture an arrow from Design follows its dependency "to Review" and on to Ship, the milestone, and Shift+arrow walks back "from Test"
+```
+
+```test:a11y-edges-written
+the keyboard element of a diagram Frame in live mode carries data-mw-graph with each stop's item, center, name, readout and edges, read by column with no row read as a map; a chart writes none; the hook reads it and answers diagram keys without a key request
+```
+
+```test:a11y-edges-golden
+a scripted walk of the keys over the flowchart, sequence and Gantt fixtures announces the golden texts
+```
+
 ## 6. The announcer's frame side {#a11y-announcer}
 
 **A page has one announcer** — one polite and one assertive live region with fixed ids — found and never rendered by a component ([macaw spec/10 §4](https://github.com/dcoai/macaw/blob/main/spec/10-web.md), [macaw_component 02 §8](https://github.com/dcoai/macaw_component/blob/main/spec/02-rendering.md)). `macaw_live` provides it; standalone, the first hook to announce creates it through the component client's `findAnnouncer()`. The Frame's side:
 
 - **It declares what it announces**: `announces: ["point"]` in its configured declarations ([02-document](02-document.md) §12.3), rendered as `data-mw-announces` on the hook's element, so the announcer drops any other name.
 - **It requests, never owns**: the hook calls the component client's `announce(el, {name: "point", text, politeness: "polite"})`, which dispatches `macaw:announce`. The announcer queues, merges, rate-limits (one request per region per 500 ms) and repeats an identical text so it is read again; none of that is the Frame's.
-- **What it announces:** on focus, `<name>: <s> series, <n> points.` from the answer's counts; on each answered move, the point's readout. A following answer (§5.6) announces nothing.
+- **What it announces:** on focus, `<name>: <s> series, <n> points.` from the answer's counts; on each answered move, the point's readout. A following answer (§5.6) announces nothing. A diagram's moves announce what §5.7 says, under the same name.
 - **It renders no live region** and sets no `aria-live` on any of its own elements.
 - **The neutral mode has no announcer**: no hook runs, and the summary and the table are the reading.
 
@@ -312,6 +367,9 @@ the layer kit fails a test kind that answers no summary contribution, and passes
 | `Macaw.Frame.Keyboard.request/1` | §5.6: `{:ok, %{from, moves, seq}}` or `:error` |
 | `Macaw.Frame.Keyboard.answer/3` | `answer(reach, seq, at)`: `%{seq, at, point, series, points}` |
 | `Macaw.Frame.Keyboard.payload/1` | the answer as the hook reads it |
+| `Macaw.Frame.Keyboard.Graph.new/1` | `new(realized)`: a diagram's walk (§5.7), `nil` for a Frame that lays out none |
+| `Macaw.Frame.Keyboard.Graph.payload/2` | `payload(graph, name)`: the walk as the hook reads it, `%{"walk", "intro", "out", "in", "stops"}`, `nil` for none |
+| `Macaw.Frame.Keyboard.Graph.attrs/2` | `attrs(graph, name)`: `[{"data-mw-graph", json}]`, `[]` for none |
 
 ```test:a11y-functions-rule
 every function of the table answers its documented shape for a fixture Frame and never raises on generated malformed input
@@ -326,4 +384,5 @@ every function of the table answers its documented shape for a fixture Frame and
 - **The reach is indexed only while the keyboard is armed** (focus to blur), for every Frame, not only a board cell as in visualize.
 - **The data table's headers use the slot schema's field labels** where they exist, so the table, the axis titles and the summary agree.
 - **A data color under the 3:1 guard draws the theme's neutral** and reports a fault, rather than drawing an unreadable color.
+- **A diagram's edge moves are answered on the client** from the walk the Frame writes (§5.7), not by the server's reach: a diagram's stops are its few nodes, every move must answer at once to be followed edge by edge, and the walk's relations are the layout's, which the reach does not hold. The arrows follow edges and the in-order move takes PageDown, PageUp, Home and End, rather than a mode the reader would have to switch.
 - **Reduced motion reaches server easing as the context's `motion:`**, set from the page's preference: a contract addition listed in [01-components](01-components.md) §9, whose fallback is client-only motion.

@@ -1,0 +1,15 @@
+focus	Release flow: 5 nodes, 5 edges.
+ArrowRight	Start, 1 of 5
+ArrowRight	to Ready?
+ArrowUp	yes, to Ship
+Shift+ArrowLeft	yes, from Ready?
+ArrowRight	no, to Backlog
+ArrowRight	to Ready?
+ArrowRight	yes, to Ship
+ArrowRight	to Done
+Shift+ArrowLeft	from Ship
+PageUp	Ready?, 2 of 5
+End	Done, 5 of 5
+ArrowRight	Done: no outgoing edges
+Home	Start, 1 of 5
+Shift+ArrowLeft	Start: no incoming edges

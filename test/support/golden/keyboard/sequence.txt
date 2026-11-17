@@ -1,0 +1,11 @@
+focus	Order lookup: 4 messages.
+ArrowDown	GET /orders, Client to API, 1 of 4
+ArrowDown	select orders, to Database
+ArrowDown	12 rows, to API
+ArrowDown	200, to Client
+ArrowDown	200, API to Client: no later message
+Shift+ArrowUp	200, from API
+Shift+ArrowUp	12 rows, from Database
+Home	GET /orders, Client to API, 1 of 4
+Shift+ArrowUp	GET /orders, Client to API: no earlier message
+End	200, API to Client, 4 of 4

@@ -26,10 +26,14 @@ defmodule Macaw.Frame.Keyboard do
   (`tabindex="0"`, `role="group"`, an `aria-label` of `<name>, chart: arrow keys move
   between points`) and the focus marker's look, the theme's `"focused"` style resolved
   over a 2-unit stroke in the theme's text color dashed `4 2` (`data-mw-focused`). The
-  keyboard needs a socket: no other mode renders it (spec/11 §1).
+  keyboard needs a socket: no other mode renders it (spec/11 §1). A Frame that lays out a
+  diagram is named `<name>, diagram: arrow keys follow edges` and writes its walk
+  (`Macaw.Frame.Keyboard.Graph`, `data-mw-graph`), which the hook follows on the client
+  (spec/11 §5.7).
   """
 
   alias Macaw.Frame.{Placements, Reach, Summary, Value}
+  alias Macaw.Frame.Keyboard.Graph
 
   @requests ["arm", "disarm", "key"]
   @moves Map.new(Reach.moves(), &{Atom.to_string(&1), &1})
@@ -250,12 +254,20 @@ defmodule Macaw.Frame.Keyboard do
           []
       end
 
+    graph = Graph.new(value)
+
+    label =
+      if graph,
+        do: "#{name}, diagram: arrow keys follow edges",
+        else: "#{name}, chart: arrow keys move between points"
+
     [
       {"tabindex", "0"},
       {"role", "group"},
-      {"aria-label", "#{name}, chart: arrow keys move between points"},
+      {"aria-label", label},
       {"data-mw-name", name}
-    ] ++ Macaw.Frame.Hooks.States.attrs(value, :focused) ++ following
+    ] ++
+      Macaw.Frame.Hooks.States.attrs(value, :focused) ++ following ++ Graph.attrs(graph, name)
   end
 
   def attrs(value, _name), do: attrs(value, Summary.new(value).name)

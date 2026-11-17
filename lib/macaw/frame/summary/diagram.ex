@@ -208,22 +208,27 @@ defmodule Macaw.Frame.Summary.Diagram do
   defp instant(n) when is_number(n), do: n
   defp instant(_other), do: 0
 
+  @doc false
   # A date as a reader reads it: a day at midnight as its day.
-  defp date(%Date{} = d), do: Date.to_iso8601(d)
+  @spec date(term()) :: String.t()
+  def date(%Date{} = d), do: Date.to_iso8601(d)
 
-  defp date(%DateTime{hour: 0, minute: 0, second: 0} = t),
+  def date(%DateTime{hour: 0, minute: 0, second: 0} = t),
     do: t |> DateTime.to_date() |> Date.to_iso8601()
 
-  defp date(%DateTime{} = t), do: DateTime.to_iso8601(t)
-  defp date(%NaiveDateTime{} = t), do: NaiveDateTime.to_iso8601(t)
-  defp date(other), do: to_string(other)
+  def date(%DateTime{} = t), do: DateTime.to_iso8601(t)
+  def date(%NaiveDateTime{} = t), do: NaiveDateTime.to_iso8601(t)
+  def date(other), do: to_string(other)
 
   # -- words ------------------------------------------------------------------------------------
 
-  defp first_line(label, _fallback) when is_binary(label) and label != "",
+  @doc false
+  # A label's first line, `fallback` written for a blank one.
+  @spec first_line(term(), term()) :: String.t()
+  def first_line(label, _fallback) when is_binary(label) and label != "",
     do: label |> String.split("\n", parts: 2) |> hd()
 
-  defp first_line(_label, fallback), do: to_string(fallback)
+  def first_line(_label, fallback), do: to_string(fallback)
 
   defp blank?(text), do: text in [nil, ""]
 

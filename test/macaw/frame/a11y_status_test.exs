@@ -298,6 +298,11 @@ defmodule Macaw.Frame.A11yStatusTest do
 
     assert %{"seq" => 4, "at" => [0, 0]} = Keyboard.payload(Keyboard.answer(reach, 4, {0, 0}))
 
+    # A chart lays out no diagram: it has no walk, and writes none.
+    assert Macaw.Frame.Keyboard.Graph.new(value) == nil
+    assert Macaw.Frame.Keyboard.Graph.payload(nil, "Line") == nil
+    assert Macaw.Frame.Keyboard.Graph.attrs(nil, "Line") == []
+
     check all(junk <- term(), other <- term(), max_runs: 60) do
       _ = Summary.new(junk)
       _ = Summary.text(junk)
@@ -320,6 +325,9 @@ defmodule Macaw.Frame.A11yStatusTest do
       assert Keyboard.request(junk) == :error or match?({:ok, _}, Keyboard.request(junk))
       assert is_map(Keyboard.answer(junk, other, junk))
       assert is_map(Keyboard.payload(junk))
+      assert Macaw.Frame.Keyboard.Graph.new(junk) == nil
+      assert Macaw.Frame.Keyboard.Graph.payload(junk, other) == nil
+      assert Macaw.Frame.Keyboard.Graph.attrs(junk, other) == []
       {answer, _value} = Macaw.Frame.request(value, {"key", junk})
       assert is_map(answer)
     end

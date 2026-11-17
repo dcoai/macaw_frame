@@ -25,6 +25,10 @@
 //                     x, y the point's position in the drawing's pixels (null for none),
 //                     text its readout, key null or {event, context, frame, layer, item},
 //                     cell null or [column, row]
+//   data-mw-graph     (a diagram, spec/11 §5.7) JSON {walk, intro, out, in, stops}: the
+//                     arrows follow a stop's outgoing edges, Shift+arrows its incoming ones,
+//                     PageDown/PageUp move in order and Home/End to the ends, all answered
+//                     here from the walk, with no request; focus reads its intro
 //   data-mw-selection the text of the selection the drawing shows; a change is announced
 //                     under "selection"
 //   data-mw-observes, data-mw-group (key "<group>.item"), data-mw-items (items.js)
@@ -135,6 +139,85 @@ function localAnswer(series, from, moves, seq) {
   return { seq, at: point ? [at.series, at.index] : null, point, series: series.length, points: total };
 }
 
+// -- along a diagram's edges (spec/11 §5.7), from the written walk ------------------------------
+//
+// data-mw-graph: {walk, intro, out, in, stops}, each stop [item, x, y, name, text, out, in],
+// each edge [stop, direction, label, edge] (Macaw.Frame.Keyboard.Graph). The state is
+// {stop, via}: the stop stood on (null for none) and the edge the last move traveled,
+// {edge, way}. Macaw.Frame.Test.EdgeWalk is this section's model, run over the same JSON.
+
+// Each arrow's direction in the drawing, degrees clockwise from the right.
+const ARROWS = { ArrowRight: 0, ArrowDown: 90, ArrowLeft: 180, ArrowUp: -90 };
+const ORDER = { PageDown: 'next', PageUp: 'previous', Home: 'first', End: 'last' };
+
+// How far a bearing turns from an arrow's direction, 0 to 180, to a tenth.
+function turn(bearing, angle) {
+  return Math.round(Math.abs(((((bearing - angle) % 360) + 540) % 360) - 180) * 10) / 10;
+}
+
+// The edge an arrow takes of a stop's edges: of those within 90° of its direction the
+// nearest, ties in edge order; with none within 90°, every edge in edge order. `again` is
+// the edge a Shift+arrow just came back along: the arrow takes the edge after it.
+function chooseEdge(edges, angle, again) {
+  let candidates = edges
+    .map((e, i) => ({ e, i, d: e[1] === null ? null : turn(e[1], angle) }))
+    .filter((c) => c.d !== null && c.d < 90)
+    .sort((a, b) => (a.d - b.d) || (a.i - b.i));
+  if (candidates.length === 0) candidates = edges.map((e, i) => ({ e, i }));
+  const k = again === null ? -1 : candidates.findIndex((c) => c.e[3] === again);
+  return candidates[k < 0 ? 0 : (k + 1) % candidates.length].e;
+}
+
+// One key over the walk: {state, said}, said the text announced or null.
+function diagramStep(graph, state, key, shift) {
+  const stops = graph.stops;
+  const n = stops.length;
+  if (n === 0) return { state, said: null };
+  const at = state.stop;
+  const readout = (i) => `${stops[i][4]}, ${i + 1} of ${n}`;
+  if (ORDER[key]) {
+    const move = ORDER[key];
+    let i;
+    if (move === 'first') i = 0;
+    else if (move === 'last') i = n - 1;
+    else if (at === null) i = 0;
+    else i = move === 'next' ? Math.min(at + 1, n - 1) : Math.max(at - 1, 0);
+    return { state: { stop: i, via: null }, said: readout(i) };
+  }
+  if (ARROWS[key] === undefined) return { state, said: null };
+  if (at === null) return { state: { stop: 0, via: null }, said: readout(0) };
+  const way = shift ? 'in' : 'out';
+  const edges = stops[at][way === 'out' ? 5 : 6];
+  if (edges.length === 0) return { state, said: `${stops[at][4]}: ${graph[way]}` };
+  const again = way === 'out' && state.via && state.via.way === 'in' ? state.via.edge : null;
+  const edge = chooseEdge(edges, ARROWS[key], again);
+  const label = edge[2] === null || edge[2] === '' ? '' : `${edge[2]}, `;
+  const said = `${label}${way === 'out' ? 'to' : 'from'} ${stops[edge[0]][3]}`;
+  return { state: { stop: edge[0], via: { edge: edge[3], way } }, said };
+}
+
+// A stop as the hook's point: its position, readout and item.
+function stopPoint(graph, i) {
+  const s = graph.stops[i];
+  return { series: 0, index: i, text: s[4], x: s[1], y: s[2], layer: null, key: { item: s[0] }, cell: null };
+}
+
+// The stop a click lands on: the one whose item it is, else the nearest placed.
+function stopAt(graph, item, x, y) {
+  if (typeof item === 'string') {
+    const i = graph.stops.findIndex((s) => s[0] === item);
+    if (i >= 0) return i;
+  }
+  if (x === null) return null;
+  let best = null;
+  graph.stops.forEach((s, i) => {
+    if (s[1] === null || s[2] === null) return;
+    const d = Math.hypot(s[1] - x, s[2] - y);
+    if (best === null || d < best.d) best = { i, d };
+  });
+  return best ? best.i : null;
+}
+
 // -- the hook --------------------------------------------------------------------------------------
 
 const FrameKeyboard = {
@@ -165,6 +248,9 @@ const FrameKeyboard = {
     this.following = null;
     this.selection = this.el.getAttribute('data-mw-selection');
     this.publishedItem = false;
+    // A diagram's walk (data-mw-graph) and where on it the keyboard stands.
+    this.graph = null;
+    this.walk = { stop: null, via: null };
 
     // Each handler bound once and kept, so destroyed() removes the same references.
     this.onKeyDown = this.handleKeyDown.bind(this);
@@ -202,6 +288,18 @@ const FrameKeyboard = {
     } else if (!this.remote() && this.offAnswer !== null) {
       this.offAnswer();
       this.offAnswer = null;
+    }
+    const graphRaw = this.el.getAttribute('data-mw-graph');
+    if (graphRaw !== this.graphRaw) {
+      this.graphRaw = graphRaw;
+      const parsed = graphRaw ? JSON.parse(graphRaw) : null;
+      const graph = parsed && Array.isArray(parsed.stops) && parsed.stops.length > 0 ? parsed : null;
+      // The stop stood on is found again by its item in a newer walk.
+      const item = this.graph && this.walk.stop !== null ? this.graph.stops[this.walk.stop][0] : null;
+      const found = graph && item !== null ? graph.stops.findIndex((s) => s[0] === item) : -1;
+      this.walk = { stop: found >= 0 ? found : null, via: null };
+      this.graph = graph;
+      if (graph && this.walk.stop !== null) this.point = stopPoint(graph, this.walk.stop);
     }
     const pointsRaw = this.el.getAttribute('data-mw-points');
     if (pointsRaw !== this.pointsRaw) {
@@ -312,8 +410,31 @@ const FrameKeyboard = {
     return findItem(this.el, this, key.item);
   },
 
+  // A key over a diagram's walk, answered here: the move announced, the point marked.
+  diagramKey(key, shift) {
+    const { state, said } = diagramStep(this.graph, this.walk, key, shift);
+    const before = this.walk.stop;
+    this.walk = state;
+    this.land(state.stop !== before);
+    this.say(said);
+  },
+
+  // The stop stood on as the hook's point, marked; a new one reached.
+  land(moved) {
+    const i = this.walk.stop;
+    this.at = i === null ? null : { series: 0, index: i };
+    this.point = i === null ? null : stopPoint(this.graph, i);
+    if (this.at && this.focused) this.mark(); else this.hide();
+    if (moved && this.at) this.reached();
+  },
+
   handleFocus() {
     this.focused = true;
+    if (this.graph) {
+      this.say(this.graph.intro);
+      if (this.at) this.mark();
+      return;
+    }
     if (!this.armed) this.armed = requestDeclared(this, 'arm', { hook: 'keyboard' });
     this.ask([], 'intro');
   },
@@ -328,6 +449,11 @@ const FrameKeyboard = {
   },
 
   handleKeyDown(e) {
+    if (this.graph && (ARROWS[e.key] !== undefined || ORDER[e.key])) {
+      e.preventDefault();
+      this.diagramKey(e.key, e.shiftKey);
+      return;
+    }
     let move = null;
     switch (e.key) {
       case 'ArrowRight': move = 'next'; break;
@@ -370,6 +496,7 @@ const FrameKeyboard = {
 
   // Escape hides the marker and forgets the point, a pick of nothing where the Frame picks.
   escape() {
+    this.walk = { stop: null, via: null };
     this.at = null;
     this.point = null;
     this.hide();
@@ -390,6 +517,10 @@ const FrameKeyboard = {
     this.down = null;
     if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 3) return;
     const item = itemAt(this.el, this, e);
+    if (this.graph) {
+      this.diagramClick(e, item && typeof item.item === 'string' ? item.item : null);
+      return;
+    }
     if (item && typeof item.item === 'string') {
       this.ask([{ key: item.item }], 'quiet');
       return;
@@ -400,6 +531,22 @@ const FrameKeyboard = {
         e.clientY < rect.top || e.clientY > rect.top + rect.height) return;
     const [width, height] = sizeOf(this.el, drawing);
     this.ask([{ at: [(e.clientX - rect.left) * width / rect.width, (e.clientY - rect.top) * height / rect.height] }], 'quiet');
+  },
+
+  // A click on a diagram stands on the stop it lands on, quietly.
+  diagramClick(e, item) {
+    const drawing = drawingOf(this.el);
+    const rect = drawing.getBoundingClientRect();
+    const [width, height] = sizeOf(this.el, drawing);
+    const inside = rect.width > 0 && e.clientX >= rect.left && e.clientX <= rect.left + rect.width &&
+      e.clientY >= rect.top && e.clientY <= rect.top + rect.height;
+    const x = inside ? (e.clientX - rect.left) * width / rect.width : null;
+    const y = inside ? (e.clientY - rect.top) * height / rect.height : null;
+    const i = stopAt(this.graph, item, x, y);
+    if (i === null) return;
+    const moved = i !== this.walk.stop;
+    this.walk = { stop: i, via: null };
+    this.land(moved);
   },
 
   say(text) {
