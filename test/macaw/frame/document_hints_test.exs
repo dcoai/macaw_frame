@@ -6,7 +6,8 @@ defmodule Macaw.Frame.DocumentHintsTest do
   use ExUnitProperties
 
   alias Macaw.Data.Schema
-  alias Macaw.Frame.{Coordinates, Document, Legend, TextForm}
+  alias Macaw.Frame.{Coordinates, Document, TextForm}
+  alias Macaw.Frame.Furniture.Legend
   alias Macaw.Frame.Document.{Apply, Coverage, Facts}
   alias Macaw.Frame.Test.{Inputs, Kinds, TextForms, Total}
   alias Macaw.Layers.{Color, Form, Url, Use, Var}

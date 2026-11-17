@@ -10,7 +10,7 @@ visualize had four frame kinds, `:cartesian`, `:polar`, `:geo` and `:facet`, bui
 | `Macaw.Frame.Coordinates.Model` | the realized model, the struct every callback after `realize/3` reads (§1.2) | `Visualize.Chart.Frame` (the struct, visualize spec/14 §4.7) |
 | `Macaw.Frame.Scales` | scale ownership: realization, inference over packed columns, `:auto` ranges, adoption across frames (§2) | `Visualize.Chart.Frame.Scales` |
 | `Macaw.Frame.Furniture` | the grid and the axes placed by a model (§3.1, §3.2) | `Visualize.Chart.Frame.Furniture` |
-| `Macaw.Frame.Legend` | the legend's layout, extent and omission (§3.3) | `Visualize.Chart.Frame.Legend` |
+| `Macaw.Frame.Furniture.Legend` | the legend's layout, extent and omission (§3.3) | `Visualize.Chart.Frame.Legend` |
 | `Macaw.Frame.Labels` | the frame's labels at their anchors, and how a text sits on its point (§3.4) | `Visualize.Chart.Frame.Labels`, `Visualize.Chart.Frame.Position`, `Visualize.Chart.Label.Polar` |
 | `Macaw.Frame.Clip` | clipping a layer to the plot and culling what a clip would hide (§3.5) | `Visualize.Chart.Frame.Cull`, `Visualize.Chart.Frame.clip_mark/2` |
 | `Macaw.Frame.Hit` | hit-testing: the hit index, a pointer resolved to an item, a pixel inverted to a domain point (§4) | `Visualize.Hooks.Tooltip.Items`, `Visualize.Chart.Frame.sync_attrs/1`, `Visualize.Chart.Frame.brush_attrs/1` |
@@ -227,7 +227,7 @@ A legend that cannot be laid out in its room is **omitted, not a fault** (visual
 
 #### 3.3.4 What a frame says about its legend {#coords-legend-fit}
 
-The realized model carries `legend_fit` (§1.2) and `Macaw.Frame.Legend.extent/1` answers `%{width, height}` excluding the 8. The Frame exposes both through its drawn state's facts ([01-components.md](01-components.md)), so a page that places a shared Legend ([01-components.md](01-components.md)) when a frame's own is omitted reads them rather than re-estimating text. The legend group is `class="mw-legend"`; each entry `class="mw-legend-item"`.
+The realized model carries `legend_fit` (§1.2) and `Macaw.Frame.Furniture.Legend.extent/1` answers `%{width, height}` excluding the 8. The Frame exposes both through its drawn state's facts ([01-components.md](01-components.md)), so a page that places a shared Legend ([01-components.md](01-components.md)) when a frame's own is omitted reads them rather than re-estimating text. The legend group is `class="mw-legend"`; each entry `class="mw-legend-item"`.
 
 ```test:coords-legend-rule
 entries follow the scale's ticks or the declared values; declared names label entries and data-series carries the value; corners stack right to left inside and swatch-first outside; top and bottom rows wrap at the plot's width and grow their margin, realizing once more; max_label cuts with the full label kept; each omission reason holds in its order with no group and no margin; legend_fit and extent come from the one layout

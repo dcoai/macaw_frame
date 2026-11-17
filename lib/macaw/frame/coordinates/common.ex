@@ -6,7 +6,8 @@ defmodule Macaw.Frame.Coordinates.Common do
   # margin, and `prepare`, which answers its projection, layout or panels and the plot its
   # scales range over.
 
-  alias Macaw.Frame.{Coordinates, Legend, Scales}
+  alias Macaw.Frame.{Coordinates, Scales}
+  alias Macaw.Frame.Furniture.Legend
   alias Macaw.Frame.Coordinates.Model
   alias Macaw.Layers.{Names, Theme}
 

@@ -29,7 +29,8 @@ defmodule Macaw.Frame.Furniture do
 
   alias Macaw.Draw.{Axis, Format, Quantity, Scale, Ticks}
   alias Macaw.Draw.IR.{Element, Transform}
-  alias Macaw.Frame.{Labels, Legend}
+  alias Macaw.Frame.Furniture.Legend
+  alias Macaw.Frame.Labels
   alias Macaw.Data.Schema
   alias Macaw.Frame.Coordinates.{Common, Model}
   alias Macaw.Frame.Scales

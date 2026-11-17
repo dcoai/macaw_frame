@@ -33,7 +33,8 @@ defmodule Macaw.Frame.Coordinates.Geographic do
   alias Macaw.Data.Operations.Option
   alias Macaw.Draw.Geo.{Projection, Tiles}
   alias Macaw.Draw.IR.Path
-  alias Macaw.Frame.{Furniture, Labels, Legend, Scales, Writes}
+  alias Macaw.Frame.{Furniture, Labels, Scales, Writes}
+  alias Macaw.Frame.Furniture.Legend
   alias Macaw.Frame.Coordinates.{Cartesian, Common, Model}
   alias Macaw.Layers.Names
 

@@ -230,3 +230,30 @@
 .mw-legend-item-hidden {
   opacity: 0.35;
 }
+
+/* The shared Legend (spec/01 §7): a row of entries, each a toggle with its swatch and its
+   label; an entry whose value is hidden reads as a frame's hidden legend entry does. */
+ul.mw-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mw-legend-entry {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 0;
+  padding: 2px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.mw-legend-entry[aria-pressed="false"] {
+  opacity: 0.35;
+}

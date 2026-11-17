@@ -150,9 +150,9 @@ every first-cut item of this table is named by a section of the spec file the ta
 | **Layouts** | layered DAG with edge routing, sequence lanes, swimlanes, a Gantt time grid, a radial tree | 08 |
 | **Chart kinds** | boxplot, violin and density, candlestick/OHLC, error bars, waterfall, funnel, bullet, calendar heatmap, slope and dumbbell, parallel coordinates, ridgeline; their statistics are `macaw_data` operations (macaw_data#309: `first`, `last`, `box`, `density`, `cumulative`, `time_parts`) | 04, 13 |
 | **Map layers** | choropleth (regions), routes and flows, marker clustering; vector tiles later | 04, 09, 13 |
-| **The shared Legend** | one legend for several Frames, reading a page-level color mapping from state | 01 §7 |
+| **The shared Legend** | one legend for several Frames, reading the color mapping from the field's declared values, names and colors | 01 §7 |
 
-**The first cut's contracts anticipate the second.** The layer-kind contract (04) already declares node, edge and label roles for the layout model; the frame document type (02) already has a place for text forms; the Legend's state shape (01 §7) is fixed now, so a first-cut Frame's legend contribution is the one the shared Legend reads.
+**The first cut's contracts anticipate the second.** The layer-kind contract (04) already declares node, edge and label roles for the layout model; the frame document type (02) already has a place for text forms; the Legend's reading of the field's declared mapping (01 §7) is fixed now, so a first-cut Frame's legend contribution is the one the shared Legend reads.
 
 ```test:overview-second-cut-anticipated
 a test layer kind of the second cut's shape (a layout over node and link slots with a text form) registers, validates and renders through the first cut's contracts with no change to them

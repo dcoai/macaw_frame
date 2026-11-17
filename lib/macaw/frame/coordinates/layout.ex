@@ -45,7 +45,8 @@ defmodule Macaw.Frame.Coordinates.Layout do
     Treemap
   }
 
-  alias Macaw.Frame.{Furniture, Labels, Legend, Scales, Writes}
+  alias Macaw.Frame.{Furniture, Labels, Scales, Writes}
+  alias Macaw.Frame.Furniture.Legend
   alias Macaw.Frame.Coordinates.{Cartesian, Common, Model}
   alias Macaw.Layers.Names
 

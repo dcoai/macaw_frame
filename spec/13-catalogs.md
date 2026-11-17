@@ -472,7 +472,7 @@ each diagram fragment declares its layout, slots and text form; a text form pars
 
 ### 7.4 The shared Legend {#catalogs-shared-legend}
 
-The second cut's shared Legend is a **component**, not a catalog fragment ([01-components.md](01-components.md)). It reads a page-level color mapping from state, so several catalog charts on one surface can drop their own legends (`legend: "none"`) and share one. A fragment needs nothing to take part: the mapping is the page's.
+The second cut's shared Legend is a **component**, not a catalog fragment ([01-components.md](01-components.md)). It reads the color mapping from the schema of the field the charts color by, its declared values, names and colors (01 §7), so several catalog charts on one surface can drop their own legends (`legend: "none"`) and share one. A fragment needs nothing to take part: the mapping is the field's, and only which entries are hidden is the page's state.
 
 ## 8. Conformance of the catalog {#catalogs-conformance}
 

@@ -798,7 +798,7 @@ A `:legend` node explains a scale, or a mapping by value (visualize spec/14 §4.
 - One entry per value of the scale's ticks (its domain when discrete), or per declared value with `values`, labeled by the value's **declared name** where its schema gives one.
 - **A legend that cannot be laid out is omitted, never a fault**, for the first reason that holds: `:min_entries`, `:cell`, `:row`, `:height`, `:width` (D-231). Whether a legend fits depends on the data; the compiled value reports it per realization ([03-coordinates](03-coordinates.md)).
 - A `max_label` or `min_entries` that is not an integer at least 1 is `{:type, :pos_integer}` at its key.
-- A shared Legend across Frames is a component of its own ([01-components](01-components.md)), reading a page-level color mapping from state.
+- A shared Legend across Frames is a component of its own ([01-components](01-components.md)), reading the color mapping from the field's declared values, names and colors.
 
 ```test:document-frame-legend
 a legend below min_entries is omitted with reason :min_entries and takes no margin; a legend of values labels each by its declared name; max_label: 0 is {:type, :pos_integer}

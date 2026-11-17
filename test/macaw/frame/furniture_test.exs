@@ -5,7 +5,8 @@ defmodule Macaw.Frame.FurnitureTest do
 
   alias Macaw.Draw.IR.{Element, Path, Transform}
   alias Macaw.Draw.Render
-  alias Macaw.Frame.{Clip, Furniture, Labels, Legend}
+  alias Macaw.Frame.{Clip, Furniture, Labels}
+  alias Macaw.Frame.Furniture.Legend
   alias Macaw.Frame.Test.{Inputs, Models}
 
   @margin %{top: 20, right: 20, bottom: 30, left: 40}

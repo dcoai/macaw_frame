@@ -30,7 +30,8 @@ defmodule Macaw.Frame.Coordinates.Polar do
   alias Macaw.Draw.{Axis, Scale, Text}
   alias Macaw.Draw.IR.{Element, Path}
   alias Macaw.Draw.Scale.Band
-  alias Macaw.Frame.{Furniture, Labels, Legend, Scales, Writes}
+  alias Macaw.Frame.{Furniture, Labels, Scales, Writes}
+  alias Macaw.Frame.Furniture.Legend
   alias Macaw.Frame.Coordinates.{Cartesian, Common, Model}
   alias Macaw.Frame.Coordinates.Polar.Bend
   alias Macaw.Layers.Names

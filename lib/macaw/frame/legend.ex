@@ -1,545 +1,336 @@
 defmodule Macaw.Frame.Legend do
   @moduledoc """
-  The frame's legend (spec/03 §3.3): its entries, its placement, and whether it is drawn,
-  all from **one layout**, so the drawing, the extent, the margin it takes and its fit
-  cannot disagree.
+  The shared Legend (spec/01 §7, spec/13 §7.4): one legend for several Frames, for a page
+  whose charts share a color mapping, so each of them can drop its own (`legend: "none"`).
 
-  - **Entries** (§3.3.1): one per `Macaw.Draw.Scale.ticks/2` value of the scale (five of
-    a continuous one), or one per declared value with `values`; a 12 × 12 swatch and, 16
-    to its right, its label as the axis prints it with `prefix` and `unit`. A value with a
-    declared name in its slot's schema is labeled by the name. Each entry's group carries
-    `data-series`, the value's string.
-  - **Placement** (§3.3.2): a corner or a side, inside the plot 8 from its edges or in a
-    margin 8 out from it; a top or bottom row wraps to the plot's width and in a margin
-    grows that margin, `(rows − 1) × 16 + 12 + 8`. `max_label` cuts a label to
-    `max_label − 1` characters and `…`, the full label kept as its `<title>` and
-    `aria-label`. Text widths are `Macaw.Draw.Text.width/2`'s one estimate.
-  - **Omission** (§3.3.3): a legend that cannot be laid out is omitted, not a fault: no
-    group, no margin, extent zero; the reason the first of `:min_entries`, `:cell`,
-    `:row`, `:height`, `:width` that holds.
-  - **Fit** (§3.3.4): `status/2` is the model's `legend_fit`, `extent/2` its box less the 8.
+  | Component | Name | Kind | Isolation |
+  |---|---|---|---|
+  | Legend | `"macaw.legend"` | `:content` | `:pure` |
 
-  The options: `:theme`, `:mode`, `:styles` (the design's styles), `:schemas` (each
-  slot's schema, for declared names) and `:bindings` (the cell's binding of each slot's
-  roles to the schema's fields). Copied from visualize's `Visualize.Chart.Frame.Legend`.
+  | Parameter | Type | Default | Bindable | Meaning |
+  |---|---|---|---|---|
+  | `label` | `:text` | `nil` | yes | the list's accessible name; without one, the `value` field's label from the schema |
+  | `hidden` | `:category` | `nil` | yes | the value hidden, bound to the page's state of hidden values, its entry drawn not pressed |
+
+  - **The mapping is data, not a Frame's internals.** The one slot, `"entries"`, has the
+    roles `value` (`:category`), `label` (`:text`, optional) and `color` (`:color`,
+    optional). Bound to the field the Frames color by, whose schema declares its `values`,
+    the entries are the declared values in order, each labeled by its declared name and
+    painted its declared color, else the theme's series color at its declared position:
+    exactly what a Frame's ordinal color scale over the same field draws
+    (`Macaw.Frame.Scales`, spec/06 §2.3). Bound to a derived source answering one row per
+    entry, they are its rows' distinct values in order, labeled and painted by the
+    `label` and `color` roles, a data color under the theme's 3:1 guard (spec/11 §8.2).
+  - **Entries are drawn as the frame's legend draws them:** each swatch is
+    `Macaw.Frame.Furniture.Legend.swatch/2` filled with `paint/4`'s answer, rendered by
+    `Macaw.Draw.Render.SVG`, and a label as the axis prints a value
+    (`Macaw.Draw.Axis.default_label/1`) where no name is declared.
+  - **Hiding is state.** A click or Enter on an entry emits `"toggle"`, its `value` the
+    entry's value and no identity (`Macaw.Component.Client.event/3`); a placement maps it
+    to a state source of the hidden values, which each Frame and this Legend's `hidden`
+    bind. Until multi-valued state (macaw#164) the Legend toggles one value.
+  - **It renders** `<div class="mw-legend-box" id="<instance>-legend">` holding a `<ul
+    class="mw-legend">` of entries, each a `<button aria-pressed>` (pressed while its value
+    is shown) holding its swatch, which carries its cue (`data-mw-cue="label"`, the label
+    beside it), never a color alone, and its label. It declares no hook.
+  - **Its drawn states** are the contract's notices (`Macaw.Frame.Drawn.notice/3`), written
+    before the list.
+
+  **Decision: the visual check set's `:image`, `:table` and `:tab_stop` checks do not apply
+  to the Legend.** The visual set (macaw_component spec/04 §4) asks a component that draws
+  data for a named image, a `<table>` beside it and exactly one tab stop. The Legend draws
+  no data: it is a list of controls whose every entry is already text, so an image would
+  name nothing the list does not, a table would repeat the list, and §7's entries are
+  buttons, one tab stop each, since moving among them by arrow keys would need a hook,
+  which the Legend declares none of (§1). It runs every core check and the visual set's
+  `:token` and `:svg` checks.
   """
 
-  alias Macaw.Data.Schema, as: SlotSchema
-  alias Macaw.Draw.{Axis, Scale, Text}
-  alias Macaw.Draw.IR.{Element, Transform}
-  alias Macaw.Frame.{Furniture, Scales}
-  alias Macaw.Frame.Coordinates.{Common, Model}
+  use Macaw.Component,
+    name: "macaw.legend",
+    kinds: [:content],
+    assets: ["priv/static/macaw_frame/frame.css"]
+
+  alias Macaw.Component.{Client, Context}
+  alias Macaw.Data.{Delivery, Schema}
+  alias Macaw.Draw.Axis
+  alias Macaw.Draw.Render.SVG
+  alias Macaw.Frame.{Columns, Drawn}
+  alias Macaw.Frame.Furniture.Legend, as: Furniture
   alias Macaw.Layers.{Color, Names, Theme}
 
+  @svg_ns "http://www.w3.org/2000/svg"
+  @slot "entries"
+  @event "toggle"
   @swatch 12
-  @gap 16
-  @row 16
-  @inset 8
-  @right [:top_right, :bottom_right, :right]
-  @horizontal [:top, :bottom]
-  @positions [:top_left, :top_right, :bottom_left, :bottom_right, :top, :bottom, :left, :right]
 
-  @typedoc "Why a legend is omitted (§3.3.3)."
-  @type omission :: :min_entries | :cell | :row | :height | :width
+  @typedoc "One entry: its value, its label and its paint, as drawn."
+  @type entry :: %{value: term(), label: String.t(), paint: term()}
+
+  @impl Macaw.Component
+  def parameters do
+    %{
+      "label" => %{
+        type: :text,
+        default: nil,
+        bindable: true,
+        doc: "the list's accessible name; without one, the value field's label"
+      },
+      "hidden" => %{
+        type: :category,
+        default: nil,
+        bindable: true,
+        doc: "the value hidden, from the page's state of hidden values"
+      }
+    }
+  end
+
+  @impl Macaw.Component
+  def declarations(settings) when is_map(settings) do
+    {:ok,
+     [
+       slots: %{
+         @slot => %{
+           requires: %{
+             "value" => %{type: [:category]},
+             "label" => %{type: [:text], optional: true},
+             "color" => %{type: [:color], optional: true}
+           }
+         }
+       },
+       events: [@event],
+       reading: :glance,
+       isolation: :pure
+     ]}
+  end
+
+  def declarations(_settings), do: {:error, [{[], {:type, :map}}]}
+
+  # -- entries (§7) --------------------------------------------------------------------------
 
   @doc """
-  The legend group, `[]` when the frame has no legend or its legend is omitted (§3.3).
+  The entries the Legend draws for `context` over `deliveries` (spec/01 §7), in order: the
+  declared values of the field bound to `value`, where its schema declares them, else the
+  delivered rows' distinct values. Each is `%{value, label, paint}`, `paint` resolved
+  against the context's theme in `mode` (`:css` by default, `:literal`) as the frame's
+  legend paints a swatch. A context or deliveries of the wrong type is a type fault at
+  its argument.
   """
-  @spec generate(term(), term()) :: [Element.t()]
-  def generate(%Model{} = model, opts) when is_list(opts) do
-    case layout(model, opts) do
-      nil ->
-        []
+  @spec entries(term(), term(), term()) :: [entry()] | {:error, [{list(), term()}, ...]}
+  def entries(context, deliveries, mode \\ :css)
 
-      {:omitted, _reason, _count} ->
-        []
+  def entries(%Context{} = context, deliveries, mode)
+      when is_map(deliveries) and mode in [:css, :literal] do
+    theme = theme(context)
+    field = Context.field(context, @slot, "value") || "value"
 
-      layout ->
-        {x, y} = place(layout, model.plot)
-
-        [
-          Element.group(layout.elements,
-            style: layout.group_style,
-            attrs: %{class: "mw-legend"},
-            transform: Transform.translate(x, y)
-          )
-        ]
+    case declared(context, field) do
+      [_ | _] = values -> declared_entries(values, context, field, theme, mode)
+      nil -> row_entries(context, Map.get(deliveries, @slot), field, theme, mode)
     end
   end
 
-  def generate(_model, _opts), do: []
+  def entries(context, deliveries, mode) do
+    checks = [
+      {[], is_struct(context, Context), :context},
+      {[1], is_map(deliveries), :map},
+      {[2], mode in [:css, :literal], :mode}
+    ]
 
-  @doc """
-  The box the legend is laid out in, `%{width, height}`, not counting the 8 between it
-  and the plot (§3.3.4); zero with no legend or an omitted one.
-  """
-  @spec extent(term(), term()) :: %{width: number(), height: number()}
-  def extent(model, opts \\ [])
-
-  def extent(%Model{} = model, opts) when is_list(opts) do
-    case layout(model, Keyword.put(opts, :mode, :literal)) do
-      %{extent: extent} -> extent
-      _none -> %{width: 0, height: 0}
-    end
+    {:error, for({path, false, type} <- checks, do: {path, {:type, type}})}
   end
 
-  def extent(_model, _opts), do: %{width: 0, height: 0}
+  defp theme(%Context{theme: %Theme{} = theme}), do: theme
+  defp theme(_context), do: Theme.default()
 
-  @doc """
-  Whether the legend is drawn (§3.3.4): `nil` with no legend, `%{status: :drawn,
-  entries: n}`, or `%{status: :omitted, reason: r, entries: n}`.
-  """
-  @spec status(term(), term()) :: map() | nil
-  def status(%Model{} = model, opts) when is_list(opts) do
-    case layout(model, Keyword.put(opts, :mode, :literal)) do
-      nil -> nil
-      {:omitted, reason, count} -> %{status: :omitted, reason: reason, entries: count}
-      layout -> %{status: :drawn, entries: layout.entries}
-    end
-  end
-
-  def status(_model, _opts), do: nil
-
-  @doc """
-  The margin the frame takes for its legend (§3.3.2): its own, with a top or bottom margin
-  of a legend `inside: false` grown to the legend's rows. An omitted legend takes none.
-  """
-  @spec fit(term(), term()) :: map()
-  def fit(%Model{margin: margin} = model, opts) when is_list(opts) do
-    case layout(model, Keyword.put(opts, :mode, :literal)) do
-      %{inside?: false, position: side} = layout when side in @horizontal ->
-        Map.update!(margin, side, &max(&1, layout.extent.height + @inset))
-
-      _drawn_or_omitted ->
-        margin
-    end
-  end
-
-  def fit(%Model{margin: margin}, _opts), do: margin
-  def fit(_model, _opts), do: %{top: 0, right: 0, bottom: 0, left: 0}
-
-  # -- the one layout ----------------------------------------------------------------------
-
-  defp layout(%Model{node: node} = model, opts) do
-    case Map.get(node, :legend) do
-      %{show: false} -> nil
-      %{} = legend when not is_struct(legend) -> layout(model, legend, opts)
+  defp declared(%Context{schemas: schemas}, field) do
+    case Map.get(schemas, @slot) do
+      %Schema{} = schema -> Schema.values(schema, field)
       _none -> nil
     end
   end
 
-  defp layout(model, legend, opts) do
-    theme = Common.theme(opts)
-    style = Furniture.style(Map.get(legend, :style, "label"), opts)
-    font_size = font_size(style, theme)
-    entries = entries(model, legend, theme, opts)
-    count = length(entries)
-    title = title(Map.get(legend, :title))
-    position = position(Map.get(legend, :position))
-    inside? = Map.get(legend, :inside, true) != false
+  # The declared values, as a Frame's ordinal color scale over the field paints them: the
+  # declared color, else the series role at the value's declared position.
+  defp declared_entries(values, context, field, theme, mode) do
+    schema = Map.fetch!(context.schemas, @slot)
+    names = Schema.value_names(schema, field)
+    colors = Schema.value_colors(schema, field)
 
-    base = %{
-      position: position,
-      inside?: inside?,
-      entries: count,
-      group_style: Map.take(style, [:font_family, :font_size, :opacity])
-    }
-
-    fill = Map.take(style, [:fill])
-
-    with :ok <- at_least(count, Map.get(legend, :min_entries, 1)),
-         %{} = laid <- lay_out(base, entries, title, font_size, fill, model.plot.width, legend),
-         :ok <- room(laid, model) do
-      laid
-    else
-      {:omitted, reason} -> {:omitted, reason, count}
+    for {value, i} <- Enum.with_index(values, 1) do
+      %{
+        value: value,
+        label: Map.get(names, value) || Axis.default_label(value),
+        paint: Furniture.paint(Map.get(colors, value), i, theme, mode)
+      }
     end
   end
 
-  defp at_least(count, min) when is_integer(min) and count < min, do: {:omitted, :min_entries}
-  defp at_least(_count, _min), do: :ok
+  # A derived source's rows, one per entry: the first row of each distinct value, its label
+  # and its data color (under the 3:1 guard) where those roles are bound.
+  defp row_entries(context, %Delivery{} = delivery, field, theme, mode) do
+    case Delivery.table(delivery) do
+      {:ok, table} ->
+        values = Columns.read(table, field)
+        labels = read(table, Context.field(context, @slot, "label"), length(values))
+        colors = read(table, Context.field(context, @slot, "color"), length(values))
 
-  defp position(position) when position in @positions, do: position
+        Enum.zip([values, labels, colors])
+        |> Enum.reject(fn {value, _label, _color} -> value == nil end)
+        |> Enum.uniq_by(fn {value, _label, _color} -> Names.category(value) end)
+        |> Enum.with_index(1)
+        |> Enum.map(fn {{value, label, color}, i} ->
+          %{
+            value: value,
+            label:
+              if(is_binary(label) and label != "", do: label, else: Axis.default_label(value)),
+            paint: Furniture.paint(guarded(color, theme), i, theme, mode)
+          }
+        end)
 
-  defp position(position) when is_binary(position),
-    do: Enum.find(@positions, :top_right, &(Atom.to_string(&1) == position))
-
-  defp position(_position), do: :top_right
-
-  defp title(title) when is_binary(title) and title != "", do: title
-  defp title(_title), do: nil
-
-  defp font_size(style, theme) do
-    case Map.get(style, :font_size) do
-      n when is_number(n) -> n
-      _other -> theme.label_size
+      _no_table ->
+        []
     end
   end
 
-  # Inside the plot it always has room; a top or bottom margin may grow but must leave
-  # the plot some height; a side margin must hold 8 and the legend's width (§3.3.3).
-  defp room(%{inside?: true}, _model), do: :ok
+  defp row_entries(_context, _delivery, _field, _theme, _mode), do: []
 
-  defp room(%{position: side} = layout, %Model{margin: margin, plot: plot})
-       when side in @horizontal do
-    needs = layout.extent.height + @inset
-    given = Map.fetch!(margin, side)
-    if given < needs and needs >= plot.height + given, do: {:omitted, :height}, else: :ok
-  end
+  defp read(_table, nil, count), do: List.duplicate(nil, count)
+  defp read(table, field, _count) when is_binary(field), do: Columns.read(table, field)
+  defp read(_table, _many, count), do: List.duplicate(nil, count)
 
-  defp room(layout, %Model{margin: margin}) do
-    side = if layout.position in @right, do: :right, else: :left
-    if Map.fetch!(margin, side) < @inset + layout.extent.width, do: {:omitted, :width}, else: :ok
-  end
-
-  defp lay_out(base, entries, title, font_size, fill, plot_width, legend) do
-    if base.position in @horizontal do
-      wrap? = Map.get(legend, :wrap, true) != false
-
-      with {:ok, {elements, rows, widest}} <-
-             rows(entries, title, font_size, fill, plot_width, wrap?) do
-        Map.merge(base, %{
-          elements: elements,
-          rows: rows,
-          width: widest,
-          extent: %{width: widest, height: (rows - 1) * @row + @swatch}
-        })
-      end
-    else
-      right? = base.inside? and base.position in @right
-      count = length(entries) + if(title, do: 1, else: 0)
-      width = width(entries, title, font_size)
-
-      Map.merge(base, %{
-        elements: stacked(entries, title, right?, fill),
-        rows: count,
-        width: width,
-        extent: %{width: width, height: if(count == 0, do: 0, else: (count - 1) * @row + @swatch)}
-      })
-    end
-  end
-
-  # -- entries (§3.3.1) --------------------------------------------------------------------
-
-  defp entries(model, legend, theme, opts) do
-    mode = Keyword.get(opts, :mode, :css)
-    prefix = string(Map.get(legend, :prefix))
-    unit = string(Map.get(legend, :unit))
-    max_label = Map.get(legend, :max_label)
-    named = namer(model, legend, opts)
-
-    case Map.get(legend, :values) do
-      [_ | _] = values ->
-        styles = Keyword.get(opts, :styles, %{})
-        scale = Map.get(model.scales, legend |> Map.get(:scale) |> Names.name())
-
-        for {value, i} <- Enum.with_index(values, 1) do
-          {label, full} =
-            cut(prefix <> (named.(value) || Axis.default_label(value)) <> unit, max_label)
-
-          swatch =
-            case scale && Scale.apply(scale, value) do
-              %Color{} = color ->
-                color
-
-              color when is_tuple(color) and elem(color, 0) != :error ->
-                swatch(color, i, theme, mode)
-
-              _none ->
-                named_swatch(value, styles, i, theme, mode)
-            end
-
-          {value, label, full, swatch}
-        end
-
-      _scale ->
-        case Map.get(model.scales, legend |> Map.get(:scale) |> Names.name()) do
-          nil ->
-            []
-
-          scale ->
-            for {value, i} <- scale |> ticks() |> Enum.with_index(1) do
-              {label, full} =
-                cut(prefix <> (named.(value) || Axis.default_label(value)) <> unit, max_label)
-
-              {value, label, full, swatch(Scale.apply(scale, value), i, theme, mode)}
-            end
-        end
-    end
-  end
-
-  defp ticks(scale) do
-    case Scale.ticks(scale, 5) do
-      values when is_list(values) -> values
-      _error -> []
-    end
-  end
-
-  defp string(text) when is_binary(text), do: text
-  defp string(_none), do: ""
-
-  # The declared name of a value, looked up through the fields the frame's layers read by
-  # the legend's scale, in their slots' schemas (§3.3.1, visualize D-224, D-225).
-  defp namer(model, legend, opts) do
-    schemas =
-      opts |> Keyword.get(:schemas, %{}) |> then(&if(is_map(&1), do: Names.keys(&1), else: %{}))
-
-    scale = legend |> Map.get(:scale) |> Names.name()
-
-    bindings = opts |> Keyword.get(:bindings) |> then(&if(is_map(&1), do: &1, else: %{}))
-
-    maps =
-      with true <- map_size(schemas) > 0,
-           {:ok, nodes} <- Scales.model_nodes(model) do
-        for {^scale, layer, _channel, reading} <-
-              Scales.reads(model.module, model.node, model.layers, nodes),
-            role = field(reading),
-            role != nil,
-            slot = Map.get(layer, :slot) || "",
-            field = bound(bindings, slot, role),
-            %SlotSchema{} = schema <- [Map.get(schemas, slot)],
-            names = SlotSchema.value_names(schema, field),
-            map_size(names) > 0,
-            do: names
-      else
-        _none -> []
+  # A data color reaching 3:1 against the background is itself; one under it is the
+  # theme's neutral role (spec/11 §8.2), as a layer draws it.
+  defp guarded(color, theme) do
+    literal =
+      cond do
+        is_struct(color, Color) -> color
+        is_binary(color) -> Color.parse(color)
+        true -> nil
       end
 
-    fn value ->
-      Enum.find_value(maps, fn names ->
-        Enum.find_value(names, fn {v, name} -> if Names.same?(v, value), do: name end)
-      end)
+    case literal && Theme.data_color(theme, literal) do
+      nil -> color
+      {:ok, _color} -> literal
+      {:error, _reason} -> {:color, "neutral"}
     end
   end
 
-  # The source field a role is bound to on the cell (`:bindings`), else the role itself.
-  defp bound(bindings, slot, role) do
-    case bindings |> Map.get(slot, %{}) |> then(&if(is_map(&1), do: Map.get(&1, role))) do
-      field when is_binary(field) -> field
-      _unbound -> role
-    end
-  end
+  # -- render (§7) ---------------------------------------------------------------------------
 
-  defp field({:field, field}), do: Names.name(field)
-  defp field(field) when is_binary(field), do: field
-  defp field(_reading), do: nil
-
-  # A `values` entry's swatch: the fill of the style the value names, else its stroke,
-  # else the series role.
-  defp named_swatch(value, styles, i, theme, mode) do
-    name = if is_binary(value) or is_atom(value), do: Names.name(value)
-    node = if is_binary(name), do: Macaw.Frame.Style.lookup(styles, name, theme), else: %{}
-
-    resolved =
-      case Macaw.Frame.Style.resolve(node, theme, mode) do
-        {:ok, resolved} -> resolved
-        _error -> %{}
-      end
-
-    case {Map.get(resolved, :fill), Map.get(resolved, :stroke)} do
-      {fill, _stroke} when is_binary(fill) or is_struct(fill, Color) -> fill
-      {_fill, stroke} when is_binary(stroke) or is_struct(stroke, Color) -> stroke
-      _neither -> resolve(theme, {:series, i}, mode)
-    end
-  end
-
-  defp swatch(%Color{} = color, _i, _theme, _mode), do: color
-
-  defp swatch(color, i, theme, mode) when is_tuple(color) do
-    case Color.resolve(color, theme, mode) do
-      {:ok, resolved} -> resolved
-      _not_a_color -> resolve(theme, {:series, i}, mode)
-    end
-  end
-
-  defp swatch(_value, i, theme, mode), do: resolve(theme, {:series, i}, mode)
-
-  defp resolve(theme, color, mode) do
-    case Theme.resolve(theme, color, mode) do
-      {:ok, resolved} -> resolved
-      _error -> :none
-    end
-  end
-
-  # A label longer than `max_label` characters is its first `max_label − 1` and "…".
-  defp cut(label, max) when is_integer(max) and max >= 1 do
-    if length(String.graphemes(label)) > max,
-      do: {String.slice(label, 0, max - 1) <> "…", label},
-      else: {label, nil}
-  end
-
-  defp cut(label, _max), do: {label, nil}
-
-  defp item({value, label, full, color}, swatch_x, label_x, anchor, fill, {x, y}) do
-    named = if full, do: [Element.new(:title, content: full)], else: []
-    series = %{"data-series" => to_string(value), class: "mw-legend-item"}
-    attrs = if full, do: Map.put(series, "aria-label", full), else: series
-
-    Element.group(
-      named ++
-        [
-          Element.rect(swatch_x, 0, @swatch, @swatch, %{fill: color}),
-          Element.text(label,
-            x: label_x,
-            y: @swatch / 2,
-            dy: "0.32em",
-            style: Map.put(fill, :text_anchor, anchor)
-          )
-        ],
-      attrs: attrs,
-      transform: Transform.translate(x, y)
-    )
-  end
-
-  defp stacked(entries, title, right?, fill) do
-    offset = if title, do: @row, else: 0
-
-    heading =
-      if title, do: [heading(title, 0, if(right?, do: :end, else: :start), fill)], else: []
+  @impl Macaw.Component
+  def render(_kind, %{context: %Context{} = context} = assigns) do
+    settings = Map.get(assigns, :settings) || %{}
+    deliveries = Map.get(assigns, :deliveries) || %{}
+    state = Drawn.state(Map.get(assigns, :drawn, :live), nil)
+    entries = entries(context, deliveries)
+    hidden = Map.get(settings, "hidden")
 
     items =
-      Enum.with_index(entries, fn entry, i ->
-        if right?,
-          do: item(entry, -@swatch, -@gap, :end, fill, {0, offset + i * @row}),
-          else: item(entry, 0, @gap, :start, fill, {0, offset + i * @row})
-      end)
+      for entry <- entries do
+        shown? = hidden == nil or not Names.same?(entry.value, hidden)
+        wire = Client.event(context, @event, value: wire_value(entry.value))
 
-    heading ++ items
-  end
-
-  defp rows(entries, title, font_size, fill, plot_width, wrap?) do
-    title_cell = if title, do: [{:title, title, Text.width(title, font_size)}], else: []
-    cells = title_cell ++ Enum.map(entries, &{:entry, &1, Text.width(elem(&1, 1), font_size)})
-    placed = if wrap?, do: wrap(cells, plot_width), else: unwrapped(cells, plot_width)
-
-    with {:ok, rows} <- placed, do: {:ok, laid_out(rows, fill)}
-  end
-
-  defp laid_out(rows, fill) do
-    laid = Enum.map(rows, &lay/1)
-    widest = laid |> Enum.map(&elem(&1, 1)) |> Enum.max(fn -> 0 end)
-    several? = length(laid) > 1
-
-    elements =
-      laid
-      |> Enum.with_index()
-      |> Enum.flat_map(fn {{cells, width}, i} ->
-        shift = if several?, do: (widest - width) / 2, else: 0
-
-        Enum.map(cells, fn
-          {:title, title, x} ->
-            heading(title, if(several?, do: x + shift, else: x), :start, fill)
-
-          {:entry, entry, x} ->
-            item(
-              entry,
-              0,
-              @gap,
-              :start,
-              fill,
-              if(several?, do: {x + shift, i * @row}, else: {x, 0})
-            )
-        end)
-      end)
-
-    {elements, max(length(laid), 1), widest}
-  end
-
-  defp lay(cells) do
-    {placed, x} =
-      Enum.map_reduce(cells, 0, fn
-        {:title, title, width}, x -> {{:title, title, x}, x + width + @inset}
-        {:entry, entry, width}, x -> {{:entry, entry, x}, x + @gap + width + @inset}
-      end)
-
-    {placed, max(x - @inset, 0)}
-  end
-
-  defp wrap(cells, plot_width) do
-    if Enum.any?(cells, &(cell_width(&1) > plot_width)),
-      do: {:omitted, :cell},
-      else: {:ok, greedy(cells, plot_width)}
-  end
-
-  defp greedy(cells, plot_width) do
-    cells
-    |> Enum.reduce([], fn cell, rows ->
-      width = cell_width(cell)
-
-      case rows do
-        [{row, end_x} | rest] when end_x + @inset + width <= plot_width ->
-          [{[cell | row], end_x + @inset + width} | rest]
-
-        _other ->
-          [{[cell], width} | rows]
+        [
+          "<li><button",
+          attrs([
+            {"type", "button"},
+            {"class", "mw-legend-entry"},
+            {"aria-pressed", to_string(shown?)} | wire
+          ]),
+          ">",
+          swatch(entry.paint),
+          "<span class=\"mw-legend-label\">",
+          escape(entry.label),
+          "</span></button></li>"
+        ]
       end
-    end)
-    |> Enum.reverse()
-    |> Enum.map(fn {row, _end_x} -> Enum.reverse(row) end)
+
+    list =
+      case items do
+        [] ->
+          []
+
+        items ->
+          [
+            "<ul",
+            attrs([{"class", "mw-legend"}, {"aria-label", label(settings, context)}]),
+            ">",
+            items,
+            "</ul>"
+          ]
+      end
+
+    notice =
+      case {state, entries} do
+        {:live, []} -> Drawn.notice(:no_data, context)
+        _other -> Drawn.notice(state, context)
+      end
+
+    {:safe,
+     [
+       "<div",
+       attrs([{"class", "mw-legend-box"}, {"id", Context.id(context, "legend")}]),
+       ">",
+       notice,
+       list,
+       "</div>"
+     ]}
   end
 
-  defp unwrapped(cells, plot_width) do
-    {_placed, width} = lay(cells)
-    if width > plot_width, do: {:omitted, :row}, else: {:ok, [cells]}
+  # The swatch, drawn by the frame's legend's own element and the SVG renderer, carrying
+  # the label beside it as its cue.
+  defp swatch(paint) do
+    rect = Furniture.swatch(paint)
+    rect = %{rect | attrs: Map.put(rect.attrs, "data-mw-cue", "label")}
+
+    svg =
+      case SVG.render_node(rect, []) do
+        {:ok, svg} -> svg
+        {:error, _faults} -> []
+      end
+
+    [
+      "<svg",
+      attrs([
+        {"xmlns", @svg_ns},
+        {"class", "mw-legend-swatch"},
+        {"aria-hidden", "true"},
+        {"focusable", "false"},
+        {"viewBox", "0 0 #{@swatch} #{@swatch}"},
+        {"width", "#{@swatch}"},
+        {"height", "#{@swatch}"}
+      ]),
+      ">",
+      svg,
+      "</svg>"
+    ]
   end
 
-  defp cell_width({:title, _title, width}), do: width
-  defp cell_width({:entry, _entry, width}), do: @gap + width
+  # The list's accessible name: the `label` setting, else the value field's label.
+  defp label(settings, context) do
+    case Map.get(settings, "label") do
+      label when is_binary(label) and label != "" ->
+        label
 
-  defp heading(title, x, anchor, fill) do
-    Element.text(title,
-      x: x,
-      y: @swatch / 2,
-      dy: "0.32em",
-      style: Map.merge(fill, %{font_weight: :bold, text_anchor: anchor})
-    )
+      _none ->
+        Context.label(context, @slot, Context.field(context, @slot, "value") || "value")
+    end
   end
 
-  defp width(entries, title, font_size) do
-    labels = Enum.map(entries, &elem(&1, 1)) ++ List.wrap(title)
-    @gap + (labels |> Enum.map(&Text.width(&1, font_size)) |> Enum.max(fn -> 0.0 end))
+  # A value as the event wire carries it: an atom by its spelling.
+  defp wire_value(value) when is_atom(value) and not is_boolean(value) and value != nil,
+    do: Names.category(value)
+
+  defp wire_value(value), do: value
+
+  defp attrs(list) do
+    {:safe, iodata} = Phoenix.HTML.attributes_escape(list)
+    iodata
   end
 
-  # -- position ----------------------------------------------------------------------------
-
-  defp place(%{inside?: true} = layout, plot), do: origin(layout.position, plot, layout)
-  defp place(layout, plot), do: outside(layout.position, plot, layout)
-
-  defp outside(:top_left, _plot, %{width: width}), do: {-@inset - width, @inset}
-  defp outside(:top_right, plot, _layout), do: {plot.width + @inset, @inset}
-
-  defp outside(:bottom_left, plot, %{rows: rows, width: width}),
-    do: {-@inset - width, plot.height - rows * @row}
-
-  defp outside(:bottom_right, plot, %{rows: rows}),
-    do: {plot.width + @inset, plot.height - rows * @row}
-
-  defp outside(:left, plot, %{rows: rows, width: width}),
-    do: {-@inset - width, plot.height / 2 - rows * @row / 2}
-
-  defp outside(:right, plot, %{rows: rows}),
-    do: {plot.width + @inset, plot.height / 2 - rows * @row / 2}
-
-  defp outside(:top, plot, %{rows: rows, width: width}),
-    do: {plot.width / 2 - width / 2, -@inset - @swatch - (rows - 1) * @row}
-
-  defp outside(:bottom, plot, %{width: width}),
-    do: {plot.width / 2 - width / 2, plot.height + @inset}
-
-  defp origin(:top_left, _plot, _layout), do: {@inset, @inset}
-  defp origin(:top_right, plot, _layout), do: {plot.width - @inset, @inset}
-  defp origin(:bottom_left, plot, %{rows: rows}), do: {@inset, plot.height - @inset - rows * @row}
-
-  defp origin(:bottom_right, plot, %{rows: rows}),
-    do: {plot.width - @inset, plot.height - @inset - rows * @row}
-
-  defp origin(:left, plot, %{rows: rows}), do: {@inset, plot.height / 2 - rows * @row / 2}
-
-  defp origin(:right, plot, %{rows: rows}),
-    do: {plot.width - @inset, plot.height / 2 - rows * @row / 2}
-
-  defp origin(:top, plot, %{width: width}), do: {plot.width / 2 - width / 2, @inset}
-
-  defp origin(:bottom, plot, %{rows: rows, width: width}),
-    do: {plot.width / 2 - width / 2, plot.height - @inset - @swatch - (rows - 1) * @row}
+  defp escape(text) do
+    {:safe, iodata} = Phoenix.HTML.html_escape(text)
+    iodata
+  end
 end

@@ -9,7 +9,8 @@ defmodule Macaw.Frame.Fixtures do
   Each fixture is a map of the kit's keys (`name`, `settings`, `deliveries`, `bindings`,
   `schemas`, `events`): `frame/0` is the Frame's set, and `fixture/1` one of it by name;
   `sparkline/0` is the Sparkline's (spec/01 §6): one per kind, `x` type and mark, a
-  design with its furniture to strip, and the `:token` pair.
+  design with its furniture to strip, and the `:token` pair; `legend/0` the shared
+  Legend's (spec/01 §7): declared values, one hidden, and a derived source twice.
   Each delivery is built in place from rows (a static source standing in until a captured
   one lands, macaw_data#308). It names no schema version: the kit's `:bindings` check
   renames a slot's schema and keeps the delivery's version, which would read as another
@@ -58,6 +59,53 @@ defmodule Macaw.Frame.Fixtures do
       spark("spark extremes", %{"mark" => "extremes", "label" => "Latency"}, readings),
       spark_number(),
       spark_design()
+    ]
+  end
+
+  @doc """
+  The shared Legend's fixture set, in order (spec/01 §7): a field whose schema declares
+  its values, names and colors, the same with one value hidden, and a derived source of
+  one row per entry, twice with equal settings and other rows for the `:token` check.
+  """
+  @spec legend() :: [map(), ...]
+  def legend do
+    states =
+      for {state, i} <- Enum.with_index(~w(ok warn down idle ok)), do: %{"s" => state, "n" => i}
+
+    declared = %{
+      "s" => %{
+        type: :category,
+        label: "State",
+        values: [
+          %{value: "ok", name: "Healthy", color: {:color, "good"}},
+          %{value: "warn", name: "Degraded", color: {:color, "warning"}},
+          %{value: "down", color: {:color, "bad"}},
+          "idle"
+        ]
+      },
+      "n" => %{type: :number}
+    }
+
+    rows = [
+      %{"key" => "cpu", "name" => "CPU", "paint" => Macaw.Layers.Color.parse!("#1f5fa8")},
+      %{"key" => "mem", "name" => "Memory", "paint" => nil},
+      %{"key" => "disk", "name" => nil, "paint" => Macaw.Layers.Color.parse!("#ffff66")}
+    ]
+
+    derived = %{"key" => %{type: :category}, "name" => %{type: :text}, "paint" => %{type: :color}}
+    binding = %{"value" => "key", "label" => "name", "color" => "paint"}
+
+    [
+      legend_fixture("legend declared", %{}, declared, states, %{"value" => "s"}),
+      legend_fixture("legend hidden", %{"hidden" => "warn"}, declared, states, %{"value" => "s"}),
+      legend_fixture("legend rows", %{"label" => "Resource"}, derived, rows, binding),
+      legend_fixture(
+        "legend rows other data",
+        %{"label" => "Resource"},
+        derived,
+        Enum.take(rows, 2),
+        binding
+      )
     ]
   end
 
@@ -406,6 +454,19 @@ defmodule Macaw.Frame.Fixtures do
       bindings: %{"values" => binding},
       schemas: %{"values" => Schema.new!(fields)},
       events: []
+    }
+  end
+
+  defp legend_fixture(name, settings, fields, rows, binding) do
+    {:ok, delivery} = Delivery.new(rows)
+
+    %{
+      name: name,
+      settings: settings,
+      deliveries: %{"entries" => delivery},
+      bindings: %{"entries" => binding},
+      schemas: %{"entries" => Schema.new!(fields)},
+      events: ["toggle"]
     }
   end
 

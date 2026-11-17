@@ -10,7 +10,7 @@ defmodule Macaw.Frame.ComponentTest do
   alias Macaw.Component
   alias Macaw.Component.{Conformance, Declarations}
   alias Macaw.Data.{Delivery, Schema, Table}
-  alias Macaw.Frame.{Document, Fixtures, Pipeline, Sparkline, Value}
+  alias Macaw.Frame.{Document, Fixtures, Legend, Pipeline, Sparkline, Value}
   alias Macaw.Frame.Document.{Apply, Compile}
   alias Macaw.Frame.Test.{Trace, Work}
 
@@ -90,9 +90,15 @@ defmodule Macaw.Frame.ComponentTest do
     assert {:ok, %{isolation: :pure}} = Component.declarations(Sparkline, spark.settings)
     refute Component.contained?(Sparkline)
 
-    # The shared Legend is the second cut's (spec/01 §7, proposal #14): not yet a
-    # component (`Macaw.Frame.Legend` is today a frame's legend furniture, spec/03 §3.3).
-    refute Component.component?(Macaw.Frame.Legend)
+    # The shared Legend: pure, no hooks, the Frame's stylesheet.
+    assert Component.component?(Legend)
+
+    assert {:ok, %{name: "macaw.legend", kinds: [:content], hooks: %{}, assets: [^css]}} =
+             Component.info(Legend)
+
+    [legend | _] = Fixtures.legend()
+    assert {:ok, %{isolation: :pure}} = Component.declarations(Legend, legend.settings)
+    refute Component.contained?(Legend)
   end
 
   # -- §2 ----------------------------------------------------------------------------------
@@ -650,8 +656,24 @@ defmodule Macaw.Frame.ComponentTest do
              )
            )
 
-    # The shared Legend is the second cut's (spec/01 §7, proposal #14): its kit run lands
-    # with it.
+    # The shared Legend runs every core check and the visual set's token and SVG checks;
+    # it draws no data, so an image, a table and one tab stop are not its (Macaw.Frame.Legend's
+    # moduledoc): those three find exactly that, and nothing else.
+    legends = Fixtures.legend()
+    assert Conformance.check(Legend, fixtures: legends) == []
+
+    for check <- [:token, :svg],
+        do: assert(Conformance.check(check, Legend, fixtures: legends) == [], "#{check}")
+
+    assert Enum.all?(
+             Conformance.check(Legend, fixtures: legends, check_sets: [:visual]),
+             &match?(
+               {check, {_, what}}
+               when check in [:image, :table, :tab_stop] and
+                      (what in [:no_image, :no_table] or elem(what, 0) == :tab_stops),
+               &1
+             )
+           )
 
     [line | _] = Fixtures.frame()
     broken = %{line | events: ["undeclared"]}

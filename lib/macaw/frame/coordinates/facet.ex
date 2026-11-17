@@ -25,7 +25,8 @@ defmodule Macaw.Frame.Coordinates.Facet do
 
   alias Macaw.Data.Operations.Option
   alias Macaw.Draw.IR.{Element, Transform}
-  alias Macaw.Frame.{Clip, Coordinates, Furniture, Labels, Legend, Scales}
+  alias Macaw.Frame.{Clip, Coordinates, Furniture, Labels, Scales}
+  alias Macaw.Frame.Furniture.Legend
   alias Macaw.Frame.Coordinates.{Common, Model}
   alias Macaw.Layers.Names
 
