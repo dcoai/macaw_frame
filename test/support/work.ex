@@ -32,10 +32,13 @@ defmodule Macaw.Frame.Test.Work do
   code, then the literal-area collector's request to copy out the literals it releases —
   and the BEAM charges a task's work to the process that runs it: one purge injected into
   the counted run above moved its count from 200,017 to as much as 200,766. Both cleaners
-  are read before the counted process is spawned and once it is down; a run across which
-  either did any work, or after which either is not waiting, is run again in the same
-  heap. A cleaner walks the live process table as it sends, so it reaches the counted
-  process only by working after that process exists.
+  are read before the counted process is spawned and once it is down, under a lock every
+  counted run shares, since reads that contend for a cleaner make it work; a run is run
+  again in the same heap when either cleaner was not waiting at a read, or spent at least
+  a reduction for every process between them. A cleaner walks the live process table as
+  it sends, so it reaches the counted process only by working after that process exists,
+  and only in a walk that costs it more than that; the few reductions it spends on a purge
+  with nothing to purge reach no process (macaw_frame#85).
 
   The function must do its work in the process it runs in — everything the suite
   measures this way is synchronous — and must not depend on the caller's process: its
@@ -54,6 +57,9 @@ defmodule Macaw.Frame.Test.Work do
   # The processes that send every process a system task when a module is purged, by
   # their initial calls, as `erts_internal` finds the collector (D-313).
   @cleaners [{:erts_code_purger, :start, 0}, {:erts_literal_area_collector, :start, 0}]
+
+  # The lock every read of a cleaner is taken under, so no two contend (macaw_frame#85).
+  @lock {__MODULE__, :cleaners}
 
   @doc """
   The reductions one run of `fun` spends, its collections excluded, and its result.
@@ -78,7 +84,7 @@ defmodule Macaw.Frame.Test.Work do
     scope = scope!(Keyword.get(opts, :native))
     %{words: words} = run(fun, scope, [])
     heap = words + div(words, @margin) + @floor
-    counted(fun, scope, heap, words, cleaners(:erlang.processes(), @cleaners, []))
+    counted(fun, scope, heap, words, cleaners())
   end
 
   @doc """
@@ -133,16 +139,17 @@ defmodule Macaw.Frame.Test.Work do
     words
   end
 
-  # The counted run, run again while a purge crosses it. Each cleaner's reductions are
-  # read before the process is spawned; after it is down, a cleaner that is not waiting
-  # or that spent any reductions may have sent it a task, whose work is in the count.
-  # A crossed run is not judged by its collections either: the literal copy can force one.
+  # The counted run, run again while a purge crosses it. Each cleaner's status and
+  # reductions are read before the process is spawned and after it is down; a cleaner
+  # that was not waiting at either read, or that spent as many reductions as there are
+  # processes, may have sent it a task, whose work is in the count. A crossed run is not
+  # judged by its collections either: the literal copy can force one.
   defp counted(fun, scope, heap, words, cleaners) do
-    before = Enum.map(cleaners, &Process.info(&1, :reductions))
+    before = states(cleaners)
     counted = run(fun, scope, min_heap_size: heap, min_bin_vheap_size: @bin_vheap)
 
     cond do
-      Enum.any?(Enum.zip(cleaners, before), &crossed?/1) ->
+      crossed?(before, states(cleaners)) ->
         counted(fun, scope, heap, words, cleaners)
 
       counted.collections == 0 ->
@@ -155,11 +162,43 @@ defmodule Macaw.Frame.Test.Work do
     end
   end
 
-  defp crossed?({cleaner, {:reductions, before}}),
-    do: Process.info(cleaner, [:status, :reductions]) != [status: :waiting, reductions: before]
+  # A cleaner crossed the run when it was not waiting at either read, or spent at least a
+  # reduction for every process (macaw_frame#85). A task reaches the counted process only
+  # in a walk over every process, which a cleaner waiting at both reads did whole between
+  # them: measured over 553 processes, a purge of old code cost the purger 48,515
+  # reductions and the literal collector 47,094, and an idle process 6. Smaller work sends
+  # no process anything: a purge of a module with no old code costs the purger 15 and an
+  # idle process none, and the suite wakes both cleaners for a few reductions hundreds of
+  # times a run. Counting those as crossings ran 346 counted runs over in one suite, and
+  # under load a slow gate's runs were crossed faster than they ended.
+  defp crossed?(before, after_) do
+    walk = :erlang.system_info(:process_count)
+
+    Enum.any?(Enum.zip(before, after_), fn {[status: was, reductions: from],
+                                            [status: now, reductions: to]} ->
+      was != :waiting or now != :waiting or to - from >= walk
+    end)
+  end
+
+  # Each cleaner's status and reductions, read under the lock every counted run shares
+  # (macaw_frame#85). Reads that contend for a cleaner are sent to it as signals, and it
+  # spends reductions handling them, and is not waiting while it does: 64,000 reads from
+  # 32 processes at once charged the code purger 16,359 reductions, where 64,000 from one
+  # charged none. Unserialized, the gates of concurrent tests read as purges to each other.
+  # With those reads and the small wakes `crossed?/2` describes, one full suite ran 439
+  # counted runs over, and a slow gate's runs outran the test's 60 s timeout in 25 of 50
+  # suites run two at once; with both fixed, the suite runs 4 over, each a real purge.
+  defp states(cleaners),
+    do:
+      :global.trans(@lock, fn ->
+        Enum.map(cleaners, &Process.info(&1, [:status, :reductions]))
+      end)
 
   # The cleaners' pids, found by walking the process table, where the runtime starts them
-  # first.
+  # first. The walk reads each cleaner's initial call, so it takes the readers' lock too.
+  defp cleaners,
+    do: :global.trans(@lock, fn -> cleaners(:erlang.processes(), @cleaners, []) end)
+
   defp cleaners(_pids, [], found), do: found
 
   defp cleaners([pid | pids], wanted, found) do

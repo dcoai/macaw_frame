@@ -82,6 +82,20 @@ defmodule Macaw.Frame.Test.WorkTest do
     crossed = :counters.new(1, [])
     assert {^count, _} = Work.reductions(purges_on(2, crossed))
     assert :counters.get(crossed, 1) > 2
+
+    # A purge with nothing to purge wakes the code purger for a few reductions and sends no
+    # process a task, so the run it lands in is not run again (macaw_frame#85): counted as
+    # crossings, such wakes re-ran a slow gate's runs under load past its timeout.
+    idle = :counters.new(1, [])
+
+    {_count, :ok} =
+      Work.reductions(fn ->
+        :counters.add(idle, 1, 1)
+        if :counters.get(idle, 1) == 2, do: :code.purge(Macaw.Frame.Test.WorkTest.NeverLoaded)
+        :ok
+      end)
+
+    assert :counters.get(idle, 1) == 2
   end
 
   # perf-work-native
