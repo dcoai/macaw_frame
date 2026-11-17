@@ -75,10 +75,10 @@ defmodule Macaw.Frame.Client.IncrementalTest do
     region = {780, 0, 20, 600}
     {:ok, record} = Incremental.encode_incremental({20, 0}, {800, 600}, [{region, strip_scene()}])
 
-    <<0x60, 0x01, 20.0::little-float-32, 0.0::little-float-32, 0.0::little-float-32,
-      0.0::little-float-32, 800.0::little-float-32, 600.0::little-float-32, 1,
-      780.0::little-float-32, 0.0::little-float-32, 20.0::little-float-32, 600.0::little-float-32,
-      length::little-32, data::binary>> = record
+    <<0x60, 0x01, 20.0::little-float-32, +0.0::little-float-32, +0.0::little-float-32,
+      +0.0::little-float-32, 800.0::little-float-32, 600.0::little-float-32, 1,
+      780.0::little-float-32, +0.0::little-float-32, 20.0::little-float-32,
+      600.0::little-float-32, length::little-32, data::binary>> = record
 
     assert length == byte_size(stream) and data == stream
 

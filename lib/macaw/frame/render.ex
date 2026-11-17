@@ -110,7 +110,7 @@ defmodule Macaw.Frame.Render do
       [{"class", "mw-frame"}, {"id", Context.id(context, "frame")}] ++
         token ++
         client(assigns, context, hooked?) ++
-        if(hooked?, do: group(value) ++ hook(module, "FrameResize"), else: [])
+        if(hooked?, do: group(value) ++ resize(context, module), else: [])
 
     live? = context.mode == :live
 
@@ -310,6 +310,17 @@ defmodule Macaw.Frame.Render do
   defp splice(svg, drawn), do: [drawn, svg]
 
   # -- the hooks' elements (spec/10 §7) -------------------------------------------------------
+
+  # The resize hook on the frame's container (§7.11): the width is its measurement, the
+  # height the frame's aspect, `w:h` of the size the Frame was laid out at.
+  defp resize(%Context{size: {w, h}}, module) do
+    case hook(module, "FrameResize") do
+      [] -> []
+      hook -> hook ++ [{"data-mw-aspect", "#{number(w)}:#{number(h)}"}]
+    end
+  end
+
+  defp resize(_context, _module), do: []
 
   # The cell's sync group, which names the Frame's `:local` keys (§7.1): none, no key.
   defp group(%Value{compiled: %{context: %{sync: sync}}}) when is_binary(sync) and sync != "",

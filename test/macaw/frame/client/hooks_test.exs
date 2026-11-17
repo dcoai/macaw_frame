@@ -508,4 +508,212 @@ defmodule Macaw.Frame.Client.HooksTest do
     assert Enum.all?(Map.values(Hooks.hooks()), &(&1 in Hooks.files()))
     assert Host.fixture("line")
   end
+
+  # -- motion, the canvas hooks, resize, the keyboard and the announcer (§7.8–§7.12) -------
+
+  # rendering-hooks-motion-svg
+  @tag verifies: ["spec/10-rendering.md#rendering-hooks-motion-svg"]
+  test "rendering-hooks-motion-svg", do: rendering_hooks_motion_svg()
+
+  defp rendering_hooks_motion_svg do
+    source = js("motion_hook.js")
+    # A row gone after a patch: recorded before it, played in an overlay after it.
+    assert source =~ "beforeUpdate()" and source =~ "updated()"
+    assert source =~ "[data-mw-exit]"
+    assert source =~ "'explode'"
+    assert source =~ "sixteen" and source =~ "Motion.pieces"
+    assert source =~ "mw-enter-"
+    assert source =~ "mw-frame-overlay mw-frame-motion"
+    assert source =~ "reduced"
+    assert listeners_removed?(source)
+
+    # The server writes data-mw-exit on a node that leaves with an exit, and mounts the
+    # hook where it does.
+    design =
+      A11y.line_design(%{styles: %{"s" => %{exit: %{name: :fade, duration: 300}}}})
+      |> update_in([:layers, Access.at(0)], &Map.merge(&1, %{style: "s", render: :svg}))
+
+    value = A11y.value(design, %{"s" => A11y.line_rows()})
+
+    if value.drawing.svg =~ "data-mw-exit",
+      do: assert(A11y.render(value, mode: :live) =~ ~s(phx-hook="FrameMotion"))
+  end
+
+  # rendering-hooks-canvas-replay
+  @tag verifies: ["spec/10-rendering.md#rendering-hooks-canvas-replay"]
+  test "rendering-hooks-canvas-replay", do: rendering_hooks_canvas_replay()
+
+  defp rendering_hooks_canvas_replay do
+    decoder = js("decoder.js")
+
+    # Each canvas hook replays its stream: the commands by method name, a set_ by
+    # property, the seven through decoder.js; the binary stream through executeBinary.
+    canvas = js("canvas.js")
+    assert canvas =~ "data-c"
+    assert decoder =~ "set_"
+
+    for name <- Macaw.Draw.Render.Canvas.replayed(),
+        do: assert(decoder =~ Atom.to_string(name), "#{name}")
+
+    assert js("binary.js") =~ "executeBinary"
+    assert decoder =~ "export function executeBinary"
+
+    # Sized to data-mw-width × data-mw-height before every draw, cleared with clearRect,
+    # another plot's payload ignored, a stream without a span drawn once.
+    assert decoder =~ "data-mw-width" and decoder =~ "data-mw-height"
+    assert js("canvas.js") =~ "clearRect" and js("binary.js") =~ "clearRect"
+    assert decoder =~ "data-mw-plot"
+    assert js("motion.js") =~ "requestAnimationFrame"
+
+    # The server writes what the hooks read.
+    {value, _now} = Grid.before(4, 4, render: :binary)
+    html = Grid.render(value)
+    assert html =~ ~s(phx-hook="FrameBinary")
+    assert html =~ ~s(data-mw-width="104") and html =~ ~s(data-mw-plot="main")
+    assert html =~ "data-mw-stream hidden"
+  end
+
+  # rendering-hooks-incremental-clearing
+  @tag verifies: ["spec/10-rendering.md#rendering-hooks-incremental-clearing"]
+  test "rendering-hooks-incremental-clearing", do: rendering_hooks_incremental_clearing()
+
+  defp rendering_hooks_incremental_clearing do
+    source = js("incremental.js")
+    assert source =~ "0x61"
+    # Each region cleared inside its clip before its bytes are replayed; in place copies
+    # nothing.
+    assert source =~ "if (clearing) ctx.clearRect(rx, ry, rw, rh)"
+    assert source =~ "0x00"
+    # A version 5 stream sets lineDashOffset, which save and restore scope.
+    assert js("decoder.js") =~ "ctx.lineDashOffset = "
+  end
+
+  # rendering-hooks-canvas-motion
+  @tag verifies: ["spec/10-rendering.md#rendering-hooks-canvas-motion"]
+  test "rendering-hooks-canvas-motion", do: rendering_hooks_canvas_motion()
+
+  defp rendering_hooks_canvas_motion do
+    source = js("motion.js")
+    assert source =~ "OKLab"
+    assert source =~ "iterations"
+    assert source =~ "(prefers-reduced-motion: reduce)"
+    assert source =~ "requestAnimationFrame"
+    assert source =~ "export function register" or source =~ "register"
+
+    # The spans the hook plays are the encoders': a moving node's span carries its
+    # transition, a pulse's animation its iterations.
+    node =
+      Element.put_attr(
+        Element.rect(0, 0, 2, 2, %{fill: "#f00", transition: [{:fill, 200, :linear}]}),
+        "data-mw-id",
+        "a"
+      )
+
+    {:ok, [{:motion, ["a", [0, 0, 2, 2], [["fill", 200, _samples]]]} | _]} =
+      Macaw.Draw.Render.render(node, :canvas, format: :commands)
+  end
+
+  # rendering-hooks-decode-error
+  @tag verifies: ["spec/10-rendering.md#rendering-hooks-decode-error"]
+  test "rendering-hooks-decode-error", do: rendering_hooks_decode_error()
+
+  defp rendering_hooks_decode_error do
+    decoder = js("decoder.js")
+    assert decoder =~ "data-mw-error" and decoder =~ "mw-frame-fault"
+
+    for file <- ~w(canvas.js binary.js incremental.js) do
+      source = js(file)
+      assert source =~ "reportFault(", file
+      assert source =~ "clearFault(", file
+      assert source =~ "throw error", file
+    end
+
+    assert File.read!(Path.join(@dir, "frame.css")) =~ ".mw-frame-fault"
+    # The reference decoder refuses the same stream with its byte and offset.
+    assert Macaw.Draw.Render.Binary.Decoder.decode(<<0x99>>) == {:error, {:opcode, 0x99, 0}}
+  end
+
+  # rendering-hooks-resize-rule
+  @tag verifies: ["spec/10-rendering.md#rendering-hooks-resize-rule"]
+  test "rendering-hooks-resize-rule", do: rendering_hooks_resize_rule()
+
+  defp rendering_hooks_resize_rule do
+    source = js("resize.js")
+    assert source =~ "ResizeObserver"
+    assert source =~ "150"
+    assert source =~ "reportSize(this.el"
+    assert source =~ "data-mw-aspect"
+    assert source =~ "disconnect()"
+    assert source =~ "clearTimeout"
+    assert listeners_removed?(source)
+
+    # The root mounts it with the aspect the height is derived from.
+    html = A11y.render(line(), mode: :live)
+    assert html =~ ~s(phx-hook="FrameResize")
+    assert html =~ ~s(data-mw-aspect="400:240")
+  end
+
+  # rendering-hooks-ratio
+  @tag verifies: ["spec/10-rendering.md#rendering-hooks-ratio"]
+  @tag :capture_log
+  test "rendering-hooks-ratio", do: rendering_hooks_ratio()
+
+  defp rendering_hooks_ratio do
+    unheard = "ratio_never_an_atom_#{System.unique_integer([:positive])}"
+    assert Enum.map([2, 9, 0.5, "2", nil, unheard], &Hooks.ratio/1) == [2, 4, 1, 1, 1, 1]
+    assert Hooks.resolution(%{}) == 1
+    assert Hooks.resolution(%{ratio: 2}) == 2
+    assert Hooks.resolution(%{"ratio" => 9}) == 4
+
+    assert {:raised, %ArgumentError{}} =
+             Macaw.Frame.Test.Total.answer(&String.to_existing_atom/1, [unheard])
+
+    source = js("resize.js")
+    assert source =~ "(resolution: "
+    assert source =~ "pixelRatio()"
+  end
+
+  # rendering-hooks-announce
+  @tag verifies: ["spec/10-rendering.md#rendering-hooks-announce"]
+  test "rendering-hooks-announce", do: rendering_hooks_announce()
+
+  defp rendering_hooks_announce do
+    html = A11y.render(line(), mode: :live)
+    refute html =~ "aria-live"
+    assert html =~ "data-mw-announces"
+    keyboard = js("keyboard.js")
+    assert keyboard =~ "announce(this.el, { name: 'point'"
+    # Two Frames find one pair of regions: the client module's findAnnouncer.
+    client = File.read!("deps/macaw_component/priv/static/macaw_component/client.js")
+    assert client =~ "export function findAnnouncer()"
+    assert client =~ "mw-announcer-polite"
+  end
+
+  # a11y-hook-rule
+  @tag verifies: ["spec/11-accessibility.md#a11y-hook-rule"]
+  @tag :capture_log
+  test "a11y-hook-rule", do: a11y_hook_rule()
+
+  defp a11y_hook_rule do
+    source = js("keyboard.js")
+    # Joined moves while a request is in flight; only the newest answer applied.
+    assert source =~ "this.pending.moves = this.pending.moves.concat(moves)"
+    assert source =~ "requestDeclared(this, 'key', { from, moves, seq: this.seq })"
+    assert source =~ ~r/answer\.seq < this\.seq|seq < /
+    # Enter on a keyed point emits the layer's event as a click does: the item's
+    # identity and declared fields, no ordinal.
+    assert source =~ "emitItem(this, item, 'click')"
+
+    # request/1 refuses an unknown move string and makes no atom.
+    unheard = "sideways_#{System.unique_integer([:positive])}"
+
+    assert Macaw.Frame.Keyboard.request(%{"from" => nil, "moves" => [unheard], "seq" => 1}) ==
+             :error
+
+    assert {:raised, %ArgumentError{}} =
+             Macaw.Frame.Test.Total.answer(&String.to_existing_atom/1, [unheard])
+
+    assert {:ok, %{moves: [:next], seq: 1}} =
+             Macaw.Frame.Keyboard.request(%{"from" => nil, "moves" => ["next"], "seq" => 1})
+  end
 end

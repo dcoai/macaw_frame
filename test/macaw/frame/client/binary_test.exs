@@ -10,7 +10,7 @@ defmodule Macaw.Frame.Client.BinaryTest do
   alias Macaw.Draw.IR.Paint, as: IRPaint
   alias Macaw.Draw.Render.Binary
   alias Macaw.Draw.Render.Binary.Decoder
-  alias Macaw.Frame.Test.{CanvasReplay, Generators, Host}
+  alias Macaw.Frame.Test.{CanvasReplay, Generators}
 
   @decoder_js "priv/static/macaw_frame/decoder.js"
 
