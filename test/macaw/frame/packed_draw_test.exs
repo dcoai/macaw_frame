@@ -9,6 +9,9 @@ defmodule Macaw.Frame.PackedDrawTest do
   alias Macaw.Frame.Layer.Device
   alias Macaw.Frame.Layers.Line
 
+  doctest Macaw.Frame.Layer.Device
+  doctest Macaw.Frame.Layer.Read
+
   @nan <<0, 0, 0, 0, 0, 0, 0xF8, 0x7F>>
 
   defp pixels(column),
@@ -101,5 +104,56 @@ defmodule Macaw.Frame.PackedDrawTest do
 
     assert [%{least: least, greatest: greatest}] = summary.extremes
     assert Enum.at(vs, least) == Enum.min(vs) and Enum.at(vs, greatest) == Enum.max(vs)
+  end
+
+  defp f32(v) do
+    <<r::float-32>> = <<v::float-32>>
+    r
+  end
+
+  # The points of each polyline record of a stream, at the record's width.
+  defp runs_of(<<>>), do: []
+
+  defp runs_of(<<op, n::little-32, rest::binary>>) when op in [0x01, 0x05] do
+    width = if op == 0x01, do: 64, else: 32
+    size = div(width, 8) * 2 * n
+    <<body::binary-size(^size), more::binary>> = rest
+    run = for <<x::little-float-size(^width), y::little-float-size(^width) <- body>>, do: {x, y}
+    [run | runs_of(more)]
+  end
+
+  # The SVG path's points, a list a run, from its M and L commands.
+  defp path_runs(commands) do
+    Enum.chunk_while(
+      commands,
+      [],
+      fn
+        {:M, x, y}, [] -> {:cont, [{x, y}]}
+        {:M, x, y}, acc -> {:cont, Enum.reverse(acc), [{x, y}]}
+        {:L, x, y}, acc -> {:cont, [{x, y} | acc]}
+      end,
+      fn acc -> {:cont, Enum.reverse(acc), []} end
+    )
+  end
+
+  # rendering-binary-packed-line
+  @tag verifies: ["spec/10-rendering.md#rendering-binary-packed-line"]
+  test "a line's records written from its pixel binaries decode to the points of its SVG path, a record a run, each coordinate the nearest f32 under f32 and exact under f64, and a run over the limit writes M4's points" do
+    n = 900
+    xs = for i <- 0..(n - 1), into: <<>>, do: <<i / 9 + 0.1234567::float-little-64>>
+    ys = for i <- 0..(n - 1), into: <<>>, do: <<50 + 40 * :math.sin(i / 11)::float-little-64>>
+    at = {0, 1, 400}
+    runs = Device.runs(xs, ys, [300])
+    expected = path_runs(Device.commands(xs, ys, runs, at))
+
+    f64 = Device.records(xs, ys, runs, at, :f64) |> IO.iodata_to_binary() |> runs_of()
+    assert f64 == expected
+    # The second run, 600 rows over a limit of 400, writes M4's points.
+    assert length(f64) == 2 and length(hd(f64)) == 300 and length(List.last(f64)) < 600
+
+    f32 = Device.records(xs, ys, runs, at) |> IO.iodata_to_binary() |> runs_of()
+
+    assert f32 ==
+             Enum.map(expected, fn run -> Enum.map(run, fn {x, y} -> {f32(x), f32(y)} end) end)
   end
 end

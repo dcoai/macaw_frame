@@ -296,8 +296,8 @@ defmodule Macaw.Frame.PerfTest do
     )
   end
 
-  # A regression pin short of perf-viewport-window: its bound is the measured 880 k, not the
-  # spec's 60,000, so it verifies nothing until macaw_frame#62 re-pins it on the packed path.
+  # perf-viewport-window
+  @tag verifies: ["spec/12-performance.md#perf-viewport-window"]
   test "a delivery over a window sixteen times larger, with sixteen times the rows, adds under 60,000 reductions",
     do: perf_viewport_window()
 
@@ -305,24 +305,32 @@ defmodule Macaw.Frame.PerfTest do
     tick = fn span, n ->
       {first, next} = scrolling(span, n)
       {count, moved} = Work.gate(fn -> Value.delivery(first, "s", next) end)
+      words = Work.words(fn -> Value.delivery(first, "s", next) end)
       [layer] = moved.drawing.layers
       assert moved.faults == [] and Table.size(layer.table) == span + 1
-      count
+      {count, words}
     end
 
-    narrow = tick.(200, 280)
-    wide = tick.(3_200, 4_480)
+    {narrow, narrow_words} = tick.(200, 280)
+    {wide, wide_words} = tick.(3_200, 4_480)
 
     # spec/12 §5.2 holds what the window adds under 60,000 reductions (visualize: 44,000
-    # to 47,000 on a tick of about 52,000). Measured 2026-11-17: 105,664 at 200 seconds
-    # over 280 rows and 985,582 at 3,200 over 4,480, so 879,918 more, about 290 a row the
-    # window adds: each row's time is decoded from its packed column into a DateTime and
-    # scaled back, before the line reduces to its device pixels. The packed path that
-    # reads it as integer microseconds is macaw_frame#62, which re-pins this gate at the
-    # spec's bound; until it lands the measured difference is pinned a tenth above, a
-    # regression bound, not the gate.
-    assert wide - narrow <= 968_000,
-           "a 16× window adds #{wide - narrow} (#{narrow} → #{wide}; measured 879,918)"
+    # to 47,000 on a tick of about 52,000). On the packed path (macaw_frame#62) the window
+    # column is read where it lies, mapped to pixel binaries in one pass, gap-broken,
+    # reduced by M4 and summarized over the binaries, and the line's path is written from
+    # M4's points. Measured 2026-11-17: 48,084 at 200 seconds over 280 rows and 90,383 at
+    # 3,200 over 4,480, so 42,299 more (879,918 before #62, every time decoded to a
+    # DateTime a row).
+    assert wide - narrow < 60_000,
+           "a 16× window adds #{wide - narrow} (#{narrow} → #{wide}; measured 42,299)"
+
+    # What it allocates, pinned a tenth above the measured: 79,586 heap words and 190,845,
+    # so 111,259 more, about 37 a row the window adds (282,000, 94 a row, before the binary
+    # loops reused their match contexts). The pixel binaries lie off the heap; what is left
+    # a row is a float or a microsecond boxed as a loop reads it, so it is pinned as a
+    # regression bound rather than held to the output's pixels.
+    assert wide_words - narrow_words <= 122_400,
+           "a 16× window allocates #{wide_words - narrow_words} more words (measured 111,259)"
   end
 
   # -- §5.3 ---------------------------------------------------------------------------------

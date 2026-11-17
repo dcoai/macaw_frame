@@ -559,6 +559,14 @@ defmodule Macaw.Frame.Test.Gates do
       pins: [@scale_apply]
     },
     %{
+      modules: [Macaw.Draw.Scale.Column],
+      ratio: [],
+      pins: [
+        {"Macaw.Draw.Scale.ColumnTest",
+         "apply_column/2 maps 100,000 int64 values through a linear scale, and 100,000 microsecond instants through a time scale, in under 1.2 reductions a value, building no list"}
+      ]
+    },
+    %{
       modules: [
         Macaw.Draw.Scale.Log,
         Macaw.Draw.Scale.Power,

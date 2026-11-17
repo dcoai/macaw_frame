@@ -8,6 +8,8 @@ defmodule Macaw.Frame.ColumnsTest do
   alias Macaw.Frame.Columns
   alias Macaw.Frame.Test.Trace
 
+  doctest Macaw.Frame.Columns
+
   defp values({{:int64, data, validity}, offset, count}),
     do: slots(data, validity, offset, count, fn <<v::signed-little-64>> -> v end)
 

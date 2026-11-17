@@ -9,6 +9,8 @@ defmodule Macaw.Draw.Scale.ColumnTest do
   alias Macaw.Draw.Scale
   alias Macaw.Frame.Test.Work
 
+  doctest Macaw.Draw.Scale, only: [apply_column: 2]
+
   # A pixel binary read out: each slot's float, nil where it holds NaN.
   defp floats(<<x::float-little-64, rest::binary>>), do: [x | floats(rest)]
   defp floats(<<_nan::64, rest::binary>>), do: [nil | floats(rest)]
@@ -108,8 +110,8 @@ defmodule Macaw.Draw.Scale.ColumnTest do
     linear = Scale.new!(:linear, domain: [0, n], range: [0, 700])
     time = Scale.new!(:time, domain: [~U[2026-01-01 00:00:00Z], ~U[2026-01-03 00:00:00Z]])
 
-    {lin, pixels} = Work.reductions(fn -> Scale.apply_column(linear, {:int64, ints}) end)
-    {tim, _} = Work.reductions(fn -> Scale.apply_column(time, {:int64, instants}) end)
+    {lin, pixels} = Work.gate(fn -> Scale.apply_column(linear, {:int64, ints}) end)
+    {tim, _} = Work.gate(fn -> Scale.apply_column(time, {:int64, instants}) end)
 
     # Measured 2026-11-17: 100,125 and 101,275 reductions over 100,000 values.
     assert byte_size(pixels) == n * 8

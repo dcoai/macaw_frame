@@ -577,13 +577,15 @@ defmodule Macaw.Draw.IR.Path do
   @spec format_number(term()) :: String.t()
   def format_number(n) when is_integer(n), do: Integer.to_string(n)
 
+  # `:compact` trims the trailing zeros of the four decimals; a whole number is written
+  # before it as its integer.
   def format_number(n) when is_float(n) do
     rounded = Float.round(n, 4)
     whole = trunc(rounded)
 
     if rounded == whole,
       do: Integer.to_string(whole),
-      else: rounded |> :erlang.float_to_binary(decimals: 4) |> trim_zeros()
+      else: :erlang.float_to_binary(rounded, [{:decimals, 4}, :compact])
   end
 
   def format_number(other) when is_binary(other), do: other
@@ -591,13 +593,6 @@ defmodule Macaw.Draw.IR.Path do
   def format_number(other), do: inspect(other)
 
   defp numbers(values), do: values |> Enum.map(&format_number/1) |> Enum.intersperse(",")
-
-  defp trim_zeros(text) do
-    case byte_size(text) - 1 do
-      last when binary_part(text, last, 1) == "0" -> trim_zeros(binary_part(text, 0, last))
-      _last -> text
-    end
-  end
 
   defp push(%__MODULE__{commands: commands} = path, command) when is_list(commands),
     do: %{path | commands: commands ++ [command]}

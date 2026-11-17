@@ -771,6 +771,12 @@ The path record is chosen from the commands after `expand_smooth/1` (visualize D
 
 **No Nx.** Every record is written by the binary constructor (`<<v::little-float-32>>`, `<<v::little-float-64>>`). visualize wrote its f64 point list through an Nx tensor, which made the encoder conditional on an optional dependency (`available?/0`, `{:error, :nx_not_available}`); here the encoder is always available, and the byte layout is the same.
 
+**A packed line's records are written from its pixel binaries** (macaw_frame#62). A straight line drawn from its pixel binaries (04 §1.12) has its polyline records written from them by `Macaw.Frame.Layer.Device.records/5`: one record a run of two points or more, `path32` under `:f32` and `path` under `:f64`, its points those of its SVG path (M4's where a run is over the limit), re-encoded only to the record's width, so the stream and the SVG draw one line and no row left out by M4 is written.
+
+```test:rendering-binary-packed-line
+a line's records written from its pixel binaries decode to the points of its SVG path, a record a run, each coordinate the nearest f32 under f32 and exact under f64, and a run over the limit writes M4's points
+```
+
 ```test:rendering-binary-precision-rule
 decode(encode(path)) is the path with every argument rounded to its nearest f32 under f32 and exact under f64, for generated paths; a value under 16,384 rounds within 0.0005; the form chosen follows the three rules
 ```

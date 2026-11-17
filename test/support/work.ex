@@ -115,6 +115,17 @@ defmodule Macaw.Frame.Test.Work do
           "native: #{inspect(scope)} is not a scope of Macaw.Data.Native, one of #{inspect(@scopes)} (spec/12 §1.1)"
       )
 
+  @doc """
+  The heap words one run of `fun` allocates, read from the collections traced in a fresh
+  process of its own (its terms' words; a binary off the heap counts its reference only):
+  what a cost claim on allocation is held to, as reductions are on work.
+  """
+  @spec words((-> term()), keyword()) :: non_neg_integer()
+  def words(fun, opts \\ []) when is_function(fun, 0) do
+    %{words: words} = run(fun, Keyword.get(opts, :native), [])
+    words
+  end
+
   # The counted run, run again while a purge crosses it. Each cleaner's reductions are
   # read before the process is spawned; after it is down, a cleaner that is not waiting
   # or that spent any reductions may have sent it a task, whose work is in the count.

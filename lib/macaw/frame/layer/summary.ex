@@ -120,26 +120,28 @@ defmodule Macaw.Frame.Layer.Summary do
     end
   end
 
-  # Whether every row of every binary is placed and `xs` (when given) is non-decreasing:
-  # the common pair, `x` and one other, in one pass.
-  defp all_placed?([a, b], a, count) when byte_size(a) == count * 8 and byte_size(b) == count * 8,
-    do: ordered_pair?(a, b, nil)
-
+  # Whether every row of every binary is placed and `xs` (when given) is non-decreasing,
+  # each binary walked alone with its match context reused, so no row allocates but the
+  # float it compares.
   defp all_placed?(pixels, xs, count) do
     Enum.all?(pixels, &(byte_size(&1) == count * 8 and every_float?(&1))) and
       (xs == nil or ascending?(xs, nil))
   end
 
-  defp ordered_pair?(<<x::float-little-64, xs::binary>>, <<_y::float-little-64, ys::binary>>, was)
-       when was == nil or x >= was,
-       do: ordered_pair?(xs, ys, x)
+  # A binary holding no NaN's bytes anywhere is placed everywhere, which one search
+  # answers; one that does is walked a slot at a time.
+  defp every_float?(pixels) when rem(byte_size(pixels), 8) == 0 do
+    case :binary.match(pixels, <<0, 0, 0, 0, 0, 0, 0xF8, 0x7F>>) do
+      :nomatch -> true
+      _found -> slots_placed?(pixels)
+    end
+  end
 
-  defp ordered_pair?(<<>>, <<>>, _was), do: true
-  defp ordered_pair?(_xs, _ys, _was), do: false
+  defp every_float?(_partial), do: false
 
-  defp every_float?(<<_x::float-little-64, rest::binary>>), do: every_float?(rest)
-  defp every_float?(<<>>), do: true
-  defp every_float?(_nan), do: false
+  defp slots_placed?(<<0, 0, 0, 0, 0, 0, 0xF8, 0x7F, _rest::binary>>), do: false
+  defp slots_placed?(<<_slot::binary-size(8), rest::binary>>), do: slots_placed?(rest)
+  defp slots_placed?(_rest), do: true
 
   defp ascending?(<<x::float-little-64, rest::binary>>, was) when was == nil or x >= was,
     do: ascending?(rest, x)
@@ -167,39 +169,44 @@ defmodule Macaw.Frame.Layer.Summary do
 
   defp value_extremes(_reading, _table), do: {:ok, %{least: nil, greatest: nil}}
 
-  # The first least and the first greatest, `{value, index}` each, one step a slot.
-  defp slot_extremes(form, data, i, nil, nil) do
-    case first_slot(form, data) do
-      {v, rest} -> slot_extremes(form, rest, i + 1, {v, i}, {v, i})
-      nil -> {nil, nil}
+  # The first least and the first greatest, `{value, index}` each, one step a slot, the
+  # buffer first so its match context is reused.
+  defp slot_extremes(_form, <<>>, _i, lo, hi), do: {lo, hi}
+
+  defp slot_extremes(:int64, data, i, nil, nil) do
+    <<v::signed-little-64, rest::binary>> = data
+    ints(rest, i + 1, v, i, v, i)
+  end
+
+  defp slot_extremes(:float64, data, i, nil, nil) do
+    <<v::float-little-64, rest::binary>> = data
+    floats(rest, i + 1, v, i, v, i)
+  end
+
+  defp slot_extremes(:int64, data, i, {lo, li}, {hi, hi_i}), do: ints(data, i, lo, li, hi, hi_i)
+
+  defp slot_extremes(:float64, data, i, {lo, li}, {hi, hi_i}),
+    do: floats(data, i, lo, li, hi, hi_i)
+
+  defp ints(<<v::signed-little-64, rest::binary>>, i, lo, li, hi, hi_i) do
+    cond do
+      v < lo -> ints(rest, i + 1, v, i, hi, hi_i)
+      v > hi -> ints(rest, i + 1, lo, li, v, i)
+      true -> ints(rest, i + 1, lo, li, hi, hi_i)
     end
   end
 
-  defp slot_extremes(:int64, <<v::signed-little-64, rest::binary>>, i, {lo, _} = l, {hi, _} = h),
-    do:
-      slot_extremes(
-        :int64,
-        rest,
-        i + 1,
-        if(v < lo, do: {v, i}, else: l),
-        if(v > hi, do: {v, i}, else: h)
-      )
+  defp ints(_rest, _i, lo, li, hi, hi_i), do: {{lo, li}, {hi, hi_i}}
 
-  defp slot_extremes(:float64, <<v::float-little-64, rest::binary>>, i, {lo, _} = l, {hi, _} = h),
-    do:
-      slot_extremes(
-        :float64,
-        rest,
-        i + 1,
-        if(v < lo, do: {v, i}, else: l),
-        if(v > hi, do: {v, i}, else: h)
-      )
+  defp floats(<<v::float-little-64, rest::binary>>, i, lo, li, hi, hi_i) do
+    cond do
+      v < lo -> floats(rest, i + 1, v, i, hi, hi_i)
+      v > hi -> floats(rest, i + 1, lo, li, v, i)
+      true -> floats(rest, i + 1, lo, li, hi, hi_i)
+    end
+  end
 
-  defp slot_extremes(_form, <<>>, _i, lo, hi), do: {lo, hi}
-
-  defp first_slot(:int64, <<v::signed-little-64, rest::binary>>), do: {v, rest}
-  defp first_slot(:float64, <<v::float-little-64, rest::binary>>), do: {v, rest}
-  defp first_slot(_form, _data), do: nil
+  defp floats(_rest, _i, lo, li, hi, hi_i), do: {{lo, li}, {hi, hi_i}}
 
   defp listed(layer, table, read, word, value, required, opts) do
     alias Macaw.Frame.Layer.Read
