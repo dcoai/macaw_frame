@@ -849,6 +849,7 @@ defmodule Macaw.Frame.LayerRulesTest do
       theme_roles: LayerKinds.Literal,
       no_inline_style: LayerKinds.Inline,
       columns: LayerKinds.Rowwise,
+      no_decode: LayerKinds.Decoding,
       series: LayerKinds.Seriesless,
       never_raises: LayerKinds.Raising,
       golden: LayerKinds.Wobbly

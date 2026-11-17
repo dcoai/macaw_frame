@@ -240,6 +240,25 @@ defmodule Macaw.Draw.Scale.Time do
 
   def apply_instants(scale, list), do: Check.types([{scale, {:scale, __MODULE__}}, {list, :list}])
 
+  @doc false
+  # The domain's ends in integer microseconds, `nil` for a domain with no instant at an end:
+  # what a packed column maps against (`Macaw.Draw.Scale.apply_column/2`).
+  @spec domain_us(t()) :: {integer(), integer()} | nil
+  def domain_us(%__MODULE__{domain: [d0, d1]}) do
+    case {micros(d0), micros(d1)} do
+      {t0, t1} when is_integer(t0) and is_integer(t1) -> {t0, t1}
+      _ -> nil
+    end
+  end
+
+  def domain_us(_scale), do: nil
+
+  @doc false
+  # The microseconds a `DateTime` holds, least and greatest: an integer instant outside
+  # them is placed nowhere (§8.2).
+  @spec us_bounds() :: {integer(), integer()}
+  def us_bounds, do: {@min_us, @max_us}
+
   # The column's loop: the arithmetic of `position/6` with the ends' differences taken once,
   # which are the same doubles `position/6` computes.
   defp instants([], _scale, _t0, _span, _r0, _width, _clamp?), do: []

@@ -311,6 +311,7 @@ defmodule Macaw.Draw.TotalityTest do
       {Scale, :range, [{s, :scale}, {[0, 1], {:list, @setter}}]},
       {Scale, :padding, [{s, :scale}, {0.1, :any}]},
       {Scale, :apply, [{s, :scale}, {1, :any}]},
+      {Scale, :apply_column, [{s, :scale}, {{:int64, <<1::signed-little-64>>}, {:column, [1]}}]},
       {Scale, :invert, [{s, :scale}, {1, :any}]},
       {Scale, :ticks, [{s, :scale}]},
       {Scale, :ticks, [{s, :scale}, {10, {:number, [1]}}]},
@@ -357,6 +358,10 @@ defmodule Macaw.Draw.TotalityTest do
   defp wrong(:voronoi), do: Generators.any()
   defp wrong(:contour), do: Generators.any()
   defp wrong(:density), do: Generators.any()
+
+  defp wrong(:column),
+    do: StreamData.filter(Generators.any(), &(Macaw.Draw.Scale.Column.read(&1) == :error))
+
   defp wrong(:index), do: StreamData.filter(Generators.any(), &(not (is_integer(&1) and &1 >= 0)))
 
   defp wrong(:bounds),

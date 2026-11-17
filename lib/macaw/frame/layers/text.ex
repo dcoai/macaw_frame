@@ -109,8 +109,14 @@ defmodule Macaw.Frame.Layers.Text do
         %{}
 
       fields ->
-        columns = for f <- fields, do: {f, table |> Read.field(f) |> List.to_tuple()}
-        Map.new(indices, fn i -> {i, Map.new(columns, fn {f, c} -> {f, elem(c, i)} end)} end)
+        sorted = indices |> Enum.uniq() |> Enum.sort()
+
+        columns =
+          for f <- fields, do: {f, Macaw.Frame.Columns.pick(table, Read.name(table, f), sorted)}
+
+        sorted
+        |> Enum.with_index()
+        |> Map.new(fn {i, k} -> {i, Map.new(columns, fn {f, c} -> {f, elem(c, k)} end)} end)
     end
   end
 end

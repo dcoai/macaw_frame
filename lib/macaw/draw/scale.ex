@@ -24,6 +24,7 @@ defmodule Macaw.Draw.Scale do
   alias Macaw.Draw.Scale.{
     Band,
     Check,
+    Column,
     Color,
     Linear,
     Log,
@@ -401,6 +402,29 @@ defmodule Macaw.Draw.Scale do
   @spec apply(t(), term()) :: term() | nil | error
   def apply(scale, value) when is_scale(scale), do: scale.__struct__.apply(scale, value)
   def apply(_scale, _value), do: Check.not_scale()
+
+  @doc """
+  A packed column mapped through the scale in one pass, to a **pixel binary** (spec/06
+  §3.3): float64 little-endian, one slot for each of the column's, each slot exactly
+  `apply/2` of that slot's value as a float, and NaN where `apply/2` answers no number or
+  the value is missing. No list is built and no term made a row on a linear or time scale.
+
+  The column is a buffer of macaw_data's encoding table (its spec/01 §1.1.6): `{form,
+  data}` with every slot present, `{form, data, validity}` with its bitmap (least
+  significant bit first, a set bit present), or a piece `{{form, data, validity}, offset,
+  count}` as `Macaw.Data.Table.packed/2` and `window/4` answer, its run the slots `offset`
+  to `offset + count - 1`. `form` is `:int64` or `:float64`; a time scale reads int64
+  slots as integer microseconds, and places no float. Anything else is `{:error, [{[1],
+  {:type, :column}}]}`.
+
+      iex> scale = Macaw.Draw.Scale.new!(:linear, domain: [0, 10], range: [0, 100])
+      iex> pixels = Macaw.Draw.Scale.apply_column(scale, {:int64, <<5::signed-little-64, 10::signed-little-64>>})
+      iex> for <<x::float-little-64 <- pixels>>, do: x
+      [50.0, 100.0]
+  """
+  @spec apply_column(t(), term()) :: binary() | error
+  def apply_column(scale, column) when is_scale(scale), do: Column.map(scale, column)
+  def apply_column(_scale, _column), do: Check.not_scale()
 
   @doc "The domain value of a range value: continuous scales only, `nil` on the rest."
   @spec invert(t(), term()) :: term() | nil | error

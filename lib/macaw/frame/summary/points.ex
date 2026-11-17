@@ -211,9 +211,11 @@ defmodule Macaw.Frame.Summary.Points do
   end
 
   defp tupled(nil), do: nil
+  defp tupled(pixels) when is_binary(pixels), do: pixels
   defp tupled(values), do: List.to_tuple(values)
 
   defp read(nil, _ordinal), do: nil
+  defp read(pixels, ordinal) when is_binary(pixels), do: Read.slot(pixels, ordinal)
   defp read(values, ordinal) when ordinal < tuple_size(values), do: elem(values, ordinal)
   defp read(_values, _ordinal), do: nil
 

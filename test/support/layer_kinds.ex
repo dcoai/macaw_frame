@@ -260,6 +260,17 @@ defmodule Macaw.Frame.Test.LayerKinds do
     end
   end
 
+  defmodule Decoding do
+    @moduledoc false
+    use Base, except: [:draw]
+
+    # Decodes the number it places, where its kind reads it packed (spec/04 §3, :no_decode).
+    def draw(layer, table, model) do
+      _values = Macaw.Frame.Columns.read(table, "v")
+      Macaw.Frame.Test.LayerKinds.Dot.draw(layer, table, model)
+    end
+  end
+
   defmodule Seriesless do
     @moduledoc false
     use Base, except: [:draw]

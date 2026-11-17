@@ -5,11 +5,15 @@ defmodule Macaw.Frame.Layer.Read do
   `Visualize.Chart.Mark.Pixels`.
 
   A channel's value in a checked layer is `{:field, name}`, a number, or `{:scale, :min |
-  :max | :boundary}`. Every row is read at once, **from the packed column**
-  (`Macaw.Data.Table.column/2`), never row by row through `Macaw.Data.Table.get/2`:
+  :max | :boundary}`. Every row is read at once, **from the packed column**, never row by
+  row through `Macaw.Data.Table.get/2`:
 
     * a field reads its column and maps it through the channel's scale when the frame
-      declares that scale, else reads it as pixels;
+      declares that scale, else reads it as pixels. A `:number` field, and a `:time` field
+      through a time scale, is read where it lies (`Macaw.Frame.Columns.numbers/2`) and
+      mapped by `Macaw.Draw.Scale.apply_column/2` to a **pixel binary** in one pass, no
+      value decoded (macaw_frame#62); any other field is decoded once
+      (`Macaw.Frame.Columns.read/3`);
     * a number is the constant, mapped likewise, for every row;
     * `{:scale, :min}` and `{:scale, :max}` are the low and the high end of the domain of
       the channel's scale (by value where numeric, the first and last member where
@@ -40,9 +44,11 @@ defmodule Macaw.Frame.Layer.Read do
   defstruct count: 0, columns: %{}, raw: %{}
 
   @type column :: [number() | nil]
+  @typedoc "A pixel binary: float64 little-endian, a slot a row, NaN where unplaced."
+  @type pixels :: binary()
   @type t :: %__MODULE__{
           count: non_neg_integer(),
-          columns: %{String.t() => column()},
+          columns: %{String.t() => column() | pixels()},
           raw: %{String.t() => list()}
         }
 
@@ -135,13 +141,82 @@ defmodule Macaw.Frame.Layer.Read do
   @spec placed(column()) :: [boolean()]
   def placed(column) when is_list(column), do: Enum.map(column, &is_number/1)
 
-  @doc "A channel's pixel column of a read, `nil` in every row where the layer gives none."
+  @doc """
+  A channel's pixel column of a read as a list, `nil` in every row where the layer gives
+  none or the reading is unplaced; a pixel binary (`binary/2`) read out a float a row.
+  """
   @spec get(t(), String.t()) :: column()
   def get(%__MODULE__{count: count, columns: columns, raw: raw}, name) do
     case Map.fetch(columns, name) do
+      {:ok, pixels} when is_binary(pixels) -> floats(pixels)
       {:ok, column} -> column
       :error -> Map.get_lazy(raw, name, fn -> List.duplicate(nil, count) end)
     end
+  end
+
+  @doc """
+  A channel's pixel column of a read as a **pixel binary** (spec/04 §1.3): float64
+  little-endian, a slot a row, NaN where unplaced, as `Macaw.Draw.Scale.apply_column/2`
+  answers it; `nil` for a channel the read does not place by number (a color, a raw
+  reading). A channel placed from a packed column holds its binary as mapped, one pass and
+  no list; any other numeric column is written into one.
+
+      iex> read = %Macaw.Frame.Layer.Read{count: 2, columns: %{"x" => [1.0, nil]}}
+      iex> pixels = Macaw.Frame.Layer.Read.binary(read, "x")
+      iex> Macaw.Frame.Layer.Read.floats(pixels)
+      [1.0, nil]
+  """
+  @spec binary(t(), String.t()) :: binary() | nil
+  def binary(%__MODULE__{columns: columns}, name) do
+    case Map.get(columns, name) do
+      pixels when is_binary(pixels) ->
+        pixels
+
+      [_ | _] = column ->
+        if Enum.all?(column, &(is_number(&1) or is_nil(&1))), do: pixels(column)
+
+      [] ->
+        <<>>
+
+      nil ->
+        nil
+    end
+  end
+
+  @doc """
+  A pixel binary read out as a list: each slot's float, `nil` where it holds NaN.
+
+      iex> Macaw.Frame.Layer.Read.floats(<<1.5::float-little-64, 0, 0, 0, 0, 0, 0, 0xF8, 0x7F>>)
+      [1.5, nil]
+  """
+  @spec floats(binary()) :: column()
+  def floats(<<x::float-little-64, rest::binary>>), do: [x | floats(rest)]
+  def floats(<<_unplaced::64, rest::binary>>), do: [nil | floats(rest)]
+  def floats(<<>>), do: []
+
+  @doc """
+  Slot `i` of a pixel binary: its float, `nil` where unplaced or past the end; read in
+  place, at no cost of the rows.
+
+      iex> Macaw.Frame.Layer.Read.slot(<<1.5::float-little-64, 2.5::float-little-64>>, 1)
+      2.5
+  """
+  @spec slot(binary(), non_neg_integer()) :: float() | nil
+  def slot(pixels, i) when is_binary(pixels) and is_integer(i) and i >= 0 do
+    if (i + 1) * 8 <= byte_size(pixels) do
+      case binary_part(pixels, i * 8, 8) do
+        <<x::float-little-64>> -> x
+        _unplaced -> nil
+      end
+    end
+  end
+
+  def slot(_pixels, _i), do: nil
+
+  @nan Macaw.Draw.Scale.Column.nan()
+
+  defp pixels(column) do
+    for v <- column, into: <<>>, do: if(is_number(v), do: <<v::float-little-64>>, else: @nan)
   end
 
   @doc "Whether the read holds a channel."
@@ -228,11 +303,57 @@ defmodule Macaw.Frame.Layer.Read do
     offset = offset(layer, channel, table, model)
 
     case {reading, scale, channel.role} do
-      {{:scale, _at}, nil, _role} -> List.duplicate(nil, count)
-      {_reading, nil, :color} -> values(reading, table, count)
-      {_reading, scale, :color} -> reading |> values(table, count) |> Enum.map(&color(scale, &1))
-      _other -> column(channel, reading, table, scale, served: served, offset: offset)
+      {{:scale, _at}, nil, _role} ->
+        List.duplicate(nil, count)
+
+      {_reading, nil, :color} ->
+        values(reading, table, count)
+
+      {_reading, scale, :color} ->
+        reading |> values(table, count) |> Enum.map(&color(scale, &1))
+
+      _other ->
+        case packable(reading, table, scale, offset) do
+          {:ok, name} -> packed(table, name, scale)
+          :error -> column(channel, reading, table, scale, served: served, offset: offset)
+        end
     end
+  end
+
+  # A field read by number from its packed column (spec/04 §1.3): a `:number` column
+  # through any scale but a band (whose position is its band's, not `apply/2`'s) or as
+  # pixels, a `:time` column through a time scale; mapped in one pass to a pixel binary,
+  # a position at or past 1.0e300 unplaced as `place/3` leaves it.
+  defp packable(reading, table, scale, nil) do
+    with name when is_binary(name) <- reading_field(reading),
+         found when found != nil <- column_name(table, name) do
+      case {Macaw.Frame.Columns.type(table, found), scale} do
+        {_type, %Band{}} -> :error
+        {:time, %Macaw.Draw.Scale.Time{}} -> {:ok, found}
+        {:time, _other} -> :error
+        {:number, _scale} -> {:ok, found}
+        _other -> :error
+      end
+    else
+      _none -> :error
+    end
+  end
+
+  defp packable(_reading, _table, _scale, _offset), do: :error
+
+  defp reading_field({:field, name}), do: name
+  defp reading_field(name) when is_binary(name), do: name
+  defp reading_field(_reading), do: nil
+
+  @pixels %Macaw.Draw.Scale.Linear{domain: [0, 1], range: [0, 1]}
+
+  defp packed(table, name, scale) do
+    scale = scale || @pixels
+
+    table
+    |> Macaw.Frame.Columns.numbers(name)
+    |> Enum.map(&Macaw.Draw.Scale.Column.map(scale, &1, finite: scale != @pixels))
+    |> IO.iodata_to_binary()
   end
 
   # The inner band of a channel's family, when the layer's `offset` names one (D-109).
@@ -342,6 +463,14 @@ defmodule Macaw.Frame.Layer.Read do
     do: Atom.to_string(value)
 
   defp category(value), do: value
+
+  @doc """
+  The table's own name of a field, by either spelling (`"v"` finds `:v` and the other
+  way round); `nil` where the table has no such column.
+  """
+  @spec name(Table.t(), term()) :: Table.name() | nil
+  def name(%Table{} = table, field), do: column_name(table, field)
+  def name(_table, _field), do: nil
 
   defp column_name(table, name) do
     names = Table.names(table)

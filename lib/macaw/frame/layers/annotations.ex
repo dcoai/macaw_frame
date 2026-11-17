@@ -14,9 +14,14 @@ defmodule Macaw.Frame.Layers.Annotations do
 
   def rows(%{label: label}, table, indices) do
     fields = Label.fields(label)
-    sorted = Enum.sort(indices)
-    columns = for f <- fields, do: {f, table |> Read.field(f) |> List.to_tuple()}
-    Map.new(sorted, fn i -> {i, Map.new(columns, fn {f, c} -> {f, elem(c, i)} end)} end)
+    sorted = indices |> Enum.uniq() |> Enum.sort()
+
+    columns =
+      for f <- fields, do: {f, Macaw.Frame.Columns.pick(table, Read.name(table, f), sorted)}
+
+    sorted
+    |> Enum.with_index()
+    |> Map.new(fn {i, k} -> {i, Map.new(columns, fn {f, c} -> {f, elem(c, k)} end)} end)
   end
 
   # The generator's label accessor: the layer's label text read from a point's row.

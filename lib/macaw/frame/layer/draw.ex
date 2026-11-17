@@ -46,7 +46,7 @@ defmodule Macaw.Frame.Layer.Draw do
   alias Macaw.Data.Table
   alias Macaw.Draw.IR.{Element, Transform}
   alias Macaw.Draw.Scale
-  alias Macaw.Frame.Hit
+  alias Macaw.Frame.{Columns, Hit}
   alias Macaw.Frame.Coordinates.Model
   alias Macaw.Frame.Coordinates.Polar.Bend
   alias Macaw.Frame.Layer.{Label, Read, Tooltip}
@@ -545,8 +545,12 @@ defmodule Macaw.Frame.Layer.Draw do
         %{}
 
       true ->
+        # Only the rows named, gathered at once: a column is never decoded whole for the
+        # few rows an edge names (spec/04 §1.12, macaw_frame#62).
         sorted = Enum.sort(indices)
-        picked = for f <- fields, do: {f, pick(Read.field(ctx.table, f), sorted)}
+
+        picked =
+          for f <- fields, do: {f, Columns.pick(ctx.table, Read.name(ctx.table, f), sorted)}
 
         sorted
         |> Enum.with_index()
@@ -558,13 +562,6 @@ defmodule Macaw.Frame.Layer.Draw do
 
   defp tooltip_fields(%{"fields" => fields}) when is_list(fields), do: fields
   defp tooltip_fields(_tooltip), do: []
-
-  defp pick(values, indices), do: values |> picked(0, indices, []) |> List.to_tuple()
-
-  defp picked(_values, _at, [], acc), do: :lists.reverse(acc)
-  defp picked([v | vs], at, [at | rest], acc), do: picked(vs, at + 1, rest, [v | acc])
-  defp picked([_v | vs], at, indices, acc), do: picked(vs, at + 1, indices, acc)
-  defp picked([], _at, [_ | rest], acc), do: picked([], 0, rest, [nil | acc])
 
   # -- stroke placement (§1.7.4) ------------------------------------------------------------
 

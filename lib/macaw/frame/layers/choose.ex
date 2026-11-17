@@ -148,7 +148,7 @@ defmodule Macaw.Frame.Layers.Choose do
       end
 
     summary = Summary.of(layer, table, model, word, "y", ["x", "y"])
-    picked = table |> Read.field(on(layer)) |> Enum.map(&pick(cases(layer), &1))
+    picked = picks(layer, table)
     keys = MapSet.new(for {key, _choice} <- choices(layer), do: key)
 
     drawn =
@@ -170,7 +170,7 @@ defmodule Macaw.Frame.Layers.Choose do
 
   @impl true
   def draw(%{} = layer, %Table{} = table, model) do
-    picked = table |> Read.field(on(layer)) |> Enum.map(&pick(cases(layer), &1))
+    picked = picks(layer, table)
 
     groups =
       for {key, choice} <- choices(layer),
@@ -197,6 +197,22 @@ defmodule Macaw.Frame.Layers.Choose do
         nil -> []
         choice -> [{:else, choice}]
       end
+  end
+
+  # Each row's case, read from the `on` column's buffers in one pass, no list of its values
+  # built (spec/04 §4.7, macaw_frame#62).
+  defp picks(layer, table) do
+    cases = cases(layer)
+
+    case Read.name(table, on(layer)) do
+      nil ->
+        List.duplicate(:else, Table.size(table))
+
+      name ->
+        table
+        |> Macaw.Frame.Columns.fold(name, [], fn v, acc -> [pick(cases, v) | acc] end)
+        |> :lists.reverse()
+    end
   end
 
   defp cases(layer) do
@@ -273,19 +289,8 @@ defmodule Macaw.Frame.Layers.Choose do
   defp path_of(:else), do: [:else]
   defp path_of(nil), do: []
 
-  # A case's rows as a table of the same columns, read by column, never by row.
-  defp gathered(table, indices) do
-    columns =
-      for name <- Table.names(table) do
-        values = table |> Macaw.Frame.Columns.read(name) |> List.to_tuple()
-        {name, Table.column_type(table, name), Enum.map(indices, &elem(values, &1))}
-      end
-
-    case Table.new(columns) do
-      {:ok, case_table} -> case_table
-      {:error, _faults} -> Table.slice(table, 0, 0)
-    end
-  end
+  # A case's rows as a table of the same columns, read where they lie, never decoded.
+  defp gathered(table, indices), do: Macaw.Frame.Columns.gather(table, indices)
 
   # A case's group with its rows keyed by their index in the choose layer's rows.
   defp rekeyed(%Element{attrs: attrs, children: children} = element, indices) do

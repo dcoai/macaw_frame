@@ -81,14 +81,14 @@ a field whose schema type is not among a channel's types is refused when the sur
 
 ### 1.3 Reading a channel {#layers-read}
 
-A channel's value in a checked layer is one of `{:field, name}`, a number, or `{:scale, :min | :max}` ([02-document.md](02-document.md) gives the written forms). `Macaw.Frame.Layer.Read` reads it for every row at once, **from the packed column**, through `Macaw.Data.Table.column/2` and the native kernels where present, **never row by row through `Macaw.Data.Table.get/2`** (macaw_data#294):
+A channel's value in a checked layer is one of `{:field, name}`, a number, or `{:scale, :min | :max}` ([02-document.md](02-document.md) gives the written forms). `Macaw.Frame.Layer.Read` reads it for every row at once, **from the packed column**, **never row by row through `Macaw.Data.Table.get/2`** (macaw_data#294). A `:number` field, and a `:time` field through a time scale, is read where it lies (`Macaw.Frame.Columns.numbers/2`, macaw_data spec/01 §1.1.6) and mapped by `Macaw.Draw.Scale.apply_column/2` to a **pixel binary** in one pass, float64 a row and NaN where unplaced, no value decoded (macaw_frame#62); any other field (a category through a band, a color, a raw reading) is decoded once through `Macaw.Frame.Columns.read/3`:
 
 - a field reads its column, then maps it through the channel's scale when the frame declares that scale, else reads it as pixels;
 - a number is the constant, mapped likewise, repeated for every row;
 - `{:scale, :min}` and `{:scale, :max}` are the low and the high end of the domain of the channel's own scale (by value where numeric, the first and last member where discrete), mapped like a reading, so `y0: {:scale, :min}` fills to the axis's bottom whatever the domain (visualize #420); a channel whose scale is not declared places nothing;
 - `{:scale, :boundary}` is the slot's delivery's `served.complete_until` (the source's claim, below which it expects no further change) through the channel's scale, in plot pixels. It reads no field and feeds no domain. A layer whose channels use it draws **one element, not one per row**, from its slot's first row, and draws nothing with no claim or one the scale cannot place. So a `rule` at `x: {:scale, :boundary}` marks the boundary and an `x_band` from it to `{:scale, :max}` shades what is still settling (visualize spec/14 §5.2, D-274);
 - through a `band` scale, a `:position` channel is the band's center and an `:edge` channel its start (`x0`, `y0`) or end (`x1`, `y1`, the start plus the bandwidth); an `offset` adds the inner band (`x_offset`, `y_offset`) inside it (visualize D-109);
-- a reading the scale cannot place (`nil`, a category outside the domain) is **unplaced**: the result is a float column with an unplaced mask, never a raise.
+- a reading the scale cannot place (`nil`, a category outside the domain) is **unplaced**: the result is a pixel binary holding NaN there, or a float column with an unplaced mask, never a raise.
 
 The read is one pass per channel per delivery, cached in the Frame's contained value until the next delivery to the slot or a change of the scales it read through. A render reads the cache.
 
@@ -331,6 +331,7 @@ Every kind passes one kit, `Macaw.Frame.LayerKit`, as every component passes `Ma
 | `:theme_roles` | the kind **uses theme roles only**: every color in its scene is a theme role reference, `none`, `currentColor`, or a data color on an element carrying `data-mw-cue`; switching the theme between the two built-in themes changes no geometry |
 | `:no_inline_style` | the kind **emits no inline style**: no `style` attribute, no `<style>` element, no `on…` attribute in its SVG |
 | `:columns` | the kind **reads columns**: drawn over a table instrumented to count `Macaw.Data.Table.get/2`, `row/2` and `rows/1` calls, it makes none; its reads are `column/2` or the native kernels |
+| `:no_decode` | the kind **places its numbers packed** (macaw_frame#62): drawn over each fixture and its chunked table, instrumented to trace `Macaw.Data.Table.column/2`, it decodes no `:number`, `:time` or `:point` column a channel places; it maps them from their packed columns (`Macaw.Frame.Columns`, `Macaw.Draw.Scale.apply_column/2`). A raw reading (a series, a text, a geometry, a color) is a term and may be decoded, and a gather of the rows an edge names decodes those rows only |
 | `:series` | every element of a series and its labels carry `data-series`; rows with no series carry none |
 | `:never_raises` | over generated layer nodes, tables (wrong types, `nil`s, empty, a single row, non-finite numbers rejected by the table) and sizes (including zero), every callback answers or refuses; none raises |
 | `:golden` | the kind **matches its golden**: each fixture's SVG equals its stored golden byte for byte, and on the canvas targets its scene equals its stored scene ([14-conformance.md](14-conformance.md)) |

@@ -35,9 +35,14 @@ defmodule Macaw.Frame.Parity.MixProject do
       {:macaw_frame, path: "..", only: :test},
       {:visualize,
        git: "git@gitlab.conet.yarina.org:dco-tek/visualize.git", ref: @visualize, only: :test},
-      # visualize asks for macaw_data ~> 0.16.0 and macaw_frame for ~> 0.18.0: one copy is
-      # loaded, macaw_frame's, and visualize is compiled against it.
-      {:macaw_data, "~> 0.18.0", override: true, only: :test},
+      # visualize asks for macaw_data ~> 0.16.0 and macaw_frame for its main by git (the
+      # packed-column API, ../mix.exs): one copy is loaded, macaw_frame's at the same commit,
+      # and visualize is compiled against it. Hex ~> once macaw_data releases it.
+      {:macaw_data,
+       git: "git@gitlab.conet.yarina.org:dco-tek/macaw/macaw_data.git",
+       ref: "963f478f2167640ef9eea90781e1898729ac3ade",
+       override: true,
+       only: :test},
       # visualize's LiveView component (its grid's `drawn/4` and diff) compiles only with
       # LiveView loaded; the diffs of both sides are LiveView's (spec/12 §5.1).
       {:phoenix_live_view, "~> 1.0", only: :test},

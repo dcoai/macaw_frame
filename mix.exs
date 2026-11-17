@@ -42,7 +42,19 @@ defmodule Macaw.Frame.MixProject do
   defp deps do
     [
       {:macaw_layers, "~> 0.5.0"},
-      {:macaw_data, "~> 0.18.0"},
+      # git until macaw_data releases the packed-column API; Hex ~> then. The packed reads
+      # (`Table.packed/2`, `window/4`, `fold_column/4`, `extent/2`, `count_valid/2`,
+      # macaw_data spec/01 §1.1.6, macaw_data#317) are on its main, pinned here by commit.
+      # CI fetches it over HTTPS with the job's token (.gitlab-ci.yml's `insteadOf`), which
+      # macaw_data's job token allowlist must name this project for.
+      {
+        :macaw_data,
+        # macaw_component asks for Hex macaw_data ~> 0.18.0, which a git dependency cannot
+        # satisfy; main is 0.18.0 and the packed API, so this one serves both.
+        git: "git@gitlab.conet.yarina.org:dco-tek/macaw/macaw_data.git",
+        ref: "963f478f2167640ef9eea90781e1898729ac3ade",
+        override: true
+      },
       {:macaw_component, "~> 0.12.0"},
       {:stream_data, "~> 1.1", only: :test},
       # The component kit reads renders as HTML with it (macaw_component spec/04 §1).

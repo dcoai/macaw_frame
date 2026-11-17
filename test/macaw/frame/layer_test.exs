@@ -248,19 +248,21 @@ defmodule Macaw.Frame.LayerTest do
 
     assert offset == [25.0, 175.0, nil]
 
-    # No row read; one column read per channel.
+    # No row read; one packed read per channel, and no number decoded (#62).
     {counts, _read} =
       Trace.count(fn -> Read.pixels(layer, table, model) end, [
         {Table, :get, 2},
         {Table, :row, 2},
         {Table, :rows, 1},
-        {Table, :column, 2}
+        {Table, :column, 2},
+        {Table, :packed, 2}
       ])
 
     assert counts[{Table, :get, 2}] == 0
     assert counts[{Table, :row, 2}] == 0
     assert counts[{Table, :rows, 1}] == 0
-    assert counts[{Table, :column, 2}] == 2
+    assert counts[{Table, :column, 2}] == 0
+    assert counts[{Table, :packed, 2}] == 2
   end
 
   # -- §1.4 keys --------------------------------------------------------------------------------

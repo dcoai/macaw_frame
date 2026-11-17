@@ -10,7 +10,7 @@ defmodule Macaw.Frame.LayerKitTest do
 
   alias Macaw.Frame.LayerKit
   alias Macaw.Frame.LayerKitTest.DotKit
-  alias Macaw.Frame.Test.LayerKinds.{Dot, Rowwise}
+  alias Macaw.Frame.Test.LayerKinds.{Decoding, Dot, Rowwise}
 
   # layers-kit-use
   @tag verifies: ["spec/04-layer-kinds.md#layers-kit-use"]
@@ -28,7 +28,16 @@ defmodule Macaw.Frame.LayerKitTest do
     assert [{:columns, {{"dots", :cartesian, :svg, :default}, {:row_read, :rows, 1}}} | _] =
              LayerKit.check(:columns, Rowwise, [])
 
-    assert Enum.all?(LayerKit.check(Rowwise, []), &match?({:columns, _}, &1))
+    # A row read decodes every column: it breaks :no_decode as well (#62).
+    assert Enum.all?(
+             LayerKit.check(Rowwise, []),
+             &match?({check, _} when check in [:columns, :no_decode], &1)
+           )
+
+    assert LayerKit.check(:no_decode, Dot, []) == []
+
+    assert [{:no_decode, {{"dots", :cartesian, :svg, :default}, {:decoded, "v", 1}}}] =
+             LayerKit.check(:no_decode, Decoding, [])
 
     assert LayerKit.check(:nope, Dot, []) == [{:kit, {[:check], {:unknown, :check, :nope}}}]
     assert LayerKit.check(Enum, []) == [{:kit, {[:kind], {:not_a_kind, Enum}}}]

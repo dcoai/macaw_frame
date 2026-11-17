@@ -176,6 +176,7 @@ with clamping on, a value past either end of the domain maps to the nearer end o
 | `Macaw.Draw.Scale.diverging/1` | `Color.diverging/1`: `{:ok, scale}` or `{:error, faults}` |
 | `Macaw.Draw.Scale.domain/2`, `range/2`, `padding/2` | dispatch to the module's; refusable as the module's is |
 | `Macaw.Draw.Scale.apply/2` | dispatch; total over every scale this module constructs (§1.2) |
+| `Macaw.Draw.Scale.apply_column/2` | a packed column mapped to a pixel binary in one pass (§3.3) |
 | `Macaw.Draw.Scale.invert/2` | dispatch; continuous scales only, `nil` on the rest |
 | `Macaw.Draw.Scale.ticks/1` | `ticks(scale, 10)` |
 | `Macaw.Draw.Scale.ticks/2` | dispatch; `count` a hint (§1.4) |
@@ -207,6 +208,23 @@ An option the kind does not take is `{[key], :unknown_key}`; options that are no
 
 ```test:scales-new-builder
 new/2 builds each kind from its options, a string kind and string keys read by spelling, and equals the setters' result; every bad option is a fault at its key in one answer, an option the kind does not take is unknown_key, and new!/2 raises exactly those faults
+```
+
+### 3.3 Mapping a packed column {#scales-apply-column}
+
+**`Macaw.Draw.Scale.apply_column(scale, column)` maps a packed column to a pixel binary in one pass** (macaw_frame#62): the column as macaw_data's packed readers hand it on ([macaw_data spec/01 §1.1.6](https://github.com/dcoai/macaw_data/blob/main/spec/01-sources.md#sources-table-packed)), the answer a binary of float64 slots, so data stays columnar and uncopied from a delivery to its pixels and no list is built:
+
+- **The column** is a buffer of macaw_data's encoding table: `{form, data}` with every slot present, `{form, data, validity}` with its bitmap (least-significant bit first, a set bit present), or a piece `{{form, data, validity}, offset, count}` as `Table.packed/2` and `window/4` answer it, its run the slots `offset` to `offset + count - 1`. `form` is `:int64` or `:float64`, every slot 8 bytes little-endian. A time scale reads int64 slots as integer microseconds since the epoch (§8.2) and places no float.
+- **The answer** is a **pixel binary**: float64 little-endian, one slot for each of the run's, each exactly `apply/2` of that slot's value as a float, bit for bit, and a quiet NaN where the value is missing or `apply/2` answers no number (an instant past the years a `DateTime` holds, a band's value outside its domain). A reader matching float slots skips a NaN, so a missing reading never reads as a number.
+- **Its cost** is the bare arithmetic on a linear or time scale: the domain's and range's differences taken once, a float written straight into the binary, no term made a row; every other scale maps each value through its own `apply/2`. A column with no missing slot is never copied after the pass; missing slots are written from the bitmap, read a byte at a time.
+- Anything that is no such column is `{:error, [{[1], {:type, :column}}]}`, and a scale that is none `{[], {:type, :scale}}` (§1.2).
+
+```test:scales-apply-column-rule
+over generated int64 and float64 columns with missing values, whole and as window pieces at every offset, apply_column/2 of every continuous and discrete scale equals mapping apply/2 over the decoded values, bit for bit, NaN where apply/2 answers no number or the value is missing; a time scale reads int64 as microseconds and places no float; a value that is no column is a type fault at it
+```
+
+```test:scales-apply-column-cost
+apply_column/2 maps 100,000 int64 values through a linear scale, and 100,000 microsecond instants through a time scale, in under 1.2 reductions a value, building no list
 ```
 
 ## 4. `Macaw.Draw.Scale.Linear` {#scales-linear}
@@ -1018,6 +1036,7 @@ Each has its `!` twin.
 - `Band.apply/2` and `Ordinal.apply/2` read a map built by `domain/2`: applying over a 1,000-category domain costs the reductions of applying over 10, within 5% (visualize #809, D-202).
 - `Linear`, `Power`, `Symlog`, `Log`, `Time`, `Radial` and `Color` apply in a fixed number of arithmetic steps. A layer maps a packed float column through a continuous scale in reductions linear in the column's length: mapping 100,000 values through `Linear.apply/2` costs at most 1.1× the reductions of the bare arithmetic over the same column, ms reported beside it; [12-performance.md](12-performance.md) pins the absolute bound.
 - `Time.apply/2` of integer instants (§8.2) builds no struct, and `Time.apply_instants/2` reduces the domain's ends once per column: mapping a packed time column of 100,000 instants through `apply_instants/2` costs at most 1.2× `Linear.apply/2` over the same count of floats.
+- `apply_column/2` maps a packed column at the bare arithmetic of a linear or time scale, a float written a slot and no term a row (§3.3).
 - Ticks and a derived format are computed per realization, once per axis, never per datum.
 
 ```test:scales-cost-apply
