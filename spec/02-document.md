@@ -1312,6 +1312,7 @@ over generated designs and fragments of every kind, Form.from_map(to_map(v)) is 
 | `{:frame, "year", "y"}`, an adopted scale | `{"$adopted": ["year", "y"]}` |
 | `{:keys, ["pop", "rock"]}` | `{"$keys": ["pop", "rock"]}` |
 | `{:state, "agg"}` at a use site | `{"$state": "agg"}` |
+| `%{ring: 0.2}`, a ring range ([03-coordinates](03-coordinates.md#coords-polar-ring)) | `{"$ring": 0.2}` |
 | a theme slot outside `atoms/0` | `{"$slot": "series_200"}` |
 
 An unknown tag is `{:unknown_tag, tag}` at its object's path, never read as data; a data key starting with `$` is escaped. A spelling in a payload is looked up in a closed table (units, ramps, frame points, fact keys, kinds), never made an atom.

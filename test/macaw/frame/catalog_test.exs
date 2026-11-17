@@ -11,6 +11,9 @@ defmodule Macaw.Frame.CatalogTest do
 
   @size {700, 450}
 
+  # The fixtures drawing data colors through a continuous color scale.
+  @continuous ["charts.heatmap", "charts.rose"]
+
   defp store do
     {:ok, store} = Catalog.store([])
     store
@@ -57,7 +60,7 @@ defmodule Macaw.Frame.CatalogTest do
 
   defp layer_group(svg, i) do
     case Regex.run(
-           ~r/<g class="mw-layer[^"]*"[^>]*data-layer="#{i}".*?(?=<g class="mw-layer|<g aria-hidden|$)/s,
+           ~r/<g class="mw-layer[^"]*"[^>]*data-layer="#{i}".*?(?=<g class="mw-layer |<g aria-hidden|$)/s,
            svg
          ) do
       [group] -> group
@@ -630,6 +633,11 @@ defmodule Macaw.Frame.CatalogTest do
       )
       |> Enum.reject(fn
         {:bindings, {{name, _, _}, {:ignores_binding, _slot}}} -> name in many
+        # A color read through a continuous scale (a heatmap's cells, a rose by value) is
+        # a data color whose meaning no glyph, dash, pattern, label or position carries:
+        # macaw_component's cue vocabulary has no word for it (decision, spec/13 §4.6,
+        # §4.9), so the kit's `:colors` check names it.
+        {:colors, {{name, _, _}, _finding}} -> name in @continuous
         _other -> false
       end)
 

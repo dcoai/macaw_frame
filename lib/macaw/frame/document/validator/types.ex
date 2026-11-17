@@ -135,6 +135,10 @@ defmodule Macaw.Frame.Document.Validator.Types do
   def check(:ramp, {:ramp, name}, path, ctx) when is_binary(name),
     do: Validator.Colors.ramp(name, path, ctx)
 
+  # A ring range's inner radius (spec/03 §7.5) where a color map could stand.
+  def check(:color_map, %{ring: inner} = map, path, ctx) when map_size(map) == 1,
+    do: check(:number, inner, path ++ [:ring], ctx)
+
   def check(:color_map, map, path, ctx) when is_map(map) and not is_struct(map) do
     Enum.flat_map(map, fn {k, c} -> check(:color, c, path ++ [k], ctx) end)
   end

@@ -9,7 +9,8 @@ defmodule Macaw.Frame.Layers.Rose do
   | `value` | radius, `r` | number | |
   | `series` | series | category, text, number | |
 
-  Options: `width` (`1`, in the angle scale's domain units), `inner_radius` (`0`),
+  Options: `width` (`1`, in the angle scale's domain units), `inner_radius` (where the
+  `r` range starts, else `0`),
   `outer_radius` (the `value` reading, else `R`), `pad_angle` (`0`). Parts: `fill`,
   `stroke`. Not bent; one sector per row through `Macaw.Draw.Shape.Rose` about the center,
   the `angle` scale as its scale. Anchor: the centroid. Budget: `ceil(w / 2)`. Summary:
@@ -39,7 +40,7 @@ defmodule Macaw.Frame.Layers.Rose do
   def options,
     do: [
       {"width", %Option{type: :number, default: 1}},
-      {"inner_radius", %Option{type: :number, default: 0}},
+      {"inner_radius", %Option{type: :number, default: nil}},
       {"outer_radius", %Option{type: :number, default: nil}},
       {"pad_angle", %Option{type: :number, default: 0}}
     ]
@@ -74,7 +75,7 @@ defmodule Macaw.Frame.Layers.Rose do
     scale = Map.get(model.scales, "angle")
     options = layer["options"] || %{}
     width = number(options["width"], 1)
-    inner = number(options["inner_radius"], 0)
+    inner = number(options["inner_radius"], inner_of(model))
     outer = number(options["outer_radius"], min(model.plot.width, model.plot.height) / 2)
     pad = number(options["pad_angle"], 0)
 
@@ -133,6 +134,11 @@ defmodule Macaw.Frame.Layers.Rose do
   end
 
   def draw(_layer, _table, _model), do: {:error, [{[], {:type, :layer}}]}
+
+  # The petals' inner radius with none given: where `r` starts, so a ring range's hole is
+  # the rose's (spec/03 §7.5), else the center.
+  defp inner_of(%Model{scales: %{"r" => %{range: [r0 | _]}}}) when is_number(r0), do: r0
+  defp inner_of(_model), do: 0
 
   defp number(n, _default) when is_number(n), do: n
   defp number(_n, default), do: default

@@ -48,7 +48,18 @@ defmodule Macaw.Frame.Package do
       Macaw.Frame.Charts.StackedArea,
       Macaw.Frame.Charts.PercentileBand,
       Macaw.Frame.Charts.StatusTimeline,
-      Macaw.Frame.Charts.Sparkline
+      Macaw.Frame.Charts.Sparkline,
+      Macaw.Frame.Charts.Bar,
+      Macaw.Frame.Charts.HorizontalBar,
+      Macaw.Frame.Charts.StackedBar,
+      Macaw.Frame.Charts.GroupedBar,
+      Macaw.Frame.Charts.Pie,
+      Macaw.Frame.Charts.Rose,
+      Macaw.Frame.Charts.Scatter,
+      Macaw.Frame.Charts.Bubble,
+      Macaw.Frame.Charts.Heatmap,
+      Macaw.Frame.Charts.Gauge,
+      Macaw.Frame.Charts.Radar
     ]
   end
 end

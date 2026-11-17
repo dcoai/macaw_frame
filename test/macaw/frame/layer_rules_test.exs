@@ -653,7 +653,7 @@ defmodule Macaw.Frame.LayerRulesTest do
           under = literal(element.style.fill, theme)
           ink = literal(label.style.fill, theme)
           assert Color.contrast(ink, under) >= 4.5, "#{inspect(theme.name)} #{node.kind}"
-          assert label.style.fill =~ "var(--mw-" or label.attrs["data-mw-cue"] == "contrast"
+          assert label.style.fill =~ "var(--mw-" or label.attrs["data-mw-cue"] == "label"
           _ = {layer, ctx}
         end
       end

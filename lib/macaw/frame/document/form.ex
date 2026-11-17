@@ -58,6 +58,9 @@ defmodule Macaw.Frame.Document.Form do
   def encode_value({:keys, keys}) when is_list(keys), do: tagged("$keys", keys)
   def encode_value({:state, name}) when is_name(name), do: {:ok, %{"$state" => name}}
 
+  # A ring range (spec/03 §7.5), its inner radius as a value.
+  def encode_value(%{ring: inner} = ring) when map_size(ring) == 1, do: tagged("$ring", inner)
+
   # A choice (§7.5): the value it is on, its cases as pairs in term order, and its `:else`
   # case last when it has one.
   def encode_value({:case, on, cases}) when is_map(cases) and not is_struct(cases) do
@@ -189,6 +192,7 @@ defmodule Macaw.Frame.Document.Form do
   def decode_value("$per_px", k) when is_number(k), do: {:ok, {:per_px, k}}
   def decode_value("$keys", keys) when is_list(keys), do: {:ok, {:keys, keys}}
   def decode_value("$state", name) when is_name(name), do: {:ok, {:state, name}}
+  def decode_value("$ring", inner), do: {:ok, %{ring: inner}}
   def decode_value("$case", [on, pairs]) when is_list(pairs), do: choice(on, pairs, %{})
 
   def decode_value("$case", [on, pairs, otherwise]) when is_list(pairs),

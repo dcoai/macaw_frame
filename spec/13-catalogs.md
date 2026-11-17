@@ -146,7 +146,7 @@ charts.stacked_area stacks its many values role with macaw_data's stack and draw
 
 ### 4.4 Bars: `charts.bar`, `charts.horizontal_bar`, `charts.stacked_bar`, `charts.grouped_bar` {#catalogs-bars}
 
-Shared parameters: `padding` (`:number`, `0.1`; `0.2` for grouped), `corner_radius` (`:number`, `0`), `label_values` (`:boolean`, `false`: an inline label of the value past the bar's end, at the `y1` or `x1` edge anchor), `value_format` (`:string`, `nil`).
+Shared parameters: `padding` (`:number`, `0.1`; `0.2` for grouped), `corner_radius` (`:number`, `0`), `label_values` (`:boolean`, `false`: an inline label of the value past the bar's end, at the `y1` or `x1` edge anchor, its text empty when off so nothing draws), `value_format` (`:string`, `nil`: the value axis's tick format, derived when `nil`).
 
 | Fragment | Slot `data` roles | Scales | Layer |
 |---|---|---|---|
@@ -170,7 +170,7 @@ the four bar fragments draw their rects from the stated channels, scales and ste
 | `show_labels` | `:boolean` | `true` when a `label` role is bound |
 | `center_text` | `:text` | `nil`: a donut's center label, two lines allowed |
 
-Slot `data`: `value` (`number`), `label` (`category`, `text`; opt). Frame: polar, margin `0`. Scales: `r` `linear` `[0, 1]` over `[0, R − 10]` (the preset's outer radius); `color` `ordinal` over `label` (or the row's position when unbound). Layer: `arc` `value: value, inner: inner, outer: 1`, `pad_angle`, styled `pie.slice` (`fill` by `label`, `stroke: background`, `stroke_width: 2`); with `show_labels`, label `{label}`, anchor `middle`, `fit: hide`, styled `pie.label` (`fill: contrast`). With `center_text`, a frame label at `center` in `pie.total` (`font_size: 22`, bold). Legend: `"auto"` is `right` outside for a donut (`inner > 0`) and none for a pie with labels. Summary: "pie chart", or "donut chart" when `inner > 0`.
+Slot `data`: `value` (`number`), `label` (`category`, `text`; opt). Frame: polar, margin `10` on every side (the preset's `R − 10`). Scales: `r` `linear` `[0, 1]` over `[0, R − 10]` (the preset's outer radius); `color` `ordinal` over `label` (or the row's position when unbound). Layer: `arc` `value: value, inner: inner, outer: 1`, `pad_angle`, styled `pie.slice` (`fill` by `label`, `stroke: background`, `stroke_width: 2`); with `show_labels`, label `{label}`, anchor `middle`, `fit: hide`, styled `pie.label` (`fill: contrast`). With `center_text`, a frame label at `center` in `pie.total` (`font_size: 22`, bold). Legend: `"auto"` is `top` outside for a donut (`inner > 0`, a side's margin too narrow for it) and none for a pie. Summary: "pie chart", or "donut chart" when `inner > 0`.
 
 ```test:catalogs-pie-rule
 charts.pie lays a pie over its values with the pad angle, a ring from inner to the outer radius, contrast labels hidden when they don't fit, a center text in a donut, and names a pie or a donut by inner; a slice of zero value draws nothing and labels nothing
@@ -194,7 +194,7 @@ charts.rose draws one petal per category around a full turn out to its value, co
 
 ### 4.7 `charts.scatter` and 4.8 `charts.bubble` {#catalogs-scatter}
 
-`charts.scatter` parameters: `radius` (`:number`, `5`), `opacity` (`:number`, `0.7`), `x_label`, `y_label`. Slot `data`: `x` (`number`, `time`), `y` (`number`), `series` (`category`, `text`; opt), `label` (`text`; opt). Scales: `x` and `y` `linear` (or `time` by the field), `nice`; `color` `ordinal` over `series`. Layer: `circle` `x, y, series`, `radius`, styled `scatter.point` (`fill` the series' paint, `opacity`). Legend: `top` outside, `min_entries: 2`. Summary: "scatter plot".
+`charts.scatter` parameters: `radius` (`:number`, `5`), `opacity` (`:number`, `0.7`), `x_scale` (`{:enum, ["linear", "time"]}`, `"linear"`: by the bound field, as `charts.line`'s), `x_label`, `y_label`. Slot `data`: `x` (`number`, `time`), `y` (`number`), `series` (`category`, `text`; opt), `label` (`text`; opt). Scales: `x` and `y` `linear` (or `time` by the field), `nice`; `color` `ordinal` over `series`. Layer: `circle` `x, y, series`, `radius`, styled `scatter.point` (`fill` the series' paint, `opacity`). Legend: `top` outside, `min_entries: 2`. Summary: "scatter plot".
 
 `charts.bubble` adds slot role `size` (`number`) and parameters `max_radius` (`:number`, `30`) and `label_points` (`:boolean`, `false`). Scales add `size` `sqrt` over `[0, auto]` to `[0, max_radius]`. Layers: `circle` with `value: size`, drawn largest first (a `sort` step on `size`, descending, so small bubbles stay visible), styled `bubble.bubble` (`fill_opacity: 0.6`, `stroke: background`); with `label_points`, a `text` layer at the same positions with `{label}` anchored `middle`, `fit: hide` against the bubble. Summary: "bubble chart".
 
@@ -209,6 +209,7 @@ charts.scatter draws a circle per row colored by series; charts.bubble sizes eac
 | `scheme` | `{:enum, ["sequential", "diverging"]}` | `"sequential"` |
 | `legend_title` | `:text` | `""` |
 | `gap` | `:number` | `1` (the cell outline, in the background color) |
+| `x_scale` | `{:enum, ["band", "linear"]}` | `"band"`: `linear` reads `x` to `x_end` |
 
 Slot `data`: `x` (`category`, or `number` with `x_end`), `x_end` (`number`; opt: the cell's right edge when `x` is continuous), `y` (`category`, `text`), `value` (`number`). Scales: `x` `band` over `x` (or `linear` with `x_end`); `y` `band`; `color` `sequential` (or `diverging`) over `[0, auto]` (`[auto, auto]` diverging). Axes: `x` bottom (`ticks: 6` when continuous), `y` left. Layer: `rect` `x0: x, x1: x_end or x, y0: y, y1: y, value: value`, styled `heatmap.cell` (`stroke: background`, `stroke_width: gap`). Legend: `top` outside with `legend_title`. Summary: "heatmap".
 
@@ -227,7 +228,7 @@ charts.heatmap draws a cell per row colored through the sequential or diverging 
 | `unit` | `:string` | `""` (or the slot's measure, when the field declares one) |
 | `ticks` | `:integer` | `5` |
 
-Slot `data`: `value` (`number`). Frame: polar, margin `20` on every side. Scales: `angle` `linear` `[min, max]` with `start` and `sweep`; `r` `linear` `[0, 1]`; `color` `threshold` over `[warning_at, bad_at]` with range `{:ramp, "status"}` and `polarity`. Axes: `angle` at `radius: 0.85`, `ticks`, `unit`, styled `gauge.dial`. Layers, in order (the gallery's *Gauge*, `Examples.Charts.GaugeChart`): the **zones**, three `rect`s from `min` to `warning_at`, `warning_at` to `bad_at` and `bad_at` to `max` at radii `0.7`–`0.85`, filled by their status role at `opacity: 0.35` and each marked by its role's glyph (a `symbol` at the zone's middle angle, radius `0.775`, size `180`), so the zones read in grayscale; the **fill**, a `rect` from `min` to `value` at `0.55`–`0.68` in `series_1` at `0.8`; the **needle** over `take(n: 1)` of the slot (its newest row) at `y: 0.8`, `width: 8`, `tail: 14`, `hub: 7`, `fill: text`, labeled `{value}{unit}` at `dr: 30` in `gauge.reading` (`font_size: 20`, bold). The zones come from the parameters as a constant table (the fragment's own `zones` rows), not a slot. Summary: "gauge", its reading and its zone.
+Slot `data`: `value` (`number`). Frame: polar, margin `20` on every side. Scales: `angle` `linear` `[min, max]` with `start` and `sweep`; `r` `linear` `[0, 1]`; `color` `threshold` over `[warning_at, bad_at]` with range `{:ramp, "status"}` and `polarity`. Axes: `angle` at `radius: 0.85`, `ticks`, `unit`, styled `gauge.dial`. Layers, in order (the gallery's *Gauge*, `Examples.Charts.GaugeChart`): the **zones**, three `rect`s from `min` to `warning_at`, `warning_at` to `bad_at` and `bad_at` to `max` at radii `0.7`–`0.85`, filled by their status role at `opacity: 0.35` and each marked by its role's glyph (the glyph written as the zone's own label at its middle, `●`, `▲`, `✕`: a constant table holds no column to place a `symbol` at), so the zones read in grayscale; the **fill**, a `rect` from `min` to `value` at `0.55`–`0.68` in `series_1` at `0.8`; the **needle** over `take(n: 1)` of the slot (its newest row) at `y: 0.8`, `width: 8`, `tail: 14`, `hub: 7`, `fill: text`, labeled `{value}{unit}` at `dr: 30` in `gauge.reading` (`font_size: 20`, bold). The zones come from the parameters as a constant table (the fragment's own `zones` rows), not a slot. Summary: "gauge", its reading and its zone.
 
 ```test:catalogs-gauge-rule
 charts.gauge draws three status zones with their glyphs, a fill to the reading and a needle at the newest row over the sweep, labels the reading with its unit, reverses the zone colors with polarity, and its summary names a gauge with the reading and its zone
@@ -491,3 +492,4 @@ every catalog fragment validates bound with each fixture, matches its SVG and ra
 - **`maps.tiles` has no default URL.** The provider and its policy are the host's choice (visualize spec/14 §5.2).
 - **Diagrams' text forms fill static rows in the same slots a source could fill.** One fragment draws a diagram from text or from data.
 - **Fragment style names carry the fragment's id as a prefix,** so stacking two fragments never merges their styles.
+- **A color read through a continuous scale is a data color with no cue** (a heatmap's cells, a rose colored by value): its value is in the data table and the tooltip, and macaw_component's cue vocabulary (glyph, dash, pattern, label, position) has no word for it, so the component kit's `:colors` check names those fixtures until the contract gives one.

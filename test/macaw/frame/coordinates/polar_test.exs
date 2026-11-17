@@ -221,7 +221,9 @@ defmodule Macaw.Frame.Coordinates.PolarTest do
     scales = %{"r" => %{kind: :linear, domain: [0, 1], range: %{ring: 0.6}}}
     model = realize(scales, %{}, Inputs.inputs([labeled]))
     width = Macaw.Draw.Text.width("beta-long", 12)
-    assert model.scales["r"].range == [0.6, 100.0 - (4 + 6 + width + 4)]
+    outer = 100.0 - (4 + 6 + width + 4)
+    # An inner under 1 is a share of the ring's outer radius (spec/13 §3).
+    assert model.scales["r"].range == [0.6 * outer, outer]
 
     bare = realize(%{"r" => %{kind: :linear, domain: [0, 1], range: :ring}})
     assert bare.scales["r"].range == [0, 100.0]

@@ -102,6 +102,8 @@ defmodule Macaw.Frame.Layer.Label do
         point != nil,
         row = Map.get(rows, Map.get(child, :row), %{}),
         content = text(Map.get(label, "text"), row),
+        # An empty text draws no label (a catalog's labels turned off, spec/13 §4.4).
+        content != "",
         element = element(ctx, child, point, content),
         element != nil do
       case Map.get(child, :series) do
@@ -337,7 +339,8 @@ defmodule Macaw.Frame.Layer.Label do
   end
 
   # A contrast ink neither of the theme's text nor its background reaches 4.5:1 with is
-  # black or white, written as a literal that carries its cue.
+  # black or white, written as a literal that carries its cue: `label`, macaw_component's
+  # word for a color whose meaning its text carries (its kit's `:colors` check).
   defp cued(%Element{style: style} = text, node) do
     literal? =
       Enum.any?([:fill, :stroke], fn key ->
@@ -345,7 +348,7 @@ defmodule Macaw.Frame.Layer.Label do
           not String.starts_with?(Map.get(style, key), "var(")
       end)
 
-    if literal?, do: Element.put_attr(text, "data-mw-cue", "contrast"), else: text
+    if literal?, do: Element.put_attr(text, "data-mw-cue", "label"), else: text
   end
 
   defp contrast?(%{type: :solid, color: color}), do: color in @contrast

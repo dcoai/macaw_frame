@@ -16,7 +16,8 @@ defmodule Macaw.Frame.Coordinates.Polar do
     `y` through `r`) is bent about the center; over a categorical angle straight segments
     are chords. Polar-native kinds and paths are not bent (their kind declares it).
   - **The ring rule** (§7.5): an `r` range of `:ring` (or `%{ring: inner}`) resolves to
-    `[inner, min(w, h) / 2 − (4 + dr + t + 4)]` for the frame's outward labels.
+    `[inner, min(w, h) / 2 − (4 + dr + t + 4)]` for the frame's outward labels, an `inner`
+    under 1 a share of that outer radius.
   - **Hit-testing, writes and summary** (§7.6): `invert/2` from `atan2` and the distance
     from the center; a pick writes `selection`, never `window`; its group's `.item` key.
 
@@ -90,13 +91,18 @@ defmodule Macaw.Frame.Coordinates.Polar do
 
     case Map.get(node, :range, :auto) do
       :ring -> {:ok, [0, outer - Map.get(plot, :ring, 0)]}
-      %{ring: inner} -> {:ok, [number(inner, 0), outer - Map.get(plot, :ring, 0)]}
+      %{ring: inner} -> {:ok, ring(number(inner, 0), outer - Map.get(plot, :ring, 0))}
       _auto -> {:ok, [0, outer]}
     end
   end
 
   def auto_range(name, _node, _plot) when name in ["x_offset", "y_offset"], do: {:ok, :band}
   def auto_range(_name, _node, _plot), do: :none
+
+  # A ring's inner radius: under 1 a share of the ring's outer radius, as a catalog ring
+  # states its radii with no size (spec/03 §7.5, spec/13 §3); else pixels.
+  defp ring(inner, outer) when inner >= 0 and inner < 1, do: [inner * outer, outer]
+  defp ring(inner, outer), do: [inner, outer]
 
   # Band centers span the sweep (§7.2, visualize #393): on a full turn the step is
   # `sweep / n` and the ring closes; on a partial sweep `sweep / (n − 1)`, ends inclusive.

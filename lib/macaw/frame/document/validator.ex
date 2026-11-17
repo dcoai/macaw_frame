@@ -298,6 +298,10 @@ defmodule Macaw.Frame.Document.Validator do
   defp key(:design, %{key: :defs} = spec, defs, path, ctx),
     do: Types.check(spec.type, defs, path, %{ctx | no_generators: true})
 
+  # A key given `nil` where its default is `nil` and nothing requires it is the key absent:
+  # a parameter left unset reaches an optional key as `nil` (spec/02 §7.5).
+  defp key(_kind, %{default: nil, required: false}, nil, _path, _ctx), do: []
+
   defp key(_kind, spec, v, path, ctx), do: Types.check(spec.type, v, path, ctx)
 
   # A variable declaration is a parameter's (§2.4): its type `:term` when it gives none, its

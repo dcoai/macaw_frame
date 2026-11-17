@@ -18,7 +18,7 @@ defmodule Macaw.Frame.Layers.Arc do
   per row on its own angles (read through `angle` when declared, raw radians otherwise).
   `inner` and `outer` replace the radius options per row. Anchor: the centroid; extent: the
   arc length at the label's radius. Budget: `w`. Summary: "pie chart", "donut chart" with an
-  inner radius or `inner`, "sunburst" over a partition.
+  inner radius or an `inner` other than the constant `0`, "sunburst" over a partition.
   """
 
   use Macaw.Frame.Layer
@@ -86,6 +86,11 @@ defmodule Macaw.Frame.Layers.Arc do
   def extent(%{span: span}, _at) when is_number(span), do: {:span, span}
   def extent(_element, _at), do: :none
 
+  # An `inner` channel makes a hole unless it is the constant zero.
+  defp holed?(nil), do: false
+  defp holed?(inner) when is_number(inner), do: inner > 0
+  defp holed?(_field), do: true
+
   @impl true
   def summary(layer, table, model) do
     options = layer["options"] || %{}
@@ -94,7 +99,7 @@ defmodule Macaw.Frame.Layers.Arc do
     word =
       cond do
         partition?(layer) -> "sunburst"
-        number(options["inner_radius"], 0) > 0 or Map.has_key?(channels, "inner") -> "donut chart"
+        number(options["inner_radius"], 0) > 0 or holed?(channels["inner"]) -> "donut chart"
         true -> "pie chart"
       end
 

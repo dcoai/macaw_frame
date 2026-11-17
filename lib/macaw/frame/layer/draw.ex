@@ -134,6 +134,7 @@ defmodule Macaw.Frame.Layer.Draw do
       bound: Map.new(bound),
       paint: {paint_key, paint(static, paint_key, theme, mode, Map.get(ctx, :position, 1))},
       series: series,
+      default_paint?: default_paint?(series, static, paint_key, theme, mode),
       color: color_scale(layer, model),
       schema: Map.get(ctx, :schema),
       label: Map.get(layer, "label"),
@@ -428,9 +429,28 @@ defmodule Macaw.Frame.Layer.Draw do
     cond do
       value == nil -> %{}
       Map.has_key?(element.style, key) -> %{}
-      Map.has_key?(ctx.static, key) -> %{}
+      Map.has_key?(ctx.static, key) and not series_slot?(ctx, Map.get(ctx.static, key)) -> %{}
       Map.has_key?(ctx.bound, key) -> %{}
       true -> %{key => series_color(ctx, value)}
+    end
+  end
+
+  # A static paint that is one of the theme's series slots is the layer's default paint,
+  # which a series colors per series (spec/13 §3: a fragment writes `series_1` for the one
+  # series it draws without a series role, and its series' paints with one).
+  defp series_slot?(%{default_paint?: default?}, _paint), do: default?
+  defp series_slot?(_ctx, _paint), do: false
+
+  # Whether the static paint is a series slot, read once per layer when it has a series.
+  defp default_paint?(nil, _static, _key, _theme, _mode), do: false
+
+  defp default_paint?(_series, static, key, theme, mode) do
+    case Map.fetch(static, key) do
+      {:ok, paint} ->
+        Enum.any?(1..12, &(Theme.resolve(theme, {:series, &1}, mode) == {:ok, paint}))
+
+      :error ->
+        false
     end
   end
 

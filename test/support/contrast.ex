@@ -19,8 +19,8 @@ defmodule Macaw.Frame.Test.Contrast do
     for group <- groups(svg),
         shapes = shapes(group),
         shapes != [],
-        {text, x, y, ink} <- labels(group),
-        shape = under(shapes, x, y),
+        {text, x, y, ink, series} <- labels(group),
+        shape = by_series(shapes, series) || under(shapes, x, y),
         shape != nil,
         fill = composite(shape.fill, shape.opacity, background),
         ink = parse(ink),
@@ -48,6 +48,13 @@ defmodule Macaw.Frame.Test.Contrast do
   end
 
   defp shapes(group) do
+    # A labeled layer holds its elements in a group of their own, which carries the paint.
+    group =
+      case Regex.run(~r/<g class="mw-layer-elements"(.*)/s, group, capture: :all_but_first) do
+        [elements] -> elements
+        nil -> group
+      end
+
     group_fill = group_attr(group, "fill")
 
     group_opacity =
@@ -61,7 +68,7 @@ defmodule Macaw.Frame.Test.Contrast do
         box = box(tag, attrs),
         box != nil do
       opacity = (number(attr(attrs, "fill-opacity")) || 1) * group_opacity
-      %{box: box, fill: fill, opacity: opacity}
+      %{box: box, fill: fill, opacity: opacity, series: attr(attrs, "data-series")}
     end
   end
 
@@ -74,8 +81,12 @@ defmodule Macaw.Frame.Test.Contrast do
         y = number(attr(attrs, "y")),
         ink = attr(attrs, "fill"),
         x != nil and y != nil and ink != nil,
-        do: {text, x, y, ink}
+        do: {text, x, y, ink, attr(attrs, "data-series")}
   end
+
+  # A label carrying its element's series is paired with that element.
+  defp by_series(_shapes, nil), do: nil
+  defp by_series(shapes, series), do: Enum.find(shapes, &(&1.series == series))
 
   defp under(shapes, x, y) do
     shapes

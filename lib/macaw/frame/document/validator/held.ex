@@ -157,6 +157,9 @@ defmodule Macaw.Frame.Document.Validator.Held do
     type_faults ++ stops
   end
 
+  # A ring range, `%{ring: inner}` (spec/03 §7.5), is no color map.
+  defp range_faults(_kind, %{ring: _inner} = range, _path) when map_size(range) == 1, do: []
+
   defp range_faults(kind, range, path) when is_map(range) and not is_struct(range) do
     if kind in @ordinal_colors, do: [], else: [{path, {:color_map, kind}}]
   end
