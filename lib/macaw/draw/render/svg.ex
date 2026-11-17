@@ -323,6 +323,45 @@ defmodule Macaw.Draw.Render.SVG do
 
   def tree(other, path, _inherited, _ctx), do: {[], [{path, {:unknown_type, other}}]}
 
+  @doc false
+  # Every fault of a node and everything under it, by path, writing nothing: the check the
+  # canvas encoders run before they write, so every target refuses one scene alike
+  # (spec/10 §2.5).
+  @spec faults(term(), [term()]) :: [Macaw.Layers.Fault.t()]
+  def faults(node, path \\ [])
+
+  def faults(%Element{clip: %{shape: %Element{} = shape, keep: keep}} = node, path)
+      when keep in [:inside, :outside],
+      do:
+        faults(%{shape | transform: nil, clip: nil}, path ++ [:clip]) ++
+          faults(%{node | clip: nil}, path)
+
+  def faults(%Element{clip: clip}, path) when clip != nil, do: [{path, {:missing_attr, :clip}}]
+
+  def faults(%Element{type: type} = node, path) do
+    case Map.fetch(@required, type) do
+      {:ok, required} ->
+        case shape_faults(node, path, required) do
+          [] -> child_faults(node.children, path, 0, [])
+          faults -> faults
+        end
+
+      :error ->
+        [{path, {:unknown_type, type}}]
+    end
+  end
+
+  def faults(other, path), do: [{path, {:unknown_type, other}}]
+
+  defp child_faults([], _path, _i, acc), do: acc
+
+  defp child_faults([child | rest], path, i, acc) do
+    case faults(child, path ++ [i]) do
+      [] -> child_faults(rest, path, i + 1, acc)
+      found -> child_faults(rest, path, i + 1, acc ++ found)
+    end
+  end
+
   # The faults of a node's own fields: its required attributes, its numbers, its path's
   # commands and its transform's operations.
   # A well-formed node, the common case, is told by one walk of its required attributes;

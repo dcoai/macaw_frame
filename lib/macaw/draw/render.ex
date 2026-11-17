@@ -9,7 +9,7 @@ defmodule Macaw.Draw.Render do
   target** and no per-process override (visualize D-2): the caller names the target, by
   its name in `targets/0` or as a module implementing `Macaw.Draw.Render.Target`, and
   nothing is read from the application environment (spec/06 §1.1). The registered targets
-  are `:svg` (`Macaw.Draw.Render.SVG`); the canvas targets join with the Frame's live mode.
+  are `:svg` (`Macaw.Draw.Render.SVG`) and `:canvas` (`Macaw.Draw.Render.Canvas`).
 
   Every target is a pure function of its scene and options (§2.4): equal inputs write
   equal bytes, and a definition id is a content hash. A renderer never raises on a scene
@@ -32,7 +32,7 @@ defmodule Macaw.Draw.Render do
   @typedoc "A refusal: faults with their paths."
   @type error :: {:error, [Macaw.Layers.Fault.t()]}
 
-  @targets %{svg: Macaw.Draw.Render.SVG}
+  @targets %{svg: Macaw.Draw.Render.SVG, canvas: Macaw.Draw.Render.Canvas}
   @spellings Map.new(@targets, fn {name, _module} -> {Atom.to_string(name), name} end)
 
   @doc "The registered targets, by name."

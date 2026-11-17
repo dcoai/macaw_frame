@@ -25,7 +25,12 @@ defmodule Macaw.Frame.BenchmarkTest do
       Benchmark.run(rows: 20, iterations: 4, size: {200, 100}, clock: fake_clock(1_000))
 
     targets = result.config.targets
-    assert targets == [:svg]
+
+    assert targets ==
+             Enum.filter(
+               [:svg, :canvas, :binary, :incremental],
+               &Map.has_key?(Macaw.Draw.Render.targets(), &1)
+             )
 
     for target <- targets do
       m = result[target]
@@ -45,7 +50,10 @@ defmodule Macaw.Frame.BenchmarkTest do
       assert m.avg_bytes > 0 and m.reductions > 0
     end
 
-    assert result.comparison == %{ratios: %{svg: 1.0}, fastest: :svg, smallest: :svg}
+    # Every target read the same fake clock, so each ratio is 1 and the first is the fastest.
+    assert result.comparison.ratios == Map.new(targets, &{&1, 1.0})
+    assert result.comparison.fastest == :svg
+    assert result.comparison.smallest in targets
 
     assert {:ok, %{svg: _}} =
              Benchmark.run(fixture: :scatter, rows: 5, iterations: 1, clock: fake_clock(1))

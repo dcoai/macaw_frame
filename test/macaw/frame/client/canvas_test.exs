@@ -1,0 +1,313 @@
+defmodule Macaw.Frame.Client.CanvasTest do
+  # The canvas commands (spec/10 §4.1), from visualize's canvas_test.exs, canvas_scope_test.exs
+  # and paint_test.exs. The canvas targets' rows of the grid gate (spec/12 §5.1) join with
+  # keyed segments (spec/10 §6), the agreement of the canvas targets with the binary stream.
+  use ExUnit.Case, async: true
+  use ExUnitProperties
+
+  alias Macaw.Draw.IR.{Element, Path, Transform}
+  alias Macaw.Draw.IR.Paint, as: IRPaint
+  alias Macaw.Draw.Render
+  alias Macaw.Draw.Render.Canvas
+  alias Macaw.Frame.Test.Generators
+
+  @tau 2 * :math.pi()
+
+  defp commands(node) do
+    {:ok, commands} = Render.render(node, :canvas, format: :commands)
+    commands
+  end
+
+  # rendering-canvas-commands-rule
+  @tag verifies: ["spec/10-rendering.md#rendering-canvas-commands-rule"]
+  test "rendering-canvas-commands-rule", do: rendering_canvas_commands_rule()
+
+  defp rendering_canvas_commands_rule do
+    fill = %{fill: "#f00", stroke: :none}
+
+    # Each node type writes its commands; a leaf with a style is scoped.
+    assert commands(Element.rect(1, 2, 3, 4, fill)) ==
+             [
+               save: [],
+               set_fillStyle: ["#f00"],
+               beginPath: [],
+               rect: [1, 2, 3, 4],
+               fill: [],
+               restore: []
+             ]
+
+    # Absence of a fill is not :none: a canvas fills nothing (spec/10 §2.3).
+    assert commands(Element.circle(1, 2, 3)) == [beginPath: [], arc: [1, 2, 3, 0, @tau]]
+
+    assert commands(Element.ellipse(1, 2, 3, 4, %{fill: "#000"})) ==
+             [
+               save: [],
+               set_fillStyle: ["#000"],
+               beginPath: [],
+               ellipse: [1, 2, 3, 4, 0, 0, @tau],
+               fill: [],
+               restore: []
+             ]
+
+    # A line is never filled, and strokes only where its effective stroke is present.
+    assert commands(Element.line(0, 0, 4, 4)) == [beginPath: [], moveTo: [0, 0], lineTo: [4, 4]]
+
+    assert commands(Element.group([Element.line(0, 0, 4, 4)], style: %{fill: "#f00"})) ==
+             [
+               save: [],
+               set_fillStyle: ["#f00"],
+               beginPath: [],
+               moveTo: [0, 0],
+               lineTo: [4, 4],
+               restore: []
+             ]
+
+    assert commands(Element.polygon([{0, 0}, {1, 0}, {1, 1}], %{fill: :none, stroke: "#000"})) ==
+             [
+               save: [],
+               set_strokeStyle: ["#000"],
+               beginPath: [],
+               moveTo: [0, 0],
+               lineTo: [1, 0],
+               lineTo: [1, 1],
+               closePath: [],
+               stroke: [],
+               restore: []
+             ]
+
+    assert commands(Element.polyline([], %{})) == [beginPath: []]
+
+    path = Path.from_commands([{:M, 0, 0}, {:C, 1, 1, 2, 2, 3, 3}, {:Q, 4, 4, 5, 5}, :Z])
+
+    assert commands(Element.path(path, %{fill: :none, stroke: "#000"})) ==
+             [
+               save: [],
+               set_strokeStyle: ["#000"],
+               beginPath: [],
+               moveTo: [0, 0],
+               bezierCurveTo: [1, 1, 2, 2, 3, 3],
+               quadraticCurveTo: [4, 4, 5, 5],
+               closePath: [],
+               stroke: [],
+               restore: []
+             ]
+
+    # A group: save, its transform, its style, children, restore, always.
+    g =
+      Element.group([Element.circle(0, 0, 1)],
+        transform: Transform.translate(3, 4),
+        style: %{fill: "#0f0"}
+      )
+
+    assert commands(g) ==
+             [
+               save: [],
+               translate: [3, 4],
+               set_fillStyle: ["#0f0"],
+               beginPath: [],
+               arc: [0, 0, 1, 0, @tau],
+               fill: [],
+               restore: []
+             ]
+
+    assert commands(Element.group([])) == [save: [], restore: []]
+
+    # A root is its children; definitions, titles and descriptions draw nothing.
+    root =
+      Element.root(10, 10, children: [Element.title("t"), Element.desc("d"), Element.defs([])])
+
+    assert commands(root) == []
+
+    assert commands(Element.image("/a.png", 0, 0, 4, 4)) == [drawImage: ["/a.png", 0, 0, 4, 4]]
+
+    # A clipped node: save, its transform, the clip, its own commands without the transform.
+    clipped =
+      Element.clip(
+        %{Element.rect(0, 0, 9, 9) | transform: Transform.translate(1, 1)},
+        Element.circle(0, 0, 5),
+        :outside
+      )
+
+    assert [
+             save: [],
+             translate: [1, 1],
+             beginPath: [],
+             rect: [-100_000, -100_000, 200_000, 200_000],
+             arc: [0, 0, 5, 0, @tau],
+             clip: ["evenodd"],
+             beginPath: [],
+             rect: [0, 0, 9, 9],
+             restore: []
+           ] = commands(clipped)
+
+    # A leaf with a transform is scoped; one without writes no pair.
+    moved = %{Element.circle(0, 0, 1) | transform: Transform.translate(2, 2)}
+    assert [{:save, []}, {:translate, [2, 2]} | _] = commands(moved)
+    assert List.last(commands(moved)) == {:restore, []}
+    refute {:save, []} in commands(Element.circle(0, 0, 1))
+
+    # An identity's span around its commands.
+    span = Element.put_attr(Element.rect(0, 0, 2, 2), "data-mw-id", "a")
+    assert [{:motion, ["a", [0, 0, 2, 2], []]} | rest] = commands(span)
+    assert List.last(rest) == {:motionEnd, []}
+
+    # Every command, over generated scenes, names a method or property but the seven.
+    %{methods: methods, properties: properties} = Canvas.canvas_names()
+    known = methods ++ properties ++ Canvas.replayed()
+    assert length(Canvas.replayed()) == 7
+
+    check all(scene <- Generators.scene(), max_runs: 200) do
+      for {cmd, args} <- commands(scene) do
+        assert cmd in known and is_list(args)
+        name = cmd |> Atom.to_string() |> String.trim_leading("set_")
+        assert name =~ ~r/^[a-zA-Z_]+$/
+      end
+    end
+  end
+
+  # rendering-canvas-json
+  @tag verifies: ["spec/10-rendering.md#rendering-canvas-json"]
+  test "rendering-canvas-json", do: rendering_canvas_json()
+
+  defp rendering_canvas_json do
+    {:ok, json} = Render.render(Element.text("a \"q\"\n\\", 0, 1.5), :canvas, format: :json)
+    json = IO.iodata_to_binary(json)
+    assert json == ~S([{"cmd":"fillText","args":["a \"q\"\n\\",0,1.5]}])
+    refute Regex.replace(~r/"(\\.|[^"\\])*"/, json, "") =~ ~r/\s/
+
+    assert {:error, [{[1], {:bad_command, {:nope, []}}}]} =
+             Canvas.json([{:fill, []}, {:nope, []}])
+
+    check all(scene <- Generators.scene(), max_runs: 200) do
+      {:ok, commands} = Render.render(scene, :canvas, format: :commands)
+      {:ok, json} = Render.render(scene, :canvas, format: :json)
+      json = IO.iodata_to_binary(json)
+      refute json =~ ~r/[\n\t]/
+      decoded = JSON.decode!(json)
+      assert length(decoded) == length(commands)
+
+      for {%{"cmd" => cmd, "args" => args}, {name, expected}} <- Enum.zip(decoded, commands) do
+        assert cmd == Atom.to_string(name)
+        assert same?(args, expected), "#{cmd}: #{inspect(args)} vs #{inspect(expected)}"
+      end
+    end
+  end
+
+  # Numbers as path data formats them, round-tripped within its precision.
+  defp same?(a, b) when is_list(a) and is_list(b),
+    do: length(a) == length(b) and Enum.all?(Enum.zip(a, b), fn {x, y} -> same?(x, y) end)
+
+  defp same?(a, b) when is_number(a) and is_number(b), do: abs(a - b) <= 1.0e-3 * max(1, abs(b))
+  defp same?(nil, nil), do: true
+  defp same?(a, b) when is_binary(a) and is_atom(b), do: a == Atom.to_string(b)
+  defp same?(a, b), do: a == b
+
+  # rendering-canvas-text
+  @tag verifies: ["spec/10-rendering.md#rendering-canvas-text"]
+  test "rendering-canvas-text", do: rendering_canvas_text()
+
+  defp rendering_canvas_text do
+    # A text under a group of font size 20 sets font 20px sans-serif, its em dy read at 20.
+    text = Element.text("A", x: 0, y: 10, dy: "0.5em")
+    group = Element.group([text], style: %{font_size: 20})
+    commands = commands(group)
+    assert {:set_font, ["20px sans-serif"]} in commands
+    assert {:fillText, ["A", 0, 20.0]} in commands
+
+    # A group's setup writes no set_font.
+    [{:save, []} | after_save] = commands
+    assert hd(after_save) == {:save, []}
+
+    # A first tspan without dy takes the text's dy; later lines their own.
+    lines =
+      Element.text("", x: 0, y: 0, dy: 5)
+
+    lines = %{
+      lines
+      | content: nil,
+        children: [Element.tspan("one", %{x: 0}), Element.tspan("two", %{x: 0, dy: 12})]
+    }
+
+    # The renderers require a tspan's dy; the commands read one that has none as SVG does.
+    draws = for {:fillText, args} <- Canvas.commands(lines, %{}), do: args
+    assert draws == [["one", 0, 5], ["two", 0, 17]]
+
+    # A text whose own fill is none under a group's fill writes strokeText alone.
+    halo = Element.text("H", 0, 0, %{fill: :none, stroke: "#fff"})
+    drawn = commands(Element.group([halo], style: %{fill: "#000"}))
+    assert {:strokeText, ["H", 0, 0]} in drawn
+    refute Enum.any?(drawn, &match?({:fillText, _}, &1))
+  end
+
+  # rendering-canvas-paint
+  @tag verifies: ["spec/10-rendering.md#rendering-canvas-paint"]
+  test "rendering-canvas-paint", do: rendering_canvas_paint()
+
+  defp rendering_canvas_paint do
+    linear = %IRPaint{
+      id: "l",
+      type: :linear,
+      geometry: %{x1: 0, y1: 0, x2: 1, y2: 1},
+      stops: [{0, "#000000", 1}, {1, "#ffffff", 0.5}]
+    }
+
+    # A linear gradient on a 4:1 box is mapped exactly: at every point of the box the
+    # canvas gradient's parameter equals the box-unit gradient's.
+    rect = Element.rect(10, 20, 40, 10, %{fill: linear})
+
+    [{:linearGradient, ["fill", x0, y0, x1, y1, stops]}] =
+      for {:linearGradient, _} = c <- commands(rect), do: c
+
+    assert stops == [[0, "rgba(0,0,0,1)"], [1, "rgba(255,255,255,0.502)"]]
+
+    for u <- [0, 0.25, 0.5, 1], v <- [0, 0.3, 1] do
+      {px, py} = {10 + 40 * u, 20 + 10 * v}
+      canvas = ((px - x0) * (x1 - x0) + (py - y0) * (y1 - y0)) / ((x1 - x0) ** 2 + (y1 - y0) ** 2)
+      box = (u + v) / 2
+      assert_in_delta canvas, box, 1.0e-9
+    end
+
+    # A radial fill is drawn under the box transform.
+    radial = %IRPaint{
+      id: "r",
+      type: :radial,
+      geometry: %{cx: 0.5, cy: 0.5, r: 0.5},
+      stops: [{0, "#000", 1}]
+    }
+
+    assert [
+             save: [],
+             transform: [40, 0, 0, 10, 10, 20],
+             radialGradient: ["fill", 0.5, 0.5, 0.5, _],
+             fill: [],
+             restore: []
+           ] =
+             commands(Element.rect(10, 20, 40, 10, %{fill: radial}))
+             |> Enum.drop_while(&(&1 != {:save, []}))
+             |> Enum.take(5)
+
+    # A box without area draws no paint.
+    flat = commands(Element.rect(0, 0, 10, 0, %{fill: linear}))
+    refute Enum.any?(flat, &match?({:linearGradient, _}, &1))
+    refute {:fill, []} in flat
+
+    # A hatch draws whatever the box.
+    hatch = %IRPaint{
+      id: "h",
+      type: :hatch,
+      color: "#333",
+      geometry: %{pattern: :lines, angle: 45, spacing: 6, width: 1}
+    }
+
+    hatched = commands(Element.rect(0, 0, 10, 0, %{fill: hatch}))
+    assert {:hatchPattern, ["fill", "lines", 45, 6, 1, "rgba(51,51,51,1)", nil]} in hatched
+    assert {:fill, []} in hatched
+  end
+
+  test "every renderer answers faults for a scene it cannot write, on the canvas too" do
+    check all({scene, _expected} <- Generators.malformed_scene(), max_runs: 50) do
+      {:error, svg} = Render.render(scene, :svg, [])
+      assert {:error, ^svg} = Render.render(scene, :canvas, format: :commands)
+    end
+  end
+end

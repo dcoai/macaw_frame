@@ -102,7 +102,10 @@ defmodule Macaw.Frame.Budget do
 
   defp need(_checked, budget, _reducer), do: budget
 
-  defp of(compiled, slot, ratio) do
+  @doc false
+  # The budget of `slot` in a compiled document at `ratio`: `budget/5` without compiling.
+  @spec of(Compiled.t(), String.t(), number()) :: pos_integer() | nil
+  def of(compiled, slot, ratio) do
     declared = Map.get(compiled.design, :budget)
 
     case {readers(compiled, slot, ratio), declared} do
