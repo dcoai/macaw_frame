@@ -24,11 +24,16 @@ defmodule Macaw.Frame.Value.Draw do
   @empty Table.new!([])
 
   @doc false
-  @spec draw(Value.t()) :: Value.t()
-  def draw(%Value{compiled: nil} = value), do: value
-  def draw(%Value{slots: slots} = value) when map_size(slots) == 0, do: value
+  # The realization; `resolve: :literal` draws every layer and the furniture with the
+  # theme's colors as literals and no motion class, what a standalone file draws (spec/10
+  # §10.2).
+  @spec draw(Value.t(), keyword()) :: Value.t()
+  def draw(value, opts \\ [])
+  def draw(%Value{compiled: nil} = value, _opts), do: value
+  def draw(%Value{slots: slots} = value, _opts) when map_size(slots) == 0, do: value
 
-  def draw(%Value{compiled: compiled, context: context} = value) do
+  def draw(%Value{compiled: compiled, context: context} = value, opts) do
+    resolve = if Keyword.get(opts, :resolve) == :literal, do: :literal, else: :css
     # Each slot's held table read through the cell's binding of its roles.
     tables =
       Map.new(value.slots, fn {slot, %{table: table}} ->
@@ -43,13 +48,13 @@ defmodule Macaw.Frame.Value.Draw do
       {:ok, models} ->
         targets = targets(value)
         chosen = Map.new(targets, fn {index, target, _budget} -> {index, target} end)
-        {layers, pipeline, faults} = layers(value, models, tables, chosen)
+        {layers, pipeline, faults} = layers(value, models, tables, chosen, resolve)
         layers = selected(layers, compiled)
-        {frames, more} = frames(value, models, layers)
+        {frames, more} = frames(value, models, layers, resolve)
         root = Element.group(frames, attrs: %{class: "mw-frame-scene"})
 
         {drawing, unrendered} =
-          case Render.to_string(root, :svg, []) do
+          case Render.to_string(root, :svg, resolve: resolve) do
             {:ok, svg} ->
               {%{
                  scene: root,
@@ -61,7 +66,8 @@ defmodule Macaw.Frame.Value.Draw do
                  targets: targets,
                  targets_for: targets_for(value),
                  looks: looks(compiled, value.drawing),
-                 canvases: canvases(value.drawing, models, layers, context)
+                 canvases: canvases(value.drawing, models, layers, context),
+                 backdrop: backdrop(models, layers)
                }
                |> with_items(value.drawing), []}
 
@@ -303,6 +309,58 @@ defmodule Macaw.Frame.Value.Draw do
   defp unit(n) when is_number(n), do: n
   defp unit(_other), do: 0
 
+  # The backdrop of a drawing with a canvas (spec/10 §2.6, §8): its tile layers' images,
+  # SVG beneath every other layer, placed at their plots; their attribution's texts are the
+  # text layer's, over the data. `nil` with no canvas or no tile layer.
+  defp backdrop(models, layers) do
+    tiles = for %{kind: "tiles", target: :svg, group: %Element{}} = l <- layers, do: l
+
+    if tiles != [] and Enum.any?(layers, &(&1.target != :svg)) do
+      placed =
+        for %{frame: name, group: group} <- tiles,
+            model = Map.fetch!(models, name),
+            [x, y | _] = model.box do
+          Element.group([without_texts(group)],
+            transform: Transform.translate(x + model.margin.left, y + model.margin.top)
+          )
+        end
+
+      attribution =
+        for %{frame: name, group: group} <- tiles,
+            kept = texts(group),
+            kept != nil,
+            model = Map.fetch!(models, name),
+            [x, y | _] = model.box do
+          Element.group([kept],
+            transform: Transform.translate(x + model.margin.left, y + model.margin.top)
+          )
+        end
+
+      svg =
+        case Render.to_string(Element.group(placed), :svg, []) do
+          {:ok, svg} -> svg
+          {:error, _faults} -> ""
+        end
+
+      text =
+        case attribution do
+          [] ->
+            nil
+
+          kept ->
+            with {:ok, written} <- Render.to_string(Element.group(kept), :svg, []), do: written
+        end
+
+      %{svg: svg, text: text}
+    end
+  end
+
+  defp without_texts(%Element{children: children} = node),
+    do: %{
+      node
+      | children: for(%Element{type: type} = c <- children, type != :text, do: without_texts(c))
+    }
+
   # A canvas drawing's hit index (spec/10 §7.3) as keyed pieces, built from the scenes its
   # canvases draw: what the tooltip reads where no element carries an item.
   defp with_items(%{canvases: [_ | _] = canvases} = drawing, held) do
@@ -349,7 +407,13 @@ defmodule Macaw.Frame.Value.Draw do
 
   defp texts(_node), do: nil
 
-  defp layers(%Value{compiled: compiled, context: context} = value, models, tables, chosen) do
+  defp layers(
+         %Value{compiled: compiled, context: context} = value,
+         models,
+         tables,
+         chosen,
+         resolve
+       ) do
     # A layer reading no slot (a basemap's tiles, assets never data, spec/05 §6.4) draws
     # beside the delivered ones over no rows.
     delivered = Enum.filter(compiled.layers, &(Map.has_key?(tables, &1.slot) or &1.slot == nil))
@@ -392,7 +456,7 @@ defmodule Macaw.Frame.Value.Draw do
               {:ok, table} ->
                 target = Map.get(chosen, layer.index, :svg)
 
-                case drawn(value, layer, table, Map.fetch!(models, layer.frame), target) do
+                case drawn(value, layer, table, Map.fetch!(models, layer.frame), target, resolve) do
                   {:ok, entry} -> {entry, faults}
                   {:error, found} -> {nil, faults ++ found}
                 end
@@ -411,7 +475,14 @@ defmodule Macaw.Frame.Value.Draw do
 
   # A layer on a canvas is drawn in `:literal` resolution, its theme's colors as literals,
   # since a canvas reads no stylesheet (spec/10 §4.4).
-  defp drawn(%Value{compiled: compiled, context: context} = value, layer, table, model, target) do
+  defp drawn(
+         %Value{compiled: compiled, context: context} = value,
+         layer,
+         table,
+         model,
+         target,
+         resolve
+       ) do
     slot = Map.get(value.slots, layer.slot)
 
     opts = [
@@ -423,7 +494,7 @@ defmodule Macaw.Frame.Value.Draw do
       schema: slot && slot.schema,
       served: slot && slot.delivery.served,
       resolution: context.ratio,
-      mode: if(target == :svg, do: :css, else: :literal)
+      mode: if(target == :svg, do: resolve, else: :literal)
     ]
 
     with {:ok, checked} <- Layer.checked(layer.node, opts),
@@ -601,7 +672,7 @@ defmodule Macaw.Frame.Value.Draw do
   defp at(layer, path), do: [:layers, layer.index | path]
 
   # Each frame's furniture around its layers, placed at its box in the component.
-  defp frames(%Value{compiled: compiled, context: context}, models, layers) do
+  defp frames(%Value{compiled: compiled, context: context}, models, layers, resolve) do
     labels = Map.get(compiled.design, :labels) || []
 
     models
@@ -609,8 +680,14 @@ defmodule Macaw.Frame.Value.Draw do
     |> Enum.map_reduce([], fn {name, model}, faults ->
       mine = for l <- layers, l.frame == name, do: l
 
+      # With a layer on a canvas, a tile layer is the backdrop beneath it (spec/10 §2.6, §8),
+      # drawn apart from the SVG over the canvases.
+      layered? = Enum.any?(layers, &(&1.target != :svg))
+
       groups =
-        for %{group: %Element{} = group, order: order, target: :svg} <- mine, do: {group, order}
+        for %{group: %Element{} = group, order: order, target: :svg} = l <- mine,
+            not (layered? and l.kind == "tiles"),
+            do: {group, order}
 
       panels =
         Enum.reduce(mine, %{}, fn
@@ -624,7 +701,7 @@ defmodule Macaw.Frame.Value.Draw do
       opts = [
         panels: panels,
         theme: compiled.theme,
-        mode: :css,
+        mode: resolve,
         styles: Map.get(compiled.design, :styles) || %{},
         labels: Enum.filter(labels, &(Map.get(&1, :frame) in [nil, name])),
         schemas: context.schemas,

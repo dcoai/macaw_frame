@@ -61,6 +61,10 @@
   display: block;
 }
 
+.mw-frame-backdrop {
+  pointer-events: none;
+}
+
 .mw-frame-text {
   pointer-events: none;
 }

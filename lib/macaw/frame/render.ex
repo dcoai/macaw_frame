@@ -151,6 +151,7 @@ defmodule Macaw.Frame.Render do
             escape(description(assigns, value, summary, opts)),
             "</p>",
             items(value, live?),
+            backdrop(value.drawing, w, h),
             Enum.with_index(canvases, &canvas(&1, &2, value, context, module)),
             "<svg",
             attrs([
@@ -164,7 +165,7 @@ defmodule Macaw.Frame.Render do
             ">",
             svg,
             "</svg>",
-            text_layers(canvases, w, h),
+            text_layers(canvases ++ attribution(value.drawing), w, h),
             "</div>",
             close,
             "</div>"
@@ -260,6 +261,30 @@ defmodule Macaw.Frame.Render do
 
   # The text layer (spec/10 §2.6): the texts of every binary canvas, SVG over the rest,
   # hidden from assistive technology and transparent to the pointer.
+  # The backdrop (spec/10 §2.6, §8): the tile layers' images beneath every other layer.
+  defp backdrop(%{backdrop: %{svg: svg}}, w, h) do
+    [
+      "<svg",
+      attrs([
+        {"xmlns", @svg_ns},
+        {"class", "mw-frame-svg mw-frame-layer mw-frame-pass mw-frame-backdrop"},
+        {"aria-hidden", "true"},
+        {"viewBox", "0 0 #{number(w)} #{number(h)}"},
+        {"width", number(w)},
+        {"height", number(h)}
+      ]),
+      ">",
+      svg,
+      "</svg>"
+    ]
+  end
+
+  defp backdrop(_drawing, _w, _h), do: []
+
+  # The tiles' attribution, text over the data in the text layer.
+  defp attribution(%{backdrop: %{text: text}}) when is_binary(text), do: [%{text: text}]
+  defp attribution(_drawing), do: []
+
   defp text_layers(canvases, w, h) do
     case for(%{text: text} when is_binary(text) <- canvases, do: text) do
       [] ->
@@ -289,14 +314,21 @@ defmodule Macaw.Frame.Render do
   # for a drawing made with canvases (spec/10 §10.1), and what a test reads a whole
   # drawing by.
   @spec svg(map()) :: iodata()
-  def svg(%{svg: svg, canvases: [_ | _] = canvases}) do
-    drawn =
-      for %{scene: scene} <- canvases do
-        case Macaw.Draw.Render.render(scene, :svg, resolve: :literal) do
-          {:ok, written} -> written
-          {:error, _faults} -> []
-        end
+  def svg(%{svg: svg, canvases: [_ | _] = canvases} = drawing) do
+    backdrop =
+      case Map.get(drawing, :backdrop) do
+        %{svg: tiles} -> [tiles]
+        _none -> []
       end
+
+    drawn =
+      backdrop ++
+        for %{scene: scene} <- canvases do
+          case Macaw.Draw.Render.render(scene, :svg, resolve: :literal) do
+            {:ok, written} -> written
+            {:error, _faults} -> []
+          end
+        end
 
     IO.iodata_to_binary(splice(svg, drawn))
   end

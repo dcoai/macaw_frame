@@ -94,7 +94,7 @@ defmodule Macaw.Frame.Layers.Tiles do
 
     url =
       case Map.get(tiles, :url) do
-        %Macaw.Layers.Url{} -> []
+        %Macaw.Layers.Url{} = url -> unfilled(Macaw.Layers.Url.text(url), path ++ [:url])
         _other -> [{path ++ [:url], {:type, :url}}]
       end
 
@@ -108,6 +108,22 @@ defmodule Macaw.Frame.Layers.Tiles do
   end
 
   def validate(_layer, _context), do: []
+
+  # A placeholder the tiles cannot fill (spec/10 §8): anything but `{z}`, `{x}`, `{y}` and
+  # `{s}` in an `https:` template; a `data:` template is an image as it is.
+  defp unfilled("data:" <> _image, _path), do: []
+
+  defp unfilled(text, path) do
+    case for(
+           [_, name] <- Regex.scan(~r/\{([^}]*)\}/, text),
+           name not in ~w(z x y s),
+           uniq: true,
+           do: name
+         ) do
+      [] -> []
+      missing -> [{path, {:placeholders, missing}}]
+    end
+  end
 
   @impl true
   def summary(_layer, _table, _model), do: %Summary{auxiliary: true}

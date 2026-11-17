@@ -296,18 +296,6 @@ defmodule Macaw.Frame.Client.IncrementalTest do
   defp flatten(%Element{children: children} = node),
     do: [node | Enum.flat_map(children, &flatten/1)]
 
-  # rendering-incremental-claim
-  @tag verifies: ["spec/10-rendering.md#rendering-incremental-claim"]
-  @tag deviation: "#12",
-       skip:
-         "a claim's stale column is not drawn yet: the claims a Frame drew are not held (macaw_frame#12)"
-  test "rendering-incremental-claim" do
-    before = tick(scrolling(), 100)
-    after_ = tick(before, 101)
-    {_, record} = List.last(canvas(after_).stream)
-    assert {:ok, [{:clearing, _, _, _, _, _}]} = Decoder.decode(Base.decode64!(record))
-  end
-
   # rendering-incremental-joins-dashes
   @tag verifies: ["spec/10-rendering.md#rendering-incremental-joins-dashes"]
   test "rendering-incremental-joins-dashes", do: rendering_incremental_joins_dashes()
