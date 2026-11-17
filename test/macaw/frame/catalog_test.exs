@@ -645,18 +645,6 @@ defmodule Macaw.Frame.CatalogTest do
           uniq: true,
           do: f.name
 
-    # The kit renames bound fields to tokens `mwbound<i>`, numbered over every slot's
-    # bound fields in order, and compares the markup with the tokens spelled back. Past
-    # ten fields, `mwbound10` sorts before `mwbound2` as text, so the pairs a drawn item's
-    # value lists by field name (spec/01 §5.3) come out in another order with the fields
-    # unchanged: a diagram binding more than ten fields (a class diagram's, an ER
-    # diagram's, spec/13 §7.3) reads as ignoring its binding when it does not.
-    tokened =
-      for f <- Fixtures.catalog(),
-          f.bindings |> Map.values() |> Enum.flat_map(&Map.values/1) |> Enum.uniq() |> length() >
-            10,
-          do: f.name
-
     findings =
       Macaw.Component.Conformance.check(Macaw.Frame,
         fixtures: Fixtures.catalog_kit(),
@@ -664,7 +652,7 @@ defmodule Macaw.Frame.CatalogTest do
       )
       |> Enum.reject(fn
         {:bindings, {{name, _, _}, {:ignores_binding, _slot}}} ->
-          name in many or name in tokened
+          name in many
 
         # A color read through a continuous scale (a heatmap's cells, a rose by value, a
         # map layer's sequential fill) is a data color whose meaning no glyph, dash, pattern,

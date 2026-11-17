@@ -943,6 +943,7 @@ A change sends only what it touched (visualize spec/09 §1.4, spec/10 §19.3, D-
 - **What it answers:** the drawing's token and, in drawing order, every binary canvas's pieces (`binary/2`) and every incremental canvas's records (§4.9), raw. A key is its canvas's prefix, `"c<i>/"` (`i` the canvas's place among the drawing's canvases), then the segment's own key, a record's its sequence; a key over 255 bytes is the prefix, `#` and the SHA-256 of the whole key in hex. A value with no drawing answers `{"none", []}`, and a drawing with no binary canvas its token and no segment.
 - **A segment's token** is the token of the drawing it last changed in: a segment whose key and bytes the drawing before carried keeps its token, so the runtime sends nothing for it, and a key's bytes under one token are always the same.
 - **The runtime chooses the carrier:** in `:live` the canvas's element holds no stream, only `data-mw-segments`, its prefix, and the runtime renders the cell's stream element, each segment Base64 in markup on the first drawing after a mount and while no channel is joined, and a binary frame of raw bytes on a live update. Every other mode draws no canvas (§10.1). Every other part of the drawing (the hit index, the summary, the canvas size, the text layer, the crosshair's arrays) is its own assign; the keyboard's points are never written, the server answering one at a time (11 §5, visualize D-278), so a part a change did not touch is not sent (visualize D-205).
+- **A socketless render carries the drawing whole** (macaw_component spec/02 §7.6): the first render of a live page, drawn on SVG (§10.1), holds `segments/1`'s answer in one hidden stream element for its instance, `<div data-mw-stream="<instance>" data-mw-token="<token>" hidden>`, an `<i data-k="<key>" data-t="<token>" data-c="<base64>">` per segment in drawing order, its bytes padded standard Base64, so the page is complete before a socket joins; a drawing with no binary canvas carries the element and no segment. A live render carries none, the runtime's to render, and neutral and print carry no token, so none either. The component kit's `:contained` check holds the two together.
 
 ```test:rendering-segments-output
 for every target, the segments' texts put together are the target's output byte for byte, for generated scenes
@@ -954,6 +955,10 @@ a node with an identity is keyed by it, a group by its path, any other node by i
 
 ```test:rendering-segments-cache
 the segments with a cache equal the segments without one; a node equal to the last drawing's reuses its text and an unequal one under the same key is written again
+```
+
+```test:rendering-segments-socketless
+a socketless render carries segments/1's drawing in one hidden stream element for its instance, under its token, a segment's key, token and Base64 bytes per entry in drawing order; a live, neutral or print render carries none
 ```
 
 ```test:rendering-segments-raw

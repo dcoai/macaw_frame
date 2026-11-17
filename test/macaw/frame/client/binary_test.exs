@@ -333,6 +333,37 @@ defmodule Macaw.Frame.Client.BinaryTest do
     assert Enum.any?(records, &match?({:path, _}, &1))
   end
 
+  # rendering-segments-socketless
+  @tag verifies: ["spec/10-rendering.md#rendering-segments-socketless"]
+  test "a socketless render carries segments/1's drawing in one hidden stream element for its instance, under its token, a segment's key, token and Base64 bytes per entry in drawing order; a live, neutral or print render carries none" do
+    layer = %{kind: "line", data: "s", channels: %{"x" => "x", "y" => "y"}, render: :binary}
+    design = Macaw.Frame.Test.A11y.line_design(%{layers: [layer]})
+    value = Macaw.Frame.Test.A11y.value(design, %{"s" => Macaw.Frame.Test.A11y.line_rows()})
+    {token, segments} = Macaw.Frame.segments(value)
+    assert [_ | _] = segments
+    instance = value.context.instance
+
+    html = Macaw.Frame.Test.A11y.render(value, mode: :socketless)
+    tree = LazyHTML.from_fragment(html)
+    [stream] = tree |> LazyHTML.query(~s(div[data-mw-stream="#{instance}"])) |> Enum.to_list()
+    assert LazyHTML.attribute(stream, "data-mw-token") == [token]
+    assert LazyHTML.attribute(stream, "hidden") == [""]
+
+    carried =
+      for entry <- stream |> LazyHTML.query("i") |> Enum.to_list() do
+        [k] = LazyHTML.attribute(entry, "data-k")
+        [t] = LazyHTML.attribute(entry, "data-t")
+        [c] = LazyHTML.attribute(entry, "data-c")
+        {k, t, Base.decode64!(c)}
+      end
+
+    assert carried == Enum.map(segments, fn {k, t, b} -> {k, t, IO.iodata_to_binary(b)} end)
+
+    for mode <- [:live, :neutral, :print] do
+      refute Macaw.Frame.Test.A11y.render(value, mode: mode) =~ ~s(data-mw-stream="#{instance}")
+    end
+  end
+
   defp flatten(%Element{children: children} = node),
     do: [node | Enum.flat_map(children, &flatten/1)]
 

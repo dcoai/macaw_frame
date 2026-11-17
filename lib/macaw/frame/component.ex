@@ -141,9 +141,8 @@ defmodule Macaw.Frame.Component do
       def request(value, _request), do: {%{"error" => "no_value"}, value}
 
       # The drawing's binary segments for the runtime (spec/10 §6): the contract's optional
-      # `segments/1` once macaw_component declares it (macaw_component#71), its `@impl` then.
-      @doc "The drawing's binary segments, raw (`Macaw.Frame.Value.segments/1`)."
-      @spec segments(term()) :: {String.t(), [{String.t(), String.t(), binary()}]}
+      # `segments/1` (macaw_component spec/02 §7.6, macaw_component#71).
+      @impl Macaw.Component
       def segments(value), do: Macaw.Frame.Value.segments(value)
 
       @impl Macaw.Component

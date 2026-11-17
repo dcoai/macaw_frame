@@ -63,7 +63,10 @@ defmodule Macaw.Frame.Render do
   `segments/1` hands the runtime (spec/10 §6, macaw_live spec/05 §9); then the SVG layer,
   then the text layer, a binary canvas's texts as SVG (the stream carries none, §4.6),
   every layer `aria-hidden`. A drawing made with canvases rendered outside live mode is
-  one `<svg>` again, its canvases' layers written as SVG beneath the rest (`svg/1`).
+  one `<svg>` again, its canvases' layers written as SVG beneath the rest (`svg/1`). A
+  `:socketless` render, the first render of a live page, carries the drawing `segments/1`
+  answers in its hidden stream element (macaw_component spec/02 §7.6), so the runtime
+  has every segment before a socket joins.
 
   **Drawn states** (§4.3) are `Macaw.Frame.Drawn`'s: the higher of the assigned state and
   the value's own; its notice a banner before a held drawing, in the drawing's place with
@@ -76,6 +79,7 @@ defmodule Macaw.Frame.Render do
   """
 
   alias Macaw.Component.{Client, Context, Mode}
+  alias Macaw.Draw.Render.Segments
   alias Macaw.Frame.{Drawn, Keyboard, Summary, Value}
 
   @svg_ns "http://www.w3.org/2000/svg"
@@ -219,8 +223,47 @@ defmodule Macaw.Frame.Render do
           [notice, Summary.description(%{summary | name: title}, desc_id)]
       end
 
-    {:safe, ["<div", attrs(root), ">", body, tables(value, context, title), "</div>"]}
+    {:safe,
+     [
+       "<div",
+       attrs(root),
+       ">",
+       body,
+       tables(value, context, title),
+       carried(value, context),
+       "</div>"
+     ]}
   end
+
+  # The drawing a socketless render carries (macaw_component spec/02 §7.6, spec/10 §6):
+  # the first render of a live page holds the drawing `segments/1` answers whole, so the
+  # page is complete before a socket joins: one hidden stream element for the instance,
+  # under the drawing's token, an `<i>` per segment in drawing order, its bytes Base64.
+  # A live render carries none (the runtime renders the cell's), and neutral and print
+  # carry no token, so none either.
+  defp carried(value, %Context{mode: :socketless, instance: instance}) do
+    {token, segments} = Value.segments(value)
+
+    [
+      "<div",
+      attrs([{"data-mw-stream", instance}, {"data-mw-token", token}, {"hidden", true}]),
+      ">",
+      for {key, t, bytes} <- segments do
+        [
+          "<i",
+          attrs([
+            {"data-k", key},
+            {"data-t", t},
+            {"data-c", Segments.to_base64(IO.iodata_to_binary(bytes))}
+          ]),
+          "></i>"
+        ]
+      end,
+      "</div>"
+    ]
+  end
+
+  defp carried(_value, _context), do: []
 
   # A canvas layer (spec/10 §2.6, §6, §7.9): the hook's element, the frame's size, holding
   # its `<canvas>` sized by its own attributes. A commands canvas holds its stream, the

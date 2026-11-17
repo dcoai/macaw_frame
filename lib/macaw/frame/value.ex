@@ -619,8 +619,9 @@ defmodule Macaw.Frame.Value do
   stream. A value with no drawing answers `{"none", []}`; a drawing on SVG or the canvas
   commands alone, its token and no segment.
 
-  This is the optional `segments/1` callback macaw_component is adding to its contract
-  (macaw_component#71); the Frame module exports it.
+  It is the Frame module's `@impl` of macaw_component's optional `segments/1` callback
+  (macaw_component spec/02 §7.6), and a socketless render carries the same drawing in its
+  stream element (`Macaw.Frame.Render`).
   """
   @spec segments(t()) :: {String.t(), [{String.t(), String.t(), binary()}]}
   def segments(value), do: Macaw.Frame.Value.Segments.of(value)

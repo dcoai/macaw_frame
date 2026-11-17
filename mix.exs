@@ -55,7 +55,13 @@ defmodule Macaw.Frame.MixProject do
         ref: "963f478f2167640ef9eea90781e1898729ac3ade",
         override: true
       },
-      {:macaw_component, "~> 0.12.0"},
+      # git until macaw_component releases the `segments/1` callback (macaw_component#71,
+      # spec/02 §7.6) and the order-independent binding check (#73); Hex ~> then. Pinned to
+      # its main by commit; CI fetches it with the job's token like macaw_data, and
+      # macaw_component's job token allowlist names this project.
+      {:macaw_component,
+       git: "git@gitlab.conet.yarina.org:dco-tek/macaw/macaw_component.git",
+       ref: "1890c990a1d79970fd9cf5eb2b2296a82a4e2227"},
       {:stream_data, "~> 1.1", only: :test},
       # The component kit reads renders as HTML with it (macaw_component spec/04 §1).
       {:lazy_html, "~> 0.1", only: :test},
