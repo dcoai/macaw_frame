@@ -506,6 +506,12 @@ defmodule Macaw.Frame.LayerTest do
     assert {[:layers, 0, :tooltip, :event], {:reserved, :event, "zoom"}} in faults(
              design(reserved)
            )
+
+    # The regression (seed 263571, macaw_frame#85): a tooltip spelled with strings raised
+    # when no loaded module had named one of its keys as an atom yet, so it failed by the
+    # order the tests ran in. Its keys are looked up in a table of literals.
+    refute File.read!("lib/macaw/frame/layer/tooltip.ex") =~ "to_existing_atom"
+    assert Tooltip.group(%{"show" => false}) == %{"data-tooltip-show" => "false"}
   end
 
   # -- spec/02's layer hints, drawn by the kinds ------------------------------------------------

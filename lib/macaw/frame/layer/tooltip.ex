@@ -272,10 +272,22 @@ defmodule Macaw.Frame.Layer.Tooltip do
 
   defp names(_fields, _schema), do: %{}
 
+  # A tooltip's keys by spelling, and the atom each is accepted as. The atoms are written
+  # here, so they exist whatever else is loaded: an existing-atom conversion raised on a
+  # key no loaded module had named yet, and which had depended on the order the tests ran
+  # in (macaw_frame#85).
+  @keys %{
+    "template" => :template,
+    "event" => :event,
+    "context_event" => :context_event,
+    "fields" => :fields,
+    "show" => :show
+  }
+
   defp get(map, key) do
     case Map.fetch(map, key) do
       {:ok, value} -> value
-      :error -> Map.get(map, String.to_existing_atom(key))
+      :error -> Map.get(map, Map.fetch!(@keys, key))
     end
   end
 
