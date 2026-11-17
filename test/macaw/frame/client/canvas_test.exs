@@ -310,7 +310,6 @@ defmodule Macaw.Frame.Client.CanvasTest do
 
   defp rendering_targets_agree do
     alias Macaw.Frame.Test.CanvasReplay
-    alias Macaw.Frame.Client.CanvasAgreeTest.Helpers
 
     path =
       Path.from_commands([{:M, 0, 0}, {:L, 4, 0}, {:C, 5, 1, 6, 2, 7, 3}, {:Q, 8, 4, 9, 5}, :Z])
@@ -363,7 +362,7 @@ defmodule Macaw.Frame.Client.CanvasTest do
     commands = CanvasReplay.geometric(CanvasReplay.draws(:canvas, scene))
     binary = CanvasReplay.draws(:binary, scene)
     assert length(commands) > 100
-    assert Helpers.same?(commands, binary)
+    assert agree?(commands, binary)
 
     # The regression (seeds 28 and 780286, macaw_frame#85): a path that opens with no move,
     # closes, then arcs to where it opened. It opens at the origin on every target, so the
@@ -382,7 +381,7 @@ defmodule Macaw.Frame.Client.CanvasTest do
     assert [{:moveTo, [0, 0]}, {:lineTo, [1000.0, 1000.0]}, {:closePath, []}, {:ellipse, _}] =
              Canvas.path_data(opened.path)
 
-    assert Helpers.same?(
+    assert agree?(
              CanvasReplay.geometric(CanvasReplay.draws(:canvas, opened)),
              CanvasReplay.draws(:binary, opened)
            )
@@ -390,7 +389,7 @@ defmodule Macaw.Frame.Client.CanvasTest do
     assert File.read!("priv/static/macaw_frame/decoder.js") =~ "ctx.moveTo(0, 0);"
 
     check all(scene <- Generators.scene(), max_runs: 200) do
-      assert Helpers.same?(
+      assert agree?(
                CanvasReplay.geometric(CanvasReplay.draws(:canvas, scene)),
                CanvasReplay.draws(:binary, scene)
              )
@@ -602,13 +601,10 @@ defmodule Macaw.Frame.Client.CanvasTest do
       assert {:error, ^svg} = Render.render(scene, :canvas, format: :commands)
     end
   end
-end
 
-defmodule Macaw.Frame.Client.CanvasAgreeTest.Helpers do
-  @moduledoc false
   # Draws compared field by field: the box within half a unit (f32 and an ellipse's cubic
   # arcs hold it so), every other number within the f32 the binary stream writes it in.
-  def same?(a, b) do
+  defp agree?(a, b) do
     length(a) == length(b) and
       Enum.all?(Enum.zip(a, b), fn {x, y} ->
         Map.keys(x) == Map.keys(y) and close?(x.box, y.box) and
