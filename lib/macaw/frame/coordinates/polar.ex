@@ -37,7 +37,7 @@ defmodule Macaw.Frame.Coordinates.Polar do
 
   @margin %{top: 20, right: 20, bottom: 30, left: 40}
   @x ~w(x x0 x1)
-  @y ~w(y y0 y1 median inner_lo inner_hi outer_lo outer_hi)
+  @y ~w(y y0 y1 median inner_lo inner_hi outer_lo outer_hi q1 q3 lo hi open high low close)
   @turn 2 * :math.pi()
   @inverting [Scale.Linear, Scale.Time, Scale.Log, Scale.Power, Scale.Symlog]
 

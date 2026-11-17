@@ -204,8 +204,15 @@ defmodule Macaw.Frame.Layer do
     renames = Map.get(layer, "scales") || %{}
     name = Atom.to_string(kind.name())
 
+    given = Map.get(layer, "channels") || %{}
+
     for %Channel{name: channel} <- kind.channels(), into: %{} do
-      case model.channel_scale(channel, name, node) do
+      read_as =
+        if channel in ["lo", "hi", "dimension"],
+          do: Channel.read_as(name, channel, given),
+          else: channel
+
+      case model.channel_scale(read_as, name, node) do
         :pixels -> {channel, :pixels}
         family -> {channel, Map.get(renames, family, family)}
       end

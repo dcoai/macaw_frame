@@ -58,7 +58,7 @@ defmodule Macaw.Frame.Coordinates.Layout do
     "treemap" => Treemap
   }
   @graphs ["sankey", "chord", "force"]
-  @positions ~w(x x0 x1 y y0 y1 median inner_lo inner_hi outer_lo outer_hi inner outer angle start end)
+  @positions ~w(x x0 x1 y y0 y1 median inner_lo inner_hi outer_lo outer_hi inner outer angle start end q1 q3 lo hi open high low close)
   @position_scales ~w(x y angle r)
   @kinds %{
     "tree" => "tree diagram",

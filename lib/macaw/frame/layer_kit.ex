@@ -67,7 +67,8 @@ defmodule Macaw.Frame.LayerKit do
 
   @parts [:fill, :stroke, :marker, :font, :text, :curve]
   @targets [:svg, :canvas, :binary]
-  @first_cut %{
+  # Each kind's budget class (spec/04 §1.10, §5.1): the first cut's and the second's.
+  @classes %{
     "line" => :continuous,
     "area" => :continuous,
     "percentile_band" => :continuous,
@@ -83,7 +84,14 @@ defmodule Macaw.Frame.LayerKit do
     "path" => :row,
     "text" => :row,
     "choose" => :row,
-    "tiles" => :none
+    "tiles" => :none,
+    "box" => :bars,
+    "violin" => :continuous,
+    "candle" => :candles,
+    "interval" => :row,
+    "segment" => :row,
+    "polyline" => :row,
+    "flow" => :row
   }
   @row_reads [{Table, :get, 2}, {Table, :row, 2}, {Table, :rows, 1}]
   @decodes [{Table, :column, 2}]
@@ -418,7 +426,7 @@ defmodule Macaw.Frame.LayerKit do
 
   defp run(:budget, setup) do
     kind = setup.kind
-    class = Map.get(@first_cut, setup.name)
+    class = Map.get(@classes, setup.name)
 
     Enum.flat_map(setup.fixtures, fn fixture ->
       where = where(fixture, :default)

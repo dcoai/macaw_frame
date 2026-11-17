@@ -35,7 +35,7 @@ defmodule Macaw.Frame.Coordinates.Cartesian do
 
   @margin %{top: 20, right: 20, bottom: 30, left: 40}
   @x ~w(x x0 x1)
-  @y ~w(y y0 y1 median inner_lo inner_hi outer_lo outer_hi)
+  @y ~w(y y0 y1 median inner_lo inner_hi outer_lo outer_hi q1 q3 lo hi open high low close)
   @inverting [Scale.Linear, Scale.Time, Scale.Log, Scale.Power, Scale.Symlog]
 
   @impl true
@@ -87,8 +87,9 @@ defmodule Macaw.Frame.Coordinates.Cartesian do
   def table("value", kind, _frame) when kind in ["rose", :rose], do: "r"
   def table("value", kind, _frame) when kind in ["rect", :rect], do: "color"
 
-  def table("value", kind, frame) when kind in ["symbol", "circle", :symbol, :circle],
-    do: declared(frame, "size")
+  def table("value", kind, frame)
+      when kind in ["symbol", "circle", "flow", :symbol, :circle, :flow],
+      do: declared(frame, "size")
 
   def table("series", _kind, _frame), do: "color"
   def table(_channel, _kind, _frame), do: :pixels

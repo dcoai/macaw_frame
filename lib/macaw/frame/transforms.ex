@@ -11,6 +11,8 @@ defmodule Macaw.Frame.Transforms do
   | `chord`, `sankey`, `force` | `Chord`, `Sankey`, `Force` (with `prepare/3`) | `[:frame]` |
   | `contour`, `density_2d`, `hexbin`, `delaunay`, `voronoi` | `Contour`, `Density`, `Hexbin`, `Delaunay`, `Voronoi` | `[:frame]` |
   | `projection` | `Projection` | `[:projection]` |
+  | `parallel`, `funnel` (the second cut's charts, §5.1) | `Parallel`, `Funnel` | `[:frame]` |
+  | `point_cluster` (the second cut's marker clustering, §5.3) | `PointCluster` | `[:frame, :projection]` |
 
   Every step reads and answers a `Macaw.Data.Table`; its options are declared `Option`s;
   the columns it adds are strings; a `path` column is `:term` holding
@@ -48,7 +50,10 @@ defmodule Macaw.Frame.Transforms do
       __MODULE__.Hexbin,
       __MODULE__.Delaunay,
       __MODULE__.Voronoi,
-      __MODULE__.Projection
+      __MODULE__.Projection,
+      __MODULE__.Parallel,
+      __MODULE__.Funnel,
+      __MODULE__.PointCluster
     ]
   end
 

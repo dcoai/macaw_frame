@@ -293,7 +293,12 @@ defmodule Macaw.Frame.Document.Compile do
         channels: channels,
         scales:
           Map.new(channels, fn {channel, _reading} ->
-            {channel, channel_scale(model_module, channel, kind, frame_node, renames)}
+            read_as =
+              if channel in ["lo", "hi", "dimension"],
+                do: Macaw.Frame.Layer.Channel.read_as(kind, channel, channels),
+                else: channel
+
+            {channel, channel_scale(model_module, read_as, kind, frame_node, renames)}
           end),
         slot: slot(Map.get(layer, :data)),
         steps: steps(Map.get(layer, :data)),

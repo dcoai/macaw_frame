@@ -105,12 +105,18 @@ defmodule Macaw.Frame.Document.Validator.Frames do
     # checks already report at its path or under it (`Validator.settled/1`). The models
     # are handed on, so a facet resolves its inner model in the Frame module's registry.
     modeled =
-      for {at, reason} <-
-            module.validate(frame, %{path: path, design: ctx.design, registry: ctx.models}),
+      for {at, reason} <- module.validate(frame, model_context(path, ctx)),
           do: {at, {:__model__, reason}}
 
     foreign ++ required ++ modeled
   end
+
+  # What a model validates in: the frame's path, the design and, where the Frame passes
+  # one, the models' registry, so a facet resolves its inner model without building one.
+  defp model_context(path, %{models: models} = ctx) when is_map(models),
+    do: %{path: path, design: ctx.design, registry: models}
+
+  defp model_context(path, ctx), do: %{path: path, design: ctx.design}
 
   # -- adopted scales (§4.3) ----------------------------------------------------------------
 

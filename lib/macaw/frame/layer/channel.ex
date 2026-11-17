@@ -359,4 +359,47 @@ defmodule Macaw.Frame.Layer.Channel do
 
   defp spell(name) when is_atom(name), do: Atom.to_string(name)
   defp spell(name), do: name
+
+  @doc """
+  The name a model's channel table (`c:Macaw.Frame.Coordinates.channel_scale/3`, spec/03
+  §2.2) reads a layer's channel by: the channel's own, except two of the second cut's
+  (spec/04 §5.1). A `polyline`'s `dimension` is its position along `x` and reads as `x`
+  does. An `interval` given `y` and no `x` draws across, so its `lo` and `hi` are
+  positions along `x` and read as `x0` and `x1` do. `channels` are the layer's given
+  channels, a map or their names.
+
+      iex> Macaw.Frame.Layer.Channel.read_as("interval", "lo", %{"y" => {:field, "k"}})
+      "x0"
+      iex> Macaw.Frame.Layer.Channel.read_as("interval", "lo", %{"x" => {:field, "k"}})
+      "lo"
+      iex> Macaw.Frame.Layer.Channel.read_as("polyline", "dimension", %{})
+      "x"
+  """
+  @spec read_as(term(), term(), term()) :: term()
+  def read_as(kind, channel, channels)
+
+  def read_as(_kind, channel, _channels) when channel not in ["lo", "hi", "dimension"],
+    do: channel
+
+  def read_as(kind, "dimension", _channels) when kind in ["polyline", :polyline], do: "x"
+
+  def read_as(kind, channel, channels) when channel in ["lo", "hi"] do
+    names = channel_names(channels)
+
+    if spelled(kind) == "interval" and "y" in names and "x" not in names,
+      do: if(channel == "lo", do: "x0", else: "x1"),
+      else: channel
+  end
+
+  def read_as(_kind, channel, _channels), do: channel
+
+  defp channel_names(channels) when is_map(channels),
+    do: for({name, _reading} <- channels, do: spelled(name))
+
+  defp channel_names(channels) when is_list(channels), do: Enum.map(channels, &spelled/1)
+  defp channel_names(_channels), do: []
+
+  defp spelled(name) when is_binary(name), do: name
+  defp spelled(name) when is_atom(name), do: Atom.to_string(name)
+  defp spelled(_name), do: nil
 end

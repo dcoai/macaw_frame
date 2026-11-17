@@ -266,10 +266,18 @@ defmodule Macaw.Frame.Scales do
     renames = layer |> Map.get(:scales, %{}) |> map_or_empty() |> Names.keys()
     kind = Map.get(layer, :kind)
 
+    given = layer |> Map.get(:channels, %{}) |> map_or_empty()
+
     channels =
-      for {channel, reading} <- layer |> Map.get(:channels, %{}) |> map_or_empty() do
+      for {channel, reading} <- given do
         channel = Names.name(channel)
-        {family(module.channel_scale(channel, kind, frame), renames), layer, channel, reading}
+
+        read_as =
+          if channel in ["lo", "hi", "dimension"],
+            do: Macaw.Frame.Layer.Channel.read_as(kind, channel, given),
+            else: channel
+
+        {family(module.channel_scale(read_as, kind, frame), renames), layer, channel, reading}
       end
 
     colors =

@@ -7,8 +7,9 @@ defmodule Macaw.Frame.Layer.Budget do
 
   | Class | Kinds | Rows at width `w` |
   |---|---|---|
-  | `:continuous` | `line`, `area`, `percentile_band` | `4 × w`: M4's lossless bound |
-  | `:bars` | `rect`, `band`, `rose` | `ceil(w / 2)`: a bar per two pixels |
+  | `:continuous` | `line`, `area`, `percentile_band`, `violin` | `4 × w`: M4's lossless bound |
+  | `:bars` | `rect`, `band`, `rose`, `box` | `ceil(w / 2)`: a bar per two pixels |
+  | `:candles` | `candle` | `ceil(w / 3)`: a candle per three pixels, its body and the gap beside it |
   | `:row` | every other kind that reads rows | `w` |
   | `:none` | `tiles` | `nil`: reads no rows |
 
@@ -27,24 +28,25 @@ defmodule Macaw.Frame.Layer.Budget do
   @passing ["filter", "sort", "window", "lttb", "m4", "projection"]
   @triangulating ["delaunay", "voronoi"]
 
-  @type class :: :continuous | :bars | :row | :none
+  @type class :: :continuous | :bars | :candles | :row | :none
 
   @doc """
   The rows a kind of `class` needs at width `w` (§1.10).
 
       iex> alias Macaw.Frame.Layer.Budget
-      iex> {Budget.hint(:continuous, 640), Budget.hint(:bars, 641), Budget.hint(:row, 640)}
-      {2560, 321, 640}
+      iex> {Budget.hint(:continuous, 640), Budget.hint(:bars, 641), Budget.hint(:candles, 640), Budget.hint(:row, 640)}
+      {2560, 321, 214, 640}
       iex> Budget.hint(:none, 640)
       nil
   """
   @spec hint(class(), term()) :: pos_integer() | nil
   def hint(:none, _w), do: nil
   def hint(class, w) when is_number(w) and w >= 0, do: max(rows(class, ceil(w)), 1)
-  def hint(class, _w) when class in [:continuous, :bars, :row], do: 1
+  def hint(class, _w) when class in [:continuous, :bars, :candles, :row], do: 1
 
   defp rows(:continuous, w), do: 4 * w
   defp rows(:bars, w), do: div(w + 1, 2)
+  defp rows(:candles, w), do: div(w + 2, 3)
   defp rows(:row, w), do: w
 
   @doc "The rows a layer through a triangulating step asks for at most: 2,000."

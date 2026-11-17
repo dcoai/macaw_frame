@@ -38,7 +38,7 @@ defmodule Macaw.Frame.Coordinates.Geographic do
   alias Macaw.Layers.Names
 
   @margin %{top: 0, right: 0, bottom: 0, left: 0}
-  @positions ~w(x x0 x1 y y0 y1 median inner_lo inner_hi outer_lo outer_hi inner outer)
+  @positions ~w(x x0 x1 y y0 y1 median inner_lo inner_hi outer_lo outer_hi inner outer q1 q3 lo hi open high low close)
   @position_scales ~w(x y angle r)
 
   @impl true
