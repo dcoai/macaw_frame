@@ -51,6 +51,14 @@
   left: 0;
 }
 
+.mw-frame-canvas {
+  display: block;
+}
+
+.mw-frame-text {
+  pointer-events: none;
+}
+
 .mw-frame-flow {
   position: relative;
   display: block;
@@ -135,4 +143,80 @@
   display: inline-block;
   vertical-align: middle;
   overflow: visible;
+}
+
+/* -- the hooks' overlays (spec/10 §7) -- */
+
+/* FrameCrosshair (§7.4): the rule and the markers, whose fill is currentColor. */
+.mw-frame-crosshair {
+  color: var(--mw-axis, #666666);
+}
+
+.mw-frame-crosshair-plot {
+  pointer-events: none;
+}
+
+.mw-frame-crosshair-rule {
+  stroke: currentColor;
+  stroke-width: 1px;
+}
+
+.mw-frame-crosshair-marker {
+  pointer-events: none;
+}
+
+/* FrameTooltip's hover outline (§7.3) and FrameKeyboard's focus marker (§7.12): their
+   stroke is currentColor under the data-mw-hover and data-mw-focused attributes. */
+.mw-frame-outline {
+  color: var(--mw-text, #333333);
+}
+
+.mw-frame-focus {
+  color: var(--mw-text, #333333);
+}
+
+.mw-frame-focus-marker {
+  pointer-events: none;
+}
+
+/* FrameBrush (§7.5): the capture area and the band. */
+.mw-frame-brush {
+  pointer-events: all;
+}
+
+.mw-frame-brush-capture {
+  fill: transparent;
+  cursor: crosshair;
+}
+
+.mw-frame-brush-selection {
+  fill: var(--mw-axis, #666666);
+  fill-opacity: 0.2;
+  stroke: var(--mw-axis, #666666);
+  stroke-width: 1px;
+  pointer-events: none;
+}
+
+/* FrameZoom (§7.6): the cursor over a zoomable drawing and while it is dragged. */
+.mw-frame-zoomable {
+  cursor: grab;
+}
+
+.mw-frame-zooming {
+  cursor: grabbing;
+}
+
+/* FrameMotion (§7.8): the exits' overlay. */
+.mw-frame-motion {
+  top: 0;
+  left: 0;
+}
+
+/* FrameLegend (§7.7): an entry toggleable, and one whose series is hidden. */
+.mw-legend-item[data-mw-series] {
+  cursor: pointer;
+}
+
+.mw-legend-item-hidden {
+  opacity: 0.35;
 }

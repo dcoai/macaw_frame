@@ -514,7 +514,7 @@ defmodule Macaw.Frame.ComponentTest do
       ])
 
     assert counts == %{{Compile, :derive, 1} => 0, {Compile, :run, 3} => 0}
-    refute moved.drawing.svg == value.drawing.svg
+    refute Macaw.Frame.Render.svg(moved.drawing) == Macaw.Frame.Render.svg(value.drawing)
 
     {counts, selected} =
       Trace.count(fn -> Value.bound(value, "selection", %{"t" => @t0}) end, [

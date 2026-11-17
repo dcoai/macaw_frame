@@ -373,10 +373,15 @@ defmodule Macaw.Frame.Events do
   @doc """
   The items a drawing's scene carries (§5.3), as `write/3` wrote them, in drawing order:
   each `%{item, frame, layer, identity, value}`, its identity and value as the wire
-  carries them (a time as its UTC ISO 8601 spelling).
+  carries them (a time as its UTC ISO 8601 spelling). A drawing's canvases are drawn
+  beneath its SVG (spec/10 §2.6), so their items come first.
   """
   @spec items(map() | nil) :: [item()]
-  def items(%{scene: %Element{} = scene}), do: scene |> collect(%{}, []) |> Enum.reverse()
+  def items(%{scene: %Element{} = scene} = drawing) do
+    canvases = for %{scene: %Element{} = canvas} <- Map.get(drawing, :canvases) || [], do: canvas
+    Enum.reduce(canvases ++ [scene], [], &collect(&1, %{}, &2)) |> Enum.reverse()
+  end
+
   def items(_drawing), do: []
 
   defp collect(%Element{attrs: attrs, children: children}, at, acc) do

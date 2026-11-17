@@ -24,7 +24,7 @@ defmodule Macaw.Frame.PerfGridTest do
   @wire 200_000
 
   defp move(rows, cols) do
-    {value, now} = Grid.before(rows, cols)
+    {value, now} = Grid.before(rows, cols, render: :svg)
     {value, now, Grid.declarations(value)}
   end
 

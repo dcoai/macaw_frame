@@ -304,10 +304,99 @@ defmodule Macaw.Frame.Client.CanvasTest do
     assert {:fill, []} in hatched
   end
 
+  # rendering-targets-agree
+  @tag verifies: ["spec/10-rendering.md#rendering-targets-agree"]
+  test "rendering-targets-agree", do: rendering_targets_agree()
+
+  defp rendering_targets_agree do
+    alias Macaw.Frame.Test.CanvasReplay
+    alias Macaw.Frame.Client.CanvasAgreeTest.Helpers
+
+    path =
+      Path.from_commands([{:M, 0, 0}, {:L, 4, 0}, {:C, 5, 1, 6, 2, 7, 3}, {:Q, 8, 4, 9, 5}, :Z])
+
+    styles = [
+      %{fill: "#f00"},
+      %{stroke: "#00f", stroke_width: 3, stroke_linecap: :round, stroke_linejoin: :bevel},
+      %{stroke: "#000", stroke_dasharray: "3 1", stroke_dashoffset: 2},
+      %{fill: "#0f0", fill_opacity: 0.5, stroke: "#000", stroke_opacity: 0.25},
+      %{fill: "#0f0", opacity: 0.5, blend: :multiply},
+      %{fill: "#0f0", effect: :shadow, effect_radius: 4},
+      %{fill: "#0f0", effect: :blur},
+      %{fill: :none, stroke: :current_color, stroke_width: 2, vector_effect: :non_scaling_stroke}
+    ]
+
+    leaves =
+      for style <- styles,
+          node <- [
+            Element.rect(1, 2, 3, 4, style),
+            Element.circle(5, 5, 2, style),
+            Element.ellipse(5, 5, 3, 2, style),
+            Element.line(0, 0, 9, 9, style),
+            Element.polyline([{0, 0}, {3, 4}, {6, 0}], style),
+            Element.polygon([{0, 0}, {3, 4}, {6, 0}], style),
+            Element.path(path, style)
+          ],
+          do: node
+
+    scene =
+      Element.group(
+        [
+          Element.group(leaves,
+            style: %{fill: "#333", stroke: "#999"},
+            transform: Transform.translate(2, 3)
+          ),
+          Element.group([Element.group(Enum.take(leaves, 7), style: %{opacity: 0.5})],
+            style: %{stroke_width: 2}
+          ),
+          Element.clip(
+            Element.rect(0, 0, 9, 9, %{fill: "#123"}),
+            Element.circle(4, 4, 3),
+            :inside
+          ),
+          Element.text("not on the stream", 0, 0),
+          Element.image("/a.png", 0, 0, 1, 1)
+        ],
+        transform: %Transform{operations: [{:scale, 2, 2}, {:rotate, 10}]}
+      )
+
+    commands = CanvasReplay.geometric(CanvasReplay.draws(:canvas, scene))
+    binary = CanvasReplay.draws(:binary, scene)
+    assert length(commands) > 100
+    assert Helpers.same?(commands, binary)
+
+    check all(scene <- Generators.scene(), max_runs: 200) do
+      assert Helpers.same?(
+               CanvasReplay.geometric(CanvasReplay.draws(:canvas, scene)),
+               CanvasReplay.draws(:binary, scene)
+             )
+    end
+  end
+
   test "every renderer answers faults for a scene it cannot write, on the canvas too" do
     check all({scene, _expected} <- Generators.malformed_scene(), max_runs: 50) do
       {:error, svg} = Render.render(scene, :svg, [])
       assert {:error, ^svg} = Render.render(scene, :canvas, format: :commands)
     end
   end
+end
+
+defmodule Macaw.Frame.Client.CanvasAgreeTest.Helpers do
+  @moduledoc false
+  # Draws compared in everything but the box, which f32 and an ellipse's cubic arcs hold
+  # within half a unit.
+  def same?(a, b) do
+    length(a) == length(b) and
+      Enum.all?(Enum.zip(a, b), fn {x, y} ->
+        Map.delete(x, :box) == Map.delete(y, :box) and close?(x.box, y.box)
+      end)
+  end
+
+  defp close?(nil, nil), do: true
+
+  defp close?(a, b) when is_list(a) and is_list(b),
+    do:
+      Enum.all?(Enum.zip(a, b), fn {p, q} -> abs(p - q) <= 0.5 + 1.0e-3 * max(abs(p), abs(q)) end)
+
+  defp close?(_a, _b), do: false
 end

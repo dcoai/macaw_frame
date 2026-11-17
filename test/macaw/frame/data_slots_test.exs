@@ -80,7 +80,7 @@ defmodule Macaw.Frame.DataSlotsTest do
     assert Columns.read(one.slots["series"].table, "cpu") == Enum.map(0..9, & &1)
     assert Columns.read(two.slots["series"].table, "mem") == Enum.map(0..9, &(&1 * 3))
     assert one.faults == [] and two.faults == []
-    refute one.drawing.svg == two.drawing.svg
+    refute Macaw.Frame.Render.svg(one.drawing) == Macaw.Frame.Render.svg(two.drawing)
   end
 
   defp frame(kind, scales), do: %{kind: kind, scales: scales}

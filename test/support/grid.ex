@@ -166,9 +166,18 @@ defmodule Macaw.Frame.Test.Grid do
     context
   end
 
-  @doc "The board's settings: its design."
-  @spec settings(pos_integer(), pos_integer()) :: map()
-  def settings(rows, cols), do: %{"design" => design(rows, cols)}
+  @doc """
+  The board's settings: its design, its cells' layer drawn on `render` when one is given
+  (`:svg`, `:canvas`, `:binary`, spec/10 §2.7), else on the target its budget picks.
+  """
+  @spec settings(pos_integer(), pos_integer(), atom() | nil) :: map()
+  def settings(rows, cols, render \\ nil)
+  def settings(rows, cols, nil), do: %{"design" => design(rows, cols)}
+
+  def settings(rows, cols, render) do
+    design = update_in(design(rows, cols), [:layers, Access.at(0)], &Map.put(&1, :render, render))
+    %{"design" => design}
+  end
 
   @doc """
   The Frame holding the position before the move: initialized and given the first
@@ -178,10 +187,12 @@ defmodule Macaw.Frame.Test.Grid do
   @spec before(pos_integer(), pos_integer(), keyword()) :: {Value.t(), Delivery.t()}
   def before(rows, cols, opts \\ []) do
     {before, now} = move(rows, cols)
+    # `render:` is the cells' layer's target (`settings/3`); every other option the context's.
+    {render, opts} = Keyword.pop(opts, :render)
 
     value =
       rows
-      |> settings(cols)
+      |> settings(cols, render)
       |> Macaw.Frame.init(context(rows, cols, opts))
       |> Value.delivery("cells", before)
 

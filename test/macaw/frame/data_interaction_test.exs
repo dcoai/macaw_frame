@@ -320,7 +320,7 @@ defmodule Macaw.Frame.DataInteractionTest do
     moved = Page.set_state(page, "limit", 12)
     after_ = moved.values["r"]
     assert after_.faults == []
-    refute after_.drawing.svg == before.drawing.svg
+    refute Macaw.Frame.Render.svg(after_.drawing) == Macaw.Frame.Render.svg(before.drawing)
     assert after_.compiled.values["threshold"] == 12
     assert moved.fetches == page.fetches
   end

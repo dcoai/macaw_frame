@@ -52,9 +52,16 @@ defmodule Macaw.Frame.Render do
   the token (`data-mw-token`, on the root and on the image the visual check set reads it
   from); `:neutral` and `:print` write none of them, no hook element, no event wire and no
   token, so the SVG alone is drawn, in the context's theme and size, with its accessible
-  root and its table. **Every layer is SVG in every mode in this step** (spec/10 §2.6):
-  a frame whose layers are all SVG is one `<svg>` and has no layer container; the canvas
-  layers and the choice of target are proposal #12's.
+  root and its table. **The layers** (spec/10 §2.6, §2.7): each layer's target is
+  `Macaw.Frame.Render.Target`'s, chosen at compile; a frame whose layers are all SVG,
+  every frame outside live mode among them, is one `<svg>` and has no layer container. A
+  live frame with a layer on a canvas is the container `<div class="mw-frame-layers">`,
+  named and described as the root is (its description a visually hidden paragraph), its
+  canvases first, each the hook's element holding its `<canvas>` and its stream
+  (`<i data-c="…" data-seq="…">` in a hidden `<div data-mw-stream>`), then the SVG layer,
+  then the text layer, a binary canvas's texts as SVG (the stream carries none, §4.6),
+  every layer `aria-hidden`. A drawing made with canvases rendered outside live mode is
+  one `<svg>` again, its canvases' layers written as SVG beneath the rest (`svg/1`).
 
   **Drawn states** (§4.3) are `Macaw.Frame.Drawn`'s: the higher of the assigned state and
   the value's own; its notice a banner before a held drawing, in the drawing's place with
@@ -70,6 +77,9 @@ defmodule Macaw.Frame.Render do
   alias Macaw.Frame.{Drawn, Keyboard, Summary, Value}
 
   @svg_ns "http://www.w3.org/2000/svg"
+
+  # The hook that replays each canvas target (spec/10 §7.9).
+  @canvas_hooks %{canvas: "FrameCanvas", binary: "FrameBinary", incremental: "FrameIncremental"}
   @stylesheet "priv/static/macaw_frame/frame.css"
 
   @doc "The Frame's static stylesheet in this package, relative to its root (spec/10 §3.6)."
@@ -104,7 +114,51 @@ defmodule Macaw.Frame.Render do
 
     body =
       case value.drawing do
-        %{svg: svg, size: {w, h}} ->
+        %{svg: svg, size: {w, h}, canvases: [_ | _] = canvases} when context.mode == :live ->
+          drawing =
+            [{"class", "mw-frame-drawing"}, {"id", Context.id(context, "drawing")}] ++
+              if(keyboard?,
+                do: Keyboard.attrs(value, title) ++ hook(module, "FrameKeyboard"),
+                else: []
+              )
+
+          container =
+            [{"class", "mw-frame-layers"}] ++
+              Enum.map(Summary.attrs(%{summary | name: title}, desc_id), fn {k, v} ->
+                {Atom.to_string(k), v}
+              end) ++ token
+
+          [
+            notice,
+            "<div",
+            attrs(drawing),
+            "><div",
+            attrs(container),
+            "><p class=\"mw-frame-hidden\" id=\"",
+            desc_id,
+            "\">",
+            escape(description(assigns, value, summary, opts)),
+            "</p>",
+            Enum.with_index(canvases, &canvas(&1, &2, value, context, module)),
+            "<svg",
+            attrs([
+              {"xmlns", @svg_ns},
+              {"class", "mw-frame-svg mw-frame-layer mw-frame-pass"},
+              {"aria-hidden", "true"},
+              {"viewBox", "0 0 #{number(w)} #{number(h)}"},
+              {"width", number(w)},
+              {"height", number(h)}
+            ]),
+            ">",
+            svg,
+            "</svg>",
+            text_layers(canvases, w, h),
+            "</div></div>"
+          ]
+
+        %{svg: _, size: {w, h}} = drawing ->
+          svg = svg(drawing)
+
           image =
             [{"xmlns", @svg_ns}, {"class", "mw-frame-svg"}] ++
               Enum.map(Summary.attrs(%{summary | name: title}, desc_id), fn {k, v} ->
@@ -144,6 +198,97 @@ defmodule Macaw.Frame.Render do
 
     {:safe, ["<div", attrs(root), ">", body, tables(value, context, title), "</div>"]}
   end
+
+  # A canvas layer (spec/10 §2.6, §6, §7.9): the hook's element, the frame's size, holding
+  # its `<canvas>` sized by its own attributes and its stream, the drawing's commands as
+  # the `data-c` of an `<i>` in a hidden `<div data-mw-stream>`. The first canvas is the
+  # container's one in-flow layer; every layer is hidden from assistive technology, the
+  # container being the image.
+  defp canvas(%{target: target, frame: frame} = canvas, i, value, context, module) do
+    {w, h} = value.drawing.size
+    hook = Map.fetch!(@canvas_hooks, target)
+
+    attrs =
+      [
+        {"class", "mw-frame-layer mw-frame-canvas" <> if(i == 0, do: " mw-frame-flow", else: "")},
+        {"id", Context.id(context, "canvas-#{i}")},
+        {"aria-hidden", "true"},
+        {"data-mw-width", number(w)},
+        {"data-mw-height", number(h)},
+        {"data-mw-plot", frame}
+      ] ++
+        if(value.token, do: [{"data-mw-token", value.token}], else: []) ++ hook(module, hook)
+
+    [
+      "<div",
+      attrs(attrs),
+      "><canvas",
+      attrs([{"width", number(w)}, {"height", number(h)}]),
+      "></canvas><div data-mw-stream hidden>",
+      stream(canvas),
+      "</div></div>"
+    ]
+  end
+
+  # The stream's entries as the drawing holds them, each `{key, text}`: the render writes
+  # them and computes nothing.
+  defp stream(%{stream: entries}) when is_list(entries) do
+    for {key, text} <- entries,
+        do: ["<i", attrs([{"data-c", text}, {"data-seq", key}]), "></i>"]
+  end
+
+  defp stream(_canvas), do: []
+
+  # The text layer (spec/10 §2.6): the texts of every binary canvas, SVG over the rest,
+  # hidden from assistive technology and transparent to the pointer.
+  defp text_layers(canvases, w, h) do
+    case for(%{text: text} when is_binary(text) <- canvases, do: text) do
+      [] ->
+        []
+
+      texts ->
+        [
+          "<svg",
+          attrs([
+            {"xmlns", @svg_ns},
+            {"class", "mw-frame-svg mw-frame-layer mw-frame-pass mw-frame-text"},
+            {"aria-hidden", "true"},
+            {"viewBox", "0 0 #{number(w)} #{number(h)}"},
+            {"width", number(w)},
+            {"height", number(h)}
+          ]),
+          ">",
+          texts,
+          "</svg>"
+        ]
+    end
+  end
+
+  @doc false
+  # A drawing's whole SVG: the canvases' layers written as SVG, beneath the SVG layers as a
+  # live page stacks them, then the SVG it holds. What a render outside live mode writes
+  # for a drawing made with canvases (spec/10 §10.1), and what a test reads a whole
+  # drawing by.
+  @spec svg(map()) :: iodata()
+  def svg(%{svg: svg, canvases: [_ | _] = canvases}) do
+    drawn =
+      for %{scene: scene} <- canvases do
+        case Macaw.Draw.Render.render(scene, :svg, resolve: :literal) do
+          {:ok, written} -> written
+          {:error, _faults} -> []
+        end
+      end
+
+    IO.iodata_to_binary(splice(svg, drawn))
+  end
+
+  def svg(%{svg: svg}), do: svg
+
+  # The canvases' layers go first inside the drawing's scene group.
+  defp splice("<g class=\"mw-frame-scene\">" <> rest, drawn),
+    do: ["<g class=\"mw-frame-scene\">", drawn, rest]
+
+  defp splice(svg, drawn), do: [drawn, svg]
 
   defp client(%{declarations: %Macaw.Component.Declarations{} = declarations}, context, true),
     do: Client.attributes(declarations, context)

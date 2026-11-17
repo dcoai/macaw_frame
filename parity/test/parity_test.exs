@@ -6,8 +6,11 @@ defmodule Macaw.Frame.ParityTest do
   # sides (`Macaw.Frame.Test.Work.gate/2`, macaw_data's Elixir path), and the Frame's
   # count is at most visualize's plus 0.5 % beside its named allowances (spec/12 §7,
   # macaw_frame#64): the Macaw-model work visualize's step does not do, each counted here
-  # the same way. The target is SVG on both sides; the canvas targets are macaw_frame's
-  # proposal #12.
+  # the same way. visualize's side is SVG; the Frame's draws each layer on the target it
+  # chooses at compile (spec/10 §2.7), so a live line over its budget ticks on the binary
+  # canvas against visualize's SVG. The grid's wire bytes are compared on SVG, the cells'
+  # layer drawn with `render: :svg`: visualize's component diffs SVG markup, and a canvas
+  # move's bytes are held by spec/10 §6's diff bound (rendering-segments-diff).
   use ExUnit.Case, async: true
 
   alias Macaw.Component
@@ -254,7 +257,8 @@ defmodule Macaw.Frame.ParityTest do
 
   # visualize's bytes are its component's LiveView diff, JSON as the socket carries it.
   # macaw_frame's are its keyed render's (`Grid.wire/2`): the Frame's render is one
-  # markup, and its keyed comprehension is `Macaw.Draw.Render.Segments`, proposal #12.
+  # markup, and its keyed comprehension is `Macaw.Draw.Render.Segments`. The cells'
+  # layer is on SVG, the target this step compares (the header above).
   # The allowance (spec/12 §7): the token, on the root and the image (spec/01 §4.4), whose
   # change re-sends both tags whole as `wire/2` keys them, and the item attributes the
   # contract writes for identity-addressed events and cues (spec/10 §7), left out of both
@@ -262,7 +266,7 @@ defmodule Macaw.Frame.ParityTest do
   @contract ~r/ data-mw-(token|identity|value|cue)="[^"]*"/
 
   defp grid_wire do
-    {value, now} = Grid.before(50, 50)
+    {value, now} = Grid.before(50, 50, render: :svg)
     declarations = Grid.declarations(value)
     first = Grid.render(value, declarations)
     {_moved, markup} = Grid.moved(value, now, declarations)

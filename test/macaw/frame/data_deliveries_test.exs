@@ -83,7 +83,7 @@ defmodule Macaw.Frame.DataDeliveriesTest do
       finals =
         for order <- permutations(Map.keys(deliveries)) do
           value = Enum.reduce(order, start, &Value.delivery(&2, &1, deliveries[&1]))
-          {value.drawing.svg, value.token}
+          {Macaw.Frame.Render.svg(value.drawing), value.token}
         end
 
       assert length(Enum.uniq(finals)) == 1
@@ -203,8 +203,8 @@ defmodule Macaw.Frame.DataDeliveriesTest do
         Delivery.new!(rows, served: [complete_until: at(600)])
       )
 
-    refute plain.drawing.svg =~ "stroke-dasharray"
-    assert claimed.drawing.svg =~ "stroke-dasharray"
+    refute Macaw.Frame.Render.svg(plain.drawing) =~ "stroke-dasharray"
+    assert Macaw.Frame.Render.svg(claimed.drawing) =~ "stroke-dasharray"
 
     # Rows already reduced by M4 at the layer's width (500 columns) are drawn as handed.
     dense = for i <- 0..2999, do: %{"t" => at(i), "v" => rem(i * 37, 101)}
@@ -217,20 +217,21 @@ defmodule Macaw.Frame.DataDeliveriesTest do
         Delivery.new!(dense, served: [reduced_with: {"m4", 500}])
       )
 
-    assert points(reduced.drawing.svg) < 2100
-    assert points(handed.drawing.svg) >= 3000
+    assert points(Macaw.Frame.Render.svg(reduced.drawing)) < 2100
+    assert points(Macaw.Frame.Render.svg(handed.drawing)) >= 3000
 
     # stale and capped change no pixel.
     for served <- [[stale: true], [capped: true], [reduced_by: :source]] do
       again = Value.delivery(plain, "s", Delivery.new!(rows, served: served))
-      assert again.drawing.svg == plain.drawing.svg
+      assert Macaw.Frame.Render.svg(again.drawing) == Macaw.Frame.Render.svg(plain.drawing)
     end
   end
 
   # -- §4.4 ---------------------------------------------------------------------------------
 
   # The breaks a line draws: its path's moves past the first.
-  defp breaks(value), do: (value.drawing.svg |> String.split("M") |> length()) - 2
+  defp breaks(value),
+    do: (Macaw.Frame.Render.svg(value.drawing) |> String.split("M") |> length()) - 2
 
   # data-gaps-rule
   @tag verifies: ["spec/05-data-and-state.md#data-gaps-rule"]

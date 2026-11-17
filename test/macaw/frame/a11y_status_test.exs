@@ -39,7 +39,9 @@ defmodule Macaw.Frame.A11yStatusTest do
 
     value = A11y.value(design, %{"s" => zones()})
     assert value.faults == []
-    for path <- all(value.drawing.svg, ".mw-layer-symbol path"), do: attr(path, "d")
+
+    for path <- all(Macaw.Frame.Render.svg(value.drawing), ".mw-layer-symbol path"),
+        do: attr(path, "d")
   end
 
   # -- §8.1 -------------------------------------------------------------------------------
@@ -75,7 +77,7 @@ defmodule Macaw.Frame.A11yStatusTest do
     assert value.faults == []
 
     dashes =
-      for path <- all(value.drawing.svg, ".mw-layer-line path"),
+      for path <- all(Macaw.Frame.Render.svg(value.drawing), ".mw-layer-line path"),
           do: {attr(path, "data-series"), attr(path, "stroke-dasharray")}
 
     assert Enum.sort(dashes) == Enum.sort([{"ok", nil}, {"warn", "6 3"}, {"down", "2 3"}])
@@ -125,7 +127,7 @@ defmodule Macaw.Frame.A11yStatusTest do
              value.faults
 
     assert ratio < 3
-    [readable, pale] = all(value.drawing.svg, "rect")
+    [readable, pale] = all(Macaw.Frame.Render.svg(value.drawing), "rect")
     assert attr(readable, "fill") == "#1f4e79"
     assert attr(pale, "fill") =~ "var(--mw-neutral"
     # Each data color carries its cue.
@@ -256,7 +258,7 @@ defmodule Macaw.Frame.A11yStatusTest do
 
       value = A11y.value(design, %{"s" => zones()})
 
-      assert all(value.drawing.svg, ".mw-layer path")
+      assert all(Macaw.Frame.Render.svg(value.drawing), ".mw-layer path")
              |> Enum.map(&attr(&1, "d"))
              |> Enum.uniq()
              |> length() == 3

@@ -16,6 +16,7 @@ defmodule Macaw.Frame.Value.Draw do
   alias Macaw.Frame.Document.Compile
   alias Macaw.Frame.Coordinates.{Facet, Model}
   alias Macaw.Frame.Layer.Budget
+  alias Macaw.Frame.Render.Target
   alias Macaw.Frame.Value
 
   @empty Table.new!([])
@@ -38,7 +39,9 @@ defmodule Macaw.Frame.Value.Draw do
 
     case Compile.realize(compiled, tables, context.size, served) do
       {:ok, models} ->
-        {layers, pipeline, faults} = layers(value, models, tables)
+        targets = targets(value)
+        chosen = Map.new(targets, fn {index, target, _budget} -> {index, target} end)
+        {layers, pipeline, faults} = layers(value, models, tables, chosen)
         layers = selected(layers, compiled)
         {frames, more} = frames(value, models, layers)
         root = Element.group(frames, attrs: %{class: "mw-frame-scene"})
@@ -52,7 +55,10 @@ defmodule Macaw.Frame.Value.Draw do
                  size: context.size,
                  models: models,
                  layers: layers,
-                 capped: Enum.any?(layers, & &1.capped)
+                 capped: Enum.any?(layers, & &1.capped),
+                 targets: targets,
+                 targets_for: targets_for(value),
+                 canvases: canvases(models, layers)
                }, []}
 
             {:error, found} ->
@@ -144,7 +150,99 @@ defmodule Macaw.Frame.Value.Draw do
   defp run_context(model, context, layer),
     do: model.module.context(model) |> Map.put(:schema, Map.get(context.schemas, layer.slot))
 
-  defp layers(%Value{compiled: compiled, context: context} = value, models, tables) do
+  # Each layer's target (spec/10 §2.7), chosen when the frame compiles: a drawing reuses
+  # the targets its held drawing chose under the same document, size, mode and ratio, so a
+  # delivery never chooses again.
+  defp targets(%Value{drawing: %{targets: targets, targets_for: key}} = value)
+       when is_list(targets) do
+    if key == targets_for(value), do: targets, else: Target.targets(value)
+  end
+
+  defp targets(value), do: Target.targets(value)
+
+  defp targets_for(%Value{compiled_for: compiled_for, context: context}),
+    do: {compiled_for, context.size, context.mode, context.ratio, context.bindings}
+
+  # The canvases of a drawing (spec/10 §2.6): one per plot and target, each the layers of
+  # that plot drawn on it in layer order, placed at the plot's origin.
+  defp canvases(models, layers) do
+    for {name, model} <- Enum.sort_by(models, &elem(&1, 0)),
+        target <- [:canvas, :binary, :incremental],
+        mine = for(%{frame: ^name, target: ^target, group: %Element{} = g} <- layers, do: g),
+        mine != [] do
+      [x, y | _] = model.box
+
+      scene =
+        Element.group(mine,
+          attrs: %{class: "mw-frame-plot", "data-frame": name},
+          transform: Transform.translate(x + model.margin.left, y + model.margin.top)
+        )
+
+      %{
+        frame: name,
+        target: target,
+        plot: {model.plot.width, model.plot.height},
+        scene: scene,
+        stream: stream(target, scene),
+        text: text_layer(target, scene)
+      }
+    end
+  end
+
+  # The text layer of a binary canvas (spec/10 §2.6, §4.6): the stream carries no text, so
+  # the canvas's texts are SVG over it, each where the canvas places it, its groups'
+  # transforms and styles kept and every other node left out; `nil` when it has none.
+  defp text_layer(:canvas, _scene), do: nil
+
+  defp text_layer(_target, scene) do
+    case texts(scene) do
+      nil ->
+        nil
+
+      kept ->
+        case Render.to_string(kept, :svg, resolve: :literal) do
+          {:ok, svg} -> svg
+          {:error, _faults} -> nil
+        end
+    end
+  end
+
+  defp texts(%Element{type: :text} = text), do: text
+
+  defp texts(%Element{type: type, children: children} = node) when type in [:group, :root] do
+    case Enum.flat_map(children, &List.wrap(texts(&1))) do
+      [] -> nil
+      kept -> %{node | children: kept}
+    end
+  end
+
+  defp texts(_node), do: nil
+
+  # A canvas's stream, written once when the value draws (spec/10 §6): the canvas
+  # commands' JSON items, which the hook joins with commas and brackets.
+  defp stream(:canvas, scene) do
+    case Render.render(scene, :canvas, format: :json) do
+      {:ok, json} ->
+        json = IO.iodata_to_binary(json)
+        [{"0", binary_part(json, 1, byte_size(json) - 2)}]
+
+      {:error, _faults} ->
+        []
+    end
+  end
+
+  # The binary stream as one Base64 entry (spec/10 §4.2, §6), written by the encoder's
+  # `to_base64/1`, the one place a stream becomes text.
+  defp stream(:binary, scene) do
+    case Render.render(scene, :binary, []) do
+      {:ok, bytes} -> [{"0", Macaw.Draw.Render.Binary.to_base64(IO.iodata_to_binary(bytes))}]
+      {:error, _faults} -> []
+    end
+  end
+
+  defp stream(_target, _scene), do: []
+
+  defp layers(%Value{compiled: compiled, context: context} = value, models, tables, chosen) do
     # A layer reading no slot (a basemap's tiles, assets never data, spec/05 §6.4) draws
     # beside the delivered ones over no rows.
     delivered = Enum.filter(compiled.layers, &(Map.has_key?(tables, &1.slot) or &1.slot == nil))
@@ -185,7 +283,9 @@ defmodule Macaw.Frame.Value.Draw do
           |> Enum.map_reduce([], fn {layer, answer}, faults ->
             case answer do
               {:ok, table} ->
-                case drawn(value, layer, table, Map.fetch!(models, layer.frame)) do
+                target = Map.get(chosen, layer.index, :svg)
+
+                case drawn(value, layer, table, Map.fetch!(models, layer.frame), target) do
                   {:ok, entry} -> {entry, faults}
                   {:error, found} -> {nil, faults ++ found}
                 end
@@ -202,7 +302,9 @@ defmodule Macaw.Frame.Value.Draw do
     end
   end
 
-  defp drawn(%Value{compiled: compiled, context: context} = value, layer, table, model) do
+  # A layer on a canvas is drawn in `:literal` resolution, its theme's colors as literals,
+  # since a canvas reads no stylesheet (spec/10 §4.4).
+  defp drawn(%Value{compiled: compiled, context: context} = value, layer, table, model, target) do
     slot = Map.get(value.slots, layer.slot)
 
     opts = [
@@ -214,7 +316,7 @@ defmodule Macaw.Frame.Value.Draw do
       schema: slot && slot.schema,
       served: slot && slot.delivery.served,
       resolution: context.ratio,
-      mode: :css
+      mode: if(target == :svg, do: :css, else: :literal)
     ]
 
     with {:ok, checked} <- Layer.checked(layer.node, opts),
@@ -232,6 +334,7 @@ defmodule Macaw.Frame.Value.Draw do
          table: table,
          group: group,
          order: layer.module.order(),
+         target: target,
          capped: capped?,
          selected: Selection.column(table, value.selection),
          warnings:
@@ -398,7 +501,9 @@ defmodule Macaw.Frame.Value.Draw do
     |> Enum.sort_by(fn {name, _model} -> name end)
     |> Enum.map_reduce([], fn {name, model}, faults ->
       mine = for l <- layers, l.frame == name, do: l
-      groups = for %{group: %Element{} = group, order: order} <- mine, do: {group, order}
+
+      groups =
+        for %{group: %Element{} = group, order: order, target: :svg} <- mine, do: {group, order}
 
       panels =
         Enum.reduce(mine, %{}, fn

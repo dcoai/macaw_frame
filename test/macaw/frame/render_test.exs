@@ -51,7 +51,8 @@ defmodule Macaw.Frame.RenderTest do
           do: assert(attr(root, attribute) != nil, "#{fixture.name}: #{attribute}")
 
       assert [_drawing] = all(html, ".mw-frame-drawing")
-      assert [image] = all(html, ".mw-frame-drawing > svg[role=img]")
+      # The image is the drawing's svg, or the layer container of a drawing on a canvas.
+      assert [image] = all(html, ".mw-frame-drawing > [role=img]")
       assert attr(image, "aria-label") not in [nil, ""]
       [summary] = all(html, "#" <> attr(image, "aria-describedby"))
       assert LazyHTML.text(summary) != ""
@@ -114,16 +115,15 @@ defmodule Macaw.Frame.RenderTest do
                socketless =~ "data-mw-points"
     end
 
-    # The canvas fixture asks for a canvas: outside live it draws SVG. Every layer is SVG
-    # in live too in this step, until the canvas layers and the target choice land
-    # (proposal #12, spec/10 §2.6–§2.7).
+    # The canvas fixture asks for a canvas: outside live it draws SVG, in live a canvas
+    # (spec/10 §2.6–§2.7).
     canvas = fixture("canvas")
     value = value(canvas)
 
     for mode <- @modes do
       html = render(value, canvas, mode: mode)
       assert html =~ "<svg"
-      refute html =~ "<canvas"
+      assert html =~ "<canvas" == (mode == :live)
     end
   end
 
@@ -463,6 +463,7 @@ defmodule Macaw.Frame.RenderTest do
       fixture.settings["design"]
       |> Map.put(:styles, %{"s" => style})
       |> put_in([:layers, Access.at(0), :style], "s")
+      |> put_in([:layers, Access.at(0), :render], :svg)
     end
 
     fill = styled.(%{transition: %{fill: %{duration: 400}}})

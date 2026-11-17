@@ -34,7 +34,8 @@ defmodule Macaw.Frame.PerfLiveTest do
         assert Table.size(layer.table) > 0
 
         if chart == "point" do
-          assert length(Regex.scan(~r/<circle /, loop.value.drawing.svg)) == 2_000,
+          assert length(Regex.scan(~r/<circle /, Macaw.Frame.Render.svg(loop.value.drawing))) ==
+                   2_000,
                  "point, frame #{frame}: one circle per held row"
         end
 

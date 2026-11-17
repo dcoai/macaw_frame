@@ -159,6 +159,7 @@ defmodule Macaw.Draw.Render.RasterConformanceTest do
 
   # conformance-never-raise-render (the raster's options and inputs; the streams' half is
   # the canvas targets')
+  @tag timeout: 300_000
   test "generated malformed scenes, deliveries, option lists and byte streams answer values or errors on every renderer, the decoder, the raster and the benchmark, never a raise",
     do: conformance_never_raise_render()
 

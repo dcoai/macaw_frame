@@ -14,8 +14,17 @@ defmodule Macaw.Frame.Client.LayersTest do
   test "rendering-layers-svg-only", do: rendering_layers_svg_only()
 
   defp rendering_layers_svg_only do
-    for fixture <- Fixtures.frame(), mode <- [:live, :socketless, :neutral, :print] do
-      value = value(fixture)
+    # Every fixture outside live mode, and in live the fixtures whose layers all chose SVG.
+    svg_only? = fn value ->
+      Enum.all?(Macaw.Frame.Render.Target.targets(value), &match?({_, :svg, _}, &1))
+    end
+
+    assert Enum.any?(Fixtures.frame(), &svg_only?.(value(&1)))
+
+    for fixture <- Fixtures.frame(),
+        mode <- [:live, :socketless, :neutral, :print],
+        value = value(fixture),
+        mode != :live or svg_only?.(value) do
       html = render(value, fixture, mode: mode)
 
       # One svg root, no layer container and no layer of one.
@@ -27,8 +36,10 @@ defmodule Macaw.Frame.Client.LayersTest do
       # the value draws, never cut or written again by the render.
       # The root's own description comes first (spec/11 §3), then the scene.
       [_, inner] = Regex.run(~r/<svg[^>]*><desc id="f1-desc">[^<]*<\/desc>(.*)<\/svg>/s, html)
+      # A drawing made with canvases in live mode writes them as SVG beneath the rest.
       {:ok, written} = Macaw.Draw.Render.to_string(value.drawing.scene, :svg, [])
-      assert inner == IO.iodata_to_binary(written)
+      assert inner == IO.iodata_to_binary(Macaw.Frame.Render.svg(value.drawing))
+      if value.drawing.canvases == [], do: assert(inner == written)
     end
   end
 end

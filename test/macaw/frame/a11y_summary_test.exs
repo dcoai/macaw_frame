@@ -32,7 +32,8 @@ defmodule Macaw.Frame.A11ySummaryTest do
 
     for mode <- [:socketless, :neutral, :print, :live] do
       html = A11y.render(value, mode: mode)
-      [image] = all(html, "svg[role=img]")
+      # Live, the line is on a canvas and its layer container is the image (spec/10 §2.6).
+      [image] = all(html, "[role=img]")
       [desc] = all(html, "#" <> attr(image, "aria-describedby"))
       assert LazyHTML.text(desc) =~ sentences, "#{mode}"
       assert [_table] = all(html, "table.mw-frame-hidden")
@@ -343,7 +344,11 @@ defmodule Macaw.Frame.A11ySummaryTest do
     do: a11y_root_rule()
 
   defp a11y_root_rule do
-    design = A11y.line_design(%{meta: %{name: "Load", description: "Requests a minute"}})
+    # An SVG Frame: its line drawn on SVG in live mode too (spec/10 §2.7).
+    design =
+      A11y.line_design(%{meta: %{name: "Load", description: "Requests a minute"}})
+      |> update_in([:layers], fn layers -> Enum.map(layers, &Map.put(&1, :render, :svg)) end)
+
     value = A11y.value(design, %{"s" => A11y.line_rows()})
     html = A11y.render(value)
 
