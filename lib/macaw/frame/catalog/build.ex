@@ -55,6 +55,18 @@ defmodule Macaw.Frame.Catalog.Build do
   @doc false
   def choose(name, cases), do: Document.choose(name, cases)
 
+  @doc false
+  # A channel map whose readings an enumerated parameter swaps between `x` and `y`: each
+  # key a choice of its own, since a document's channels are a map of readings and a choice
+  # stands for a reading, never for a whole map (spec/02 §2.4). `cases` maps a parameter's
+  # value to its channel map, `:else` the rest; every map names the same channels.
+  def choose_channels(name, %{:else => default} = cases) do
+    Map.new(default, fn {channel, _} ->
+      {channel,
+       choose(name, Map.new(cases, fn {value, map} -> {value, Map.fetch!(map, channel)} end))}
+    end)
+  end
+
   # -- parameters -----------------------------------------------------------------------------
 
   @doc false

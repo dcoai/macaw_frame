@@ -11,11 +11,13 @@ defmodule Macaw.Frame.Summary.Table do
     `<th scope="col">` cells named by field (the field's schema label where its slot has
     one) and a row of cells per row; an absent value is an empty cell, all text escaped.
   - **The columns** of a stacked layer are its series, its position field and its value;
-    of a layout, the fields its inline label reads and the field it is sized by; of a
-    diagram's items (spec/13 §7.3: a layered graph's nodes and edges, a sequence's
-    messages, a Gantt chart's tasks, a timeline's events), the item's own fields among
-    `id`, `source`, `target`, `from`, `to`, `label`, `kind`, `section`, `period`, `t`,
-    `start` and `end`, whether or not the layer is a data layer; of any
+    of a layout, the fields its inline label reads and the field it is sized by; of
+    parallel coordinates, the polyline's `id`, its `dimension` and the reading the
+    `parallel` step placed; of a diagram's items (spec/13 §7.3: a layered graph's nodes
+    and edges, a sequence's messages, a Gantt chart's tasks, a timeline's events), the
+    item's own fields among `id`, `source`, `target`, `from`, `to`, `label`, `kind`,
+    `section`, `period`, `t`, `start` and `end`, whether or not the layer is a data
+    layer; of any
     other layer, the fields its label reads, then its channels' fields in the order
     `series`, `x`, `x0`, `x1`, `y`, `y0`, `y1`, `angle`, `r`, `start`, `end`, `inner`,
     `outer`, `value`, `median`, a channel only when it reads through a scale (or a
@@ -161,6 +163,9 @@ defmodule Macaw.Frame.Summary.Table do
             &is_nil/1
           )
 
+        Layers.step?(entry, "parallel") ->
+          parallel_columns(entry)
+
         entry.value != nil and entry.value.channel == nil ->
           labeled ++ [%{field: entry.value.field, scale: nil}]
 
@@ -171,6 +176,27 @@ defmodule Macaw.Frame.Summary.Table do
     columns
     |> Enum.filter(&present?(entry, &1.field))
     |> Enum.uniq_by(& &1.field)
+  end
+
+  # Parallel coordinates (spec/04 §5.1): a polyline's `value` is the `parallel` step's
+  # pixel, so its rows are said by their `id`, their `dimension` and the reading the step
+  # placed, the second of its `fields` (`"value"` by default), each as it is.
+  defp parallel_columns(entry) do
+    step = Enum.find(entry.steps, &(Layers.op_of(&1) == "parallel"))
+
+    reading =
+      case Map.get(step, "fields") || Map.get(step, :fields) do
+        [_dimension, f] when is_binary(f) -> f
+        _default -> "value"
+      end
+
+    fields = [
+      Layers.channel_field(entry, "id"),
+      Layers.channel_field(entry, "dimension"),
+      reading
+    ]
+
+    for f <- fields, f != nil, do: %{field: f, scale: nil}
   end
 
   defp channel_columns(entry) do

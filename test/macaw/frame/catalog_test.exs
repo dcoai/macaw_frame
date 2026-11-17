@@ -11,8 +11,9 @@ defmodule Macaw.Frame.CatalogTest do
 
   @size {700, 450}
 
-  # The fixtures drawing data colors through a continuous color scale.
-  @continuous ["charts.heatmap", "charts.rose"]
+  # The fixtures drawing data colors through a continuous color scale, or a threshold
+  # scale along a ramp (a choropleth's bands, spec/13 §7.2).
+  @continuous ["charts.heatmap", "charts.rose", "charts.calendar_heatmap", "maps.choropleth"]
 
   defp store do
     {:ok, store} = Catalog.store([])

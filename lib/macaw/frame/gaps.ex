@@ -8,8 +8,10 @@ defmodule Macaw.Frame.Gaps do
   of the `line`, `area` and `percentile_band` kinds, read from the delivery and the slot's
   schema:
 
-  1. **The axis**: the field the layer's `x` reads, when it is the slot's window field. A
-     layer whose `x` is not the window field is not gap-broken.
+  1. **The axis**: the field the layer's `x` reads, when it is the slot's window field; for a
+     line over a `projection` step's pixels (a route), the slot's window field, its value
+     fields the projected longitude and latitude. Any other layer whose `x` is not the
+     window field is not gap-broken.
   2. **Order**: rows in window-field order; a delivery whose window column is already
      non-decreasing is used as it is, otherwise a stable sort permutation of the column.
      The delivery is never rewritten.
@@ -38,6 +40,38 @@ defmodule Macaw.Frame.Gaps do
           gap: tuple() | MapSet.t(non_neg_integer()) | nil,
           window: String.t() | nil
         }
+
+  # The axis a layer is placed by and the value fields it breaks on: the field its `x`
+  # reads and its value channels' fields; or, for a line over a `projection` step's pixels
+  # (a route, spec/04 §5.3, §6), the slot's window field and the projected longitude and
+  # latitude, so a track breaks where its readings are further apart than they continue.
+  defp axis(layer, channels, values, window) do
+    case {Map.get(channels, "x"), projected(layer)} do
+      {{:field, "x"}, [_lon, _lat] = fields} ->
+        {window, fields}
+
+      {{:field, field}, _} ->
+        {field, for(channel <- values, {:field, f} <- [Map.get(channels, channel)], do: f)}
+
+      _none ->
+        nil
+    end
+  end
+
+  # The longitude and latitude a layer's last data step projects, else nil.
+  defp projected(%{"data" => %{steps: steps}}) when is_list(steps) and steps != [],
+    do: projected_step(List.last(steps))
+
+  defp projected(%{"data" => %{"steps" => steps}}) when is_list(steps) and steps != [],
+    do: projected_step(List.last(steps))
+
+  defp projected(_layer), do: nil
+
+  defp projected_step(%{"op" => "projection", "fields" => [lon, lat]})
+       when is_binary(lon) and is_binary(lat),
+       do: [lon, lat]
+
+  defp projected_step(_step), do: nil
 
   @resolutions %{
     "second" => 1,
@@ -68,14 +102,13 @@ defmodule Macaw.Frame.Gaps do
     channels = Map.get(layer, "channels", %{})
 
     with %Schema{} <- schema,
-         {:field, field} <- Map.get(channels, "x"),
          window when window != nil <- Schema.window_field(schema),
+         {field, fields} <- axis(layer, channels, values, window),
          true <- window == field do
       resolution = resolution(context |> Map.get(:served, %{}) |> Map.get(:resolution))
 
       thresholds =
-        for channel <- values,
-            {:field, f} <- [Map.get(channels, channel)],
+        for f <- fields,
             {:ok, c} when is_number(c) <- [Schema.fetch(schema, f, :continuity)],
             do: max(c, resolution)
 
