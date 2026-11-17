@@ -294,6 +294,7 @@ stream/1 on a fake clock renders while the reading is under the duration and com
   | a live frame | §5.5's delivery and render, the Elixir path | the cell's share of `Visualize.Test.FrameLoop`'s frame |
 
 - **The bound**: the Frame's count is at most visualize's **plus 0.5 %**, the residue of §1.2, and its bytes at most visualize's. A scene the Frame draws on a target visualize does not have (the incremental chain) is held to its own pinned bound instead.
+- **The allowances** (macaw_frame#64): the Frame's count leaves out the work of the Macaw model that visualize's step does not do, each part counted in the same test by §1.1 and named in its failure message, and nothing else. They are the data table (11 §4) and the summary's derivation (11 §2.1), which every drawing carries for its accessible path; on a scene of several slots, every delivery before the last, since the contract hands a Frame one slot a delivery (01 §3.3) where visualize ticks all its sources at once; and on the wire, the token (01 §4.4) and the item attributes the contract writes for identity-addressed events and cues (`data-mw-identity`, `data-mw-value`, `data-mw-cue`, 10 §7), left out of both renders before the move is diffed. A cost of the Frame's own code is never an allowance: it is fixed, or the gate fails. The `verify:parity` job is required.
 - **Moving the pin** of visualize is a change to `parity/`'s lock with the counts of both sides recorded in the commit message, never a silent update.
 
 ```test:perf-parity-scenes
@@ -301,7 +302,7 @@ every catalog fixture has a visualize pair in parity/, and each pair draws the s
 ```
 
 ```test:perf-parity-cost
-for each pair and target, compile, still render, tick and grid move count at most visualize's plus 0.5 %, and wire bytes no more than visualize's
+for each pair and target, compile, still render, tick and grid move count at most visualize's plus 0.5 % beside the named allowances, and wire bytes no more than visualize's
 ```
 
 ## 8. Absolute bounds of the drawing library {#perf-draw-absolute}

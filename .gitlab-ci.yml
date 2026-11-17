@@ -122,15 +122,13 @@ test:
 # path and on visualize at the commit parity/mix.exs pins (its lock beside it), both
 # test-only, so the package never depends on visualize. Each pair draws the same picture
 # on the pinned resvg before anything is counted; then compile, still render, tick, the
-# grid's move, its wire bytes and the live frame count at most visualize's plus 0.5 %.
-# visualize is fetched over the job's token, which needs the visualize project's job
-# token allowlist to name this project. The job reports without blocking the pipeline
-# until every count meets visualize's, which today's do not all do (the job's output
-# names each); then the allow_failure line goes, and the gate blocks like every other.
+# grid's move, its wire bytes and the live frame count at most visualize's plus 0.5 %,
+# beside the Macaw-model work §7 names as allowances. visualize is fetched over the job's
+# token, which needs the visualize project's job token allowlist to name this project. The
+# gate is required, as every other is (macaw_frame#64): an unnamed excess fails the job.
 verify:parity:
   extends: [.elixir, .resvg]
   stage: test
-  allow_failure: true
   script:
     - !reference [.resvg, script]
     - git config --global url."https://gitlab-ci-token:${CI_JOB_TOKEN}@gitlab.conet.yarina.org/".insteadOf "git@gitlab.conet.yarina.org:"
