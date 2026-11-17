@@ -12,8 +12,10 @@ defmodule Macaw.Frame.Layer.Read do
       declares that scale, else reads it as pixels. A `:number` field, and a `:time` field
       through a time scale, is read where it lies (`Macaw.Frame.Columns.numbers/2`) and
       mapped by `Macaw.Draw.Scale.apply_column/2` to a **pixel binary** in one pass, no
-      value decoded (macaw_frame#62); any other field is decoded once
-      (`Macaw.Frame.Columns.read/3`);
+      value decoded (macaw_frame#62); a `:category` field held as a dictionary, through a
+      band or a color scale, places or colors each dictionary entry once and writes its
+      codes in one pass, no string decoded a row (macaw_frame#82); any other field is
+      decoded once (`Macaw.Frame.Columns.read/3`);
     * a number is the constant, mapped likewise, for every row;
     * `{:scale, :min}` and `{:scale, :max}` are the low and the high end of the domain of
       the channel's scale (by value where numeric, the first and last member where
@@ -310,15 +312,113 @@ defmodule Macaw.Frame.Layer.Read do
         values(reading, table, count)
 
       {_reading, scale, :color} ->
-        reading |> values(table, count) |> Enum.map(&color(scale, &1))
+        case dictionary(reading, table) do
+          {:ok, pieces} -> Enum.flat_map(pieces, &colored(scale, &1))
+          :error -> reading |> values(table, count) |> Enum.map(&color(scale, &1))
+        end
 
       _other ->
-        case packable(reading, table, scale, offset) do
-          {:ok, name} -> packed(table, name, scale)
+        with :error <- banded(reading, table, scale, channel, offset),
+             {:ok, name} <- packable(reading, table, scale, offset) do
+          packed(table, name, scale)
+        else
+          {:ok, pixels} when is_binary(pixels) -> pixels
           :error -> column(channel, reading, table, scale, served: served, offset: offset)
         end
     end
   end
+
+  # A `:category` field read from its packed dictionary (spec/04 §1.3, spec/12 §3): its
+  # pieces when every chunk holds the column as a dictionary of strings, else `:error`, and
+  # the field reads by value (booleans beside the strings, a list form).
+  defp dictionary(reading, table) do
+    with name when is_binary(name) <- reading_field(reading),
+         found when found != nil <- column_name(table, name),
+         :category <- Macaw.Frame.Columns.type(table, found),
+         [_ | _] = pieces <- Macaw.Frame.Columns.packed(table, found),
+         true <- Enum.all?(pieces, &match?({{:dictionary, _, _, _, nil}, _, _}, &1)) do
+      {:ok, pieces}
+    else
+      _other -> :error
+    end
+  end
+
+  # A `:category` field through a band scale (spec/04 §1.3): each chunk's dictionary entry
+  # placed once, its codes written into a pixel binary in one pass over the code buffer,
+  # never decoded into a list of strings; a missing slot, or an entry the band does not
+  # hold, unplaced (NaN).
+  defp banded(reading, table, %Band{} = scale, channel, nil) do
+    case dictionary(reading, table) do
+      {:ok, pieces} ->
+        {:ok, pieces |> Enum.map(&band_piece(scale, channel, &1)) |> IO.iodata_to_binary()}
+
+      :error ->
+        :error
+    end
+  end
+
+  defp banded(_reading, _table, _scale, _channel, _offset), do: :error
+
+  defp band_piece(scale, channel, {{:dictionary, codes, validity, {offsets, data}, nil}, at, n}) do
+    slots =
+      by_entry(offsets, data, fn entry ->
+        case place(scale, channel, entry) do
+          x when is_number(x) -> <<x::float-little-64>>
+          nil -> @nan
+        end
+      end)
+
+    run = binary_part(codes, at * 4, n * 4)
+
+    case validity do
+      nil -> for <<c::little-32 <- run>>, into: <<>>, do: elem(slots, c)
+      bits -> banded_slots(run, bits, at, slots, [])
+    end
+  end
+
+  # A color channel over a dictionary: each entry's color found once, a row's the color of
+  # its code, `nil` for a missing slot, as `color/2` reads a value.
+  defp colored(scale, {{:dictionary, codes, validity, {offsets, data}, nil}, at, n}) do
+    colors = by_entry(offsets, data, &color(scale, &1))
+    run = binary_part(codes, at * 4, n * 4)
+
+    case validity do
+      nil -> for <<c::little-32 <- run>>, do: elem(colors, c)
+      bits -> colored_slots(run, bits, at, colors)
+    end
+  end
+
+  defp colored_slots(<<c::little-32, rest::binary>>, bits, i, colors) do
+    color = if valid?(bits, i), do: elem(colors, c)
+    [color | colored_slots(rest, bits, i + 1, colors)]
+  end
+
+  defp colored_slots(<<>>, _bits, _i, _colors), do: []
+
+  defp by_entry(offsets, data, fun),
+    do: offsets |> entries(data) |> Enum.map(fun) |> List.to_tuple()
+
+  defp valid?(bits, i),
+    do: Bitwise.band(:binary.at(bits, div(i, 8)), Bitwise.bsl(1, rem(i, 8))) != 0
+
+  # The dictionary's entries from its int32 offsets into its data.
+  defp entries(<<o::signed-little-32, rest::binary>>, data) do
+    case rest do
+      <<next::signed-little-32, _::binary>> ->
+        [binary_part(data, o, next - o) | entries(rest, data)]
+
+      <<>> ->
+        []
+    end
+  end
+
+  defp banded_slots(<<c::little-32, rest::binary>>, bits, i, slots, acc) do
+    slot = if valid?(bits, i), do: elem(slots, c), else: @nan
+
+    banded_slots(rest, bits, i + 1, slots, [acc | slot])
+  end
+
+  defp banded_slots(<<>>, _bits, _i, _slots, acc), do: IO.iodata_to_binary(acc)
 
   # A field read by number from its packed column (spec/04 §1.3): a `:number` column
   # through any scale but a band (whose position is its band's, not `apply/2`'s) or as

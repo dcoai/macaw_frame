@@ -81,7 +81,7 @@ a field whose schema type is not among a channel's types is refused when the sur
 
 ### 1.3 Reading a channel {#layers-read}
 
-A channel's value in a checked layer is one of `{:field, name}`, a number, or `{:scale, :min | :max}` ([02-document.md](02-document.md) gives the written forms). `Macaw.Frame.Layer.Read` reads it for every row at once, **from the packed column**, **never row by row through `Macaw.Data.Table.get/2`** (macaw_data#294). A `:number` field, and a `:time` field through a time scale, is read where it lies (`Macaw.Frame.Columns.numbers/2`, macaw_data spec/01 §1.1.6) and mapped by `Macaw.Draw.Scale.apply_column/2` to a **pixel binary** in one pass, float64 a row and NaN where unplaced, no value decoded (macaw_frame#62); any other field (a category through a band, a color, a raw reading) is decoded once through `Macaw.Frame.Columns.read/3`:
+A channel's value in a checked layer is one of `{:field, name}`, a number, or `{:scale, :min | :max}` ([02-document.md](02-document.md) gives the written forms). `Macaw.Frame.Layer.Read` reads it for every row at once, **from the packed column**, **never row by row through `Macaw.Data.Table.get/2`** (macaw_data#294). A `:number` field, and a `:time` field through a time scale, is read where it lies (`Macaw.Frame.Columns.numbers/2`, macaw_data spec/01 §1.1.6) and mapped by `Macaw.Draw.Scale.apply_column/2` to a **pixel binary** in one pass, float64 a row and NaN where unplaced, no value decoded (macaw_frame#62). A `:category` field held as a dictionary of strings, through a band or a color scale, is read from that dictionary: each chunk's entries placed or colored once, then its codes written in one pass over the code buffer (a band's into a pixel binary, NaN where a slot is missing or unplaced; a color's one color a row, `nil` where missing), no string decoded a row (macaw_frame#82). Any other field (a category in another form, a raw reading) is decoded once through `Macaw.Frame.Columns.read/3`:
 
 - a field reads its column, then maps it through the channel's scale when the frame declares that scale, else reads it as pixels;
 - a number is the constant, mapped likewise, repeated for every row;
@@ -94,6 +94,10 @@ The read is one pass per channel per delivery, cached in the Frame's contained v
 
 ```test:layers-read-rule
 a field, a constant and a scale end each read through the channel's scale; band positions land at centers and edges at starts and ends; an offset reads inside the band; unplaceable readings are masked; reading a channel calls Table.get/2 zero times and is one pass per channel per delivery
+```
+
+```test:layers-read-dictionary
+a category column held as a dictionary reads through a band and a color scale from its dictionary, equal to the read by value with missing slots and across chunks, and decodes no column
 ```
 
 ### 1.4 Common layer keys {#layers-keys}

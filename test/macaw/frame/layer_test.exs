@@ -265,6 +265,87 @@ defmodule Macaw.Frame.LayerTest do
     assert counts[{Table, :packed, 2}] == 2
   end
 
+  # layers-read-dictionary
+  @tag verifies: ["spec/04-layer-kinds.md#layers-read-dictionary"]
+  test "a category column held as a dictionary reads through a band and a color scale from its dictionary, equal to the read by value with missing slots and across chunks, and decodes no column",
+    do: layers_read_dictionary()
+
+  defp layers_read_dictionary do
+    # Two chunks, each its own dictionary; a missing slot and a category outside the domain.
+    {:ok, first} =
+      Table.from(
+        [%{"c" => "a", "v" => 1}, %{"c" => nil, "v" => 2}, %{"c" => "b", "v" => 3}],
+        types: %{"c" => :category}
+      )
+
+    {:ok, second} =
+      Table.from(
+        [%{"c" => "z", "v" => 4}, %{"c" => "b", "v" => 5}, %{"c" => "a", "v" => 6}],
+        types: %{"c" => :category}
+      )
+
+    {:ok, whole} = Table.append(first, second)
+
+    frame = %{
+      kind: "cartesian",
+      margin: %{top: 0, right: 0, bottom: 0, left: 0},
+      scales: %{
+        "x" => %{kind: :band, domain: ["a", "b"]},
+        "y" => %{kind: :linear, domain: [0, 10]},
+        "color" => %{kind: :ordinal, domain: ["a", "b"], range: [:neutral, :good]}
+      }
+    }
+
+    node = %{
+      kind: "rect",
+      channels: %{"x0" => "c", "x1" => "c", "y0" => 0, "y1" => "v", "value" => "c"}
+    }
+
+    {:ok, layer} = Layer.checked(node, kind: Macaw.Frame.Layers.Rect)
+
+    # The whole table, and a run that starts inside the first chunk.
+    for table <- [whole, Table.slice(whole, 1, 4)] do
+      model = realized(frame, node, table)
+      read = Read.pixels(layer, table, model)
+      values = Read.field(table, "c")
+
+      # By value: each edge through the band, each color through the ordinal scale.
+      for name <- ["x0", "x1"] do
+        channel = Channel.new(name, role: :edge, family: "x")
+        assert Read.get(read, name) == Read.column(channel, "c", table, model.scales["x"])
+      end
+
+      colors =
+        Enum.map(values, fn
+          nil ->
+            nil
+
+          v ->
+            case Macaw.Draw.Scale.apply(model.scales["color"], v) do
+              {:error, _faults} -> nil
+              color -> color
+            end
+        end)
+
+      assert Read.get(read, "value") == colors
+      assert Read.placed(Read.get(read, "x0")) == Enum.map(values, &(&1 in ["a", "b"]))
+
+      # Nothing decoded: the category is read from its dictionary, its codes in place.
+      {counts, _read} =
+        Trace.count(fn -> Read.pixels(layer, table, model) end, [
+          {Table, :get, 2},
+          {Table, :rows, 1},
+          {Table, :column, 2},
+          {Table, :packed, 2}
+        ])
+
+      assert counts[{Table, :get, 2}] == 0
+      assert counts[{Table, :rows, 1}] == 0
+      assert counts[{Table, :column, 2}] == 0
+      assert counts[{Table, :packed, 2}] > 0
+    end
+  end
+
   # -- §1.4 keys --------------------------------------------------------------------------------
 
   # layers-keys-rule
