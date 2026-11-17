@@ -62,6 +62,7 @@ defmodule Macaw.Frame.DocumentTest do
       name_map?: 1
     ]
 
+    {:module, Document} = Code.ensure_loaded(Document)
     for {name, arity} <- callbacks, do: assert(function_exported?(Document, name, arity))
 
     assert Document.root() == :design

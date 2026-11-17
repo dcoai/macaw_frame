@@ -149,10 +149,12 @@ defmodule Macaw.Frame.LayerKit do
   @doc false
   defmacro __using__(opts) do
     quote bind_quoted: [opts: opts] do
+      @layer_kit opts
+
       for check <- Macaw.Frame.LayerKit.checks() do
         @tag layer_kit: check
         test "layer kit: #{inspect(Keyword.fetch!(opts, :kind))} passes #{check}" do
-          opts = unquote(opts)
+          opts = @layer_kit
           write? = System.get_env("MACAW_FRAME_GOLDEN_WRITE") == "1"
           opts = Keyword.put_new(opts, :write, write?)
 

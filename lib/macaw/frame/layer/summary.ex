@@ -37,6 +37,97 @@ defmodule Macaw.Frame.Layer.Summary do
         }
 
   @doc """
+  A kind's contribution over its table (§1.11): `word` its chart word (or `nil`), its
+  placed rows those whose `required` channels are all placed, its series by declared names,
+  its extremes over the `value` channel's field per series, its reach per series by `x`.
+  Options: `auxiliary: true` for a kind that annotates; `count: :elements` to count
+  differently is the kind's own.
+  """
+  @spec of(
+          map(),
+          Macaw.Data.Table.t(),
+          Macaw.Frame.Coordinates.Model.t(),
+          String.t() | nil,
+          String.t() | nil,
+          [String.t()],
+          keyword()
+        ) :: t()
+  def of(layer, table, model, word, value, required, opts \\ []) do
+    alias Macaw.Frame.Layer.Read
+
+    read = Read.pixels(layer, table, model)
+    placed = Read.zip(read, required, required) |> Enum.map(&elem(&1, 0))
+
+    series_column =
+      if Read.has?(read, "series"),
+        do: Read.get(read, "series"),
+        else: List.duplicate(nil, read.count)
+
+    kept = MapSet.new(placed)
+    at = List.to_tuple(series_column)
+    series = placed |> Enum.map(&elem(at, &1)) |> Enum.uniq()
+
+    values =
+      case layer |> Map.get("channels", %{}) |> Map.get(value) do
+        {:field, f} ->
+          table
+          |> Read.field(f)
+          |> Enum.with_index()
+          |> Enum.map(fn {v, i} -> if MapSet.member?(kept, i) and is_number(v), do: v end)
+
+        _none ->
+          List.duplicate(nil, read.count)
+      end
+
+    label = measure_label(layer, value)
+    xs = List.to_tuple(Read.get(read, "x"))
+    by_series = Enum.group_by(placed, &elem(at, &1))
+
+    reach =
+      Enum.flat_map(series, fn s ->
+        by_series
+        |> Map.get(s, [])
+        |> Enum.sort_by(fn i -> if i < tuple_size(xs), do: elem(xs, i) || 0, else: 0 end)
+      end)
+
+    %__MODULE__{
+      kind: if(Keyword.get(opts, :auxiliary, false), do: nil, else: word),
+      auxiliary: Keyword.get(opts, :auxiliary, false),
+      series: Enum.map(series, &declared(&1, layer)) |> Enum.reject(&is_nil/1),
+      count: length(placed),
+      extremes: extremes(values, series_column, series, label),
+      reach: if(Keyword.get(opts, :auxiliary, false), do: [], else: reach)
+    }
+  end
+
+  defp measure_label(layer, value) do
+    case layer |> Map.get("channels", %{}) |> Map.get(value) do
+      {:field, f} ->
+        with %Macaw.Data.Schema{} = schema <- layer |> Map.get("context", %{}) |> Map.get(:schema),
+             {:ok, label} <- Macaw.Data.Schema.fetch(schema, f, :label) do
+          label
+        else
+          _none -> f
+        end
+
+      _none ->
+        nil
+    end
+  end
+
+  defp declared(nil, _layer), do: nil
+
+  defp declared(value, layer) do
+    with {:field, f} <- layer |> Map.get("channels", %{}) |> Map.get("series"),
+         %Macaw.Data.Schema{} = schema <- layer |> Map.get("context", %{}) |> Map.get(:schema),
+         {:ok, name} <- Macaw.Layers.Names.fetch(Macaw.Data.Schema.value_names(schema, f), value) do
+      name
+    else
+      _none -> value
+    end
+  end
+
+  @doc """
   The frame's kind word decided across its layers' contributions and its model (§1.11): a
   geographic frame is a map; any needle makes a gauge; a layout names its layout;
   otherwise the first non-auxiliary layer's word.
