@@ -57,8 +57,10 @@ defmodule Macaw.Frame.Render do
   every frame outside live mode among them, is one `<svg>` and has no layer container. A
   live frame with a layer on a canvas is the container `<div class="mw-frame-layers">`,
   named and described as the root is (its description a visually hidden paragraph), its
-  canvases first, each the hook's element holding its `<canvas>` and its stream
-  (`<i data-c="…" data-seq="…">` in a hidden `<div data-mw-stream>`), then the SVG layer,
+  canvases first, each the hook's element holding its `<canvas>`: a commands canvas its
+  stream (`<i data-c="…" data-k="…">` in a hidden `<div data-mw-stream>`), a binary or
+  incremental canvas the prefix of its segments (`data-mw-segments`), whose raw bytes
+  `segments/1` hands the runtime (spec/10 §6, macaw_live spec/05 §9); then the SVG layer,
   then the text layer, a binary canvas's texts as SVG (the stream carries none, §4.6),
   every layer `aria-hidden`. A drawing made with canvases rendered outside live mode is
   one `<svg>` again, its canvases' layers written as SVG beneath the rest (`svg/1`).
@@ -221,10 +223,13 @@ defmodule Macaw.Frame.Render do
   end
 
   # A canvas layer (spec/10 §2.6, §6, §7.9): the hook's element, the frame's size, holding
-  # its `<canvas>` sized by its own attributes and its stream, the drawing's commands as
-  # the `data-c` of an `<i>` in a hidden `<div data-mw-stream>`. The first canvas is the
-  # container's one in-flow layer; every layer is hidden from assistive technology, the
-  # container being the image.
+  # its `<canvas>` sized by its own attributes. A commands canvas holds its stream, the
+  # drawing's commands as the `data-c` of an `<i>` in a hidden `<div data-mw-stream>`; a
+  # binary or incremental canvas holds none and names its segments' prefix in
+  # `data-mw-segments`, its bytes handed to the runtime by `segments/1`, which carries them
+  # raw on a live stream and as Base64 in its own stream element otherwise (macaw_live
+  # spec/05 §9). The first canvas is the container's one in-flow layer; every layer is
+  # hidden from assistive technology, the container being the image.
   defp canvas(%{target: target, frame: frame} = canvas, i, value, context, module) do
     {w, h} = value.drawing.size
     hook = Map.fetch!(@canvas_hooks, target)
@@ -238,6 +243,7 @@ defmodule Macaw.Frame.Render do
         {"data-mw-height", number(h)},
         {"data-mw-plot", frame}
       ] ++
+        segments(canvas) ++
         if(value.token, do: [{"data-mw-token", value.token}], else: []) ++ hook(module, hook)
 
     [
@@ -245,17 +251,20 @@ defmodule Macaw.Frame.Render do
       attrs(attrs),
       "><canvas",
       attrs([{"width", number(w)}, {"height", number(h)}]),
-      "></canvas><div data-mw-stream hidden>",
+      "></canvas>",
       stream(canvas),
-      "</div></div>"
+      "</div>"
     ]
   end
 
-  # The stream's entries as the drawing holds them, each `{key, text}`: the render writes
-  # them and computes nothing.
-  # A segment's key is its entry's `data-k`, what a keyed comprehension keys it by; an
-  # incremental record's is its `data-seq`, which the hook replays in order (§4.9).
-  defp stream(%{markup: markup}) when is_list(markup), do: for({_k, _t, html} <- markup, do: html)
+  defp segments(%{prefix: prefix}) when is_binary(prefix), do: [{"data-mw-segments", prefix}]
+  defp segments(_canvas), do: []
+
+  # A commands canvas's entries as the drawing holds them, each `{key, text}`: the render
+  # writes them and computes nothing. A segment's key is its entry's `data-k`, what a keyed
+  # comprehension keys it by.
+  defp stream(%{markup: markup}) when is_list(markup),
+    do: ["<div data-mw-stream hidden>", for({_k, _t, html} <- markup, do: html), "</div>"]
 
   defp stream(_canvas), do: []
 

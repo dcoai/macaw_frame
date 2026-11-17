@@ -570,7 +570,58 @@ defmodule Macaw.Frame.Client.HooksTest do
     html = Grid.render(value)
     assert html =~ ~s(phx-hook="FrameBinary")
     assert html =~ ~s(data-mw-width="104") and html =~ ~s(data-mw-plot="main")
-    assert html =~ "data-mw-stream hidden"
+    assert html =~ ~s(data-mw-segments="c0/")
+  end
+
+  # rendering-hooks-canvas-stream
+  @tag verifies: ["spec/10-rendering.md#rendering-hooks-canvas-stream"]
+  test "rendering-hooks-canvas-stream", do: rendering_hooks_canvas_stream()
+
+  # The JS is checked as text until the browser harness runs it (macaw#355).
+  defp rendering_hooks_canvas_stream do
+    decoder = js("decoder.js")
+    # The drawing the runtime hands over, listened for in the capture phase (it lands on
+    # the instance's element, an ancestor, and does not bubble), the canvas's own segments
+    # taken by its prefix as the Uint8Arrays they came as.
+    assert decoder =~ "export const STREAM_EVENT = 'macaw:stream'"
+    assert decoder =~ "document.addEventListener(STREAM_EVENT, listener, true)"
+    assert decoder =~ "target.contains(el)"
+    assert decoder =~ "el.getAttribute('data-mw-segments')"
+    assert decoder =~ "s.key.startsWith(prefix) && s.bytes instanceof Uint8Array"
+
+    for {file, received} <- [
+          {"binary.js", "received(detail) {"},
+          {"incremental.js", "received(detail) {"}
+        ] do
+      source = js(file)
+      assert source =~ "onStream(this.el, (detail) => this.received(detail))", file
+      assert source =~ "this.unlisten()", file
+      # The handed-over path executes its bytes with no base64 decode.
+      [_, body] = String.split(source, received, parts: 2)
+      [body | _] = String.split(body, "\n  },", parts: 2)
+      assert body =~ "streamSegments(this.el, detail)", file
+      refute body =~ "decodeBase64", file
+      refute body =~ "atob", file
+      # Markup's base64 is still read where a canvas holds its segments in markup.
+      assert source =~ "segmentsOf(stream)", file
+      assert length(String.split(source, "decodeBase64")) >= 3, file
+    end
+
+    # FrameBinary executes the runtime's concatenation when it holds every segment, and
+    # FrameIncremental each record's bytes as they came.
+    assert js("binary.js") =~ "detail.bytes"
+    assert js("incremental.js") =~ "entry.bytes || decodeBase64(entry.c)"
+
+    # The server writes the prefix on each binary canvas and no stream inside it.
+    {value, _now} = Grid.before(4, 4, render: :binary)
+    html = Grid.render(value)
+    [before, canvas] = String.split(html, ~s(phx-hook="FrameBinary"), parts: 2)
+    [canvas | _] = String.split(canvas, "</div>", parts: 2)
+    [_, opening] = String.split(before, "mw-frame-canvas", parts: 2)
+    assert opening =~ ~s(data-mw-segments="c0/")
+    assert canvas =~ "</canvas>"
+    refute canvas =~ "data-c="
+    refute canvas =~ "data-mw-stream"
   end
 
   # rendering-hooks-incremental-clearing

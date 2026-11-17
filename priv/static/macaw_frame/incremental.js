@@ -1,6 +1,10 @@
 // FrameIncremental (macaw_frame spec/10 §7.9, §7.10, §4.9), ported from visualize's
 // CanvasIncrementalChart (Visualize.Hooks.CanvasIncremental.js_hook/0): the incremental
-// canvas's chain replayed from the drawing's keyed list. Each <i> is one whole record:
+// canvas's chain replayed from the drawing's keyed list. The list comes two ways
+// (macaw_frame#63): raw, as the runtime's macaw:stream hands it over, each segment keyed
+// "<prefix><seq>" and its bytes, from a binary frame's ArrayBuffer on a live stream,
+// executed with no decode; or in markup, each <i data-c data-seq> a record in base64,
+// decoded here as before. Each entry is one whole record:
 // the first a full redraw (0x60, mode 0x00), then a scroll record (0x60, modes 0x01-0x03) or
 // a clearing record (0x61, mode 0x00 in place or 0x01-0x03) per tick. The hook replays the
 // entries whose seq it has not drawn, in order, and replays from the first (full) record when
@@ -17,11 +21,13 @@
 // DOM contract (decoder.js):
 //   <div phx-hook="FrameIncremental" data-mw-width="W" data-mw-height="H" data-mw-plot="p"
 //        data-mw-token="t">
+//        data-mw-segments="c1/">
 //     <canvas class="mw-frame-flow"></canvas>
-//     <div data-mw-stream hidden><i data-c="<base64 record>" data-seq="n"></i>...</div>
 //   </div>
+// and either macaw:stream on the instance's element, its records keyed "c1/<seq>", or in
+// markup <div data-mw-stream hidden><i data-c="<base64 record>" data-seq="n"></i>...</div>.
 
-import { decodeBase64, executeBinary, canvasOf, sizeCanvas, streamOf, segmentsOf, reportFault, clearFault } from './decoder.js';
+import { decodeBase64, executeBinary, canvasOf, sizeCanvas, streamOf, segmentsOf, reportFault, clearFault, onStream, streamSegments } from './decoder.js';
 
 const HEADER = 27;
 
@@ -34,6 +40,8 @@ const FrameIncremental = {
     this.firstSeq = null;
     this.drawnSeq = null;
     this.stale = true;
+    this.held = null;
+    this.unlisten = onStream(this.el, (detail) => this.received(detail));
     this.render();
   },
 
@@ -53,12 +61,30 @@ const FrameIncremental = {
     }
   },
 
-  // The entries not yet drawn, in seq order; from the first when the chain restarted.
+  // A chain the runtime handed over: each own segment a record, its seq the key's rest, its
+  // bytes as they came.
+  received(detail) {
+    this.held = streamSegments(this.el, detail).map((s) => ({ seq: parseInt(s.own, 10), bytes: s.bytes }));
+    this.size();
+    this.replay(this.held);
+  },
+
+  // The entries a canvas fed by the runtime holds (data-mw-segments), replayed again after
+  // a size change; any other's from its markup, each record decoded from base64.
   render() {
     this.size();
+    if (this.el.hasAttribute('data-mw-segments')) {
+      if (this.held) this.replay(this.held);
+      return;
+    }
     const stream = streamOf(this.el);
     if (!stream) return;
-    const entries = segmentsOf(stream).filter((s) => Number.isFinite(s.seq)).sort((a, b) => a.seq - b.seq);
+    this.replay(segmentsOf(stream).map((s) => ({ seq: s.seq, c: s.c })));
+  },
+
+  // The entries not yet drawn, in seq order; from the first when the chain restarted.
+  replay(all) {
+    const entries = all.filter((s) => Number.isFinite(s.seq)).sort((a, b) => a.seq - b.seq);
     if (entries.length === 0) return;
     const restart = this.stale || entries[0].seq !== this.firstSeq || this.drawnSeq === null;
     const todo = restart ? entries : entries.filter((s) => s.seq > this.drawnSeq);
@@ -70,7 +96,7 @@ const FrameIncremental = {
     }
     try {
       todo.forEach((entry) => {
-        this.record(decodeBase64(entry.c));
+        this.record(entry.bytes || decodeBase64(entry.c));
         this.drawnSeq = entry.seq;
       });
     } catch (error) {
@@ -169,6 +195,7 @@ const FrameIncremental = {
   },
 
   destroyed() {
+    this.unlisten();
     this.offscreen.width = 0;
     this.offscreen.height = 0;
   }

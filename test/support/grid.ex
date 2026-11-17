@@ -262,6 +262,39 @@ defmodule Macaw.Frame.Test.Grid do
     |> JSON.encode!()
   end
 
+  @doc """
+  What a live page sends for a move (§5.1, macaw_frame#63), the binary stream counted:
+  `{diff, frames}`, the keyed diff (`wire/2`) of the Frame's render followed by the cell's
+  stream element (`Macaw.Frame.Test.Stream`), and the binary frames that carry each
+  changed segment's bytes with the channel joined. `before` is the value and markup of
+  the first render, whose stream element carries every segment in Base64.
+  """
+  @spec live({Value.t(), String.t()}, {Value.t(), String.t()}) :: {String.t(), [binary()]}
+  def live({%Value{} = before, first}, {%Value{} = now, markup}) do
+    alias Macaw.Frame.Test.Stream
+    {held_token, _} = drawing = Macaw.Frame.segments(before)
+    held = Stream.first(drawing)
+    {token, _} = moved = Macaw.Frame.segments(now)
+    {entries, frames} = Stream.carry(held, moved)
+
+    diff =
+      wire(
+        first <> Stream.element("board", held_token, held),
+        markup <> Stream.element("board", token, entries)
+      )
+
+    {diff, Stream.frames("board", frames)}
+  end
+
+  @doc "The first render of `value` as a live page sends it: its markup and stream element, every segment in Base64."
+  @spec first(Value.t(), String.t()) :: String.t()
+  def first(%Value{} = value, markup) do
+    {token, _} = drawing = Macaw.Frame.segments(value)
+
+    markup <>
+      Macaw.Frame.Test.Stream.element("board", token, Macaw.Frame.Test.Stream.first(drawing))
+  end
+
   @doc "The keyed parts of a render, `{key, text}` in order (`wire/2`)."
   @spec parts(String.t()) :: [{String.t(), String.t()}]
   def parts(markup) do

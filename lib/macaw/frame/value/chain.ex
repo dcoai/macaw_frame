@@ -3,7 +3,7 @@ defmodule Macaw.Frame.Value.Chain do
   # The incremental canvas's chain of records (spec/10 §4.9), copied from visualize's
   # compiled window scroll (`Visualize.Chart.Compiled.Window`, `.Stale`) and reduced to its
   # pure parts: the layer travels as a keyed list of records since the last full one,
-  # `{seq, base64}`, the first always a full redraw (`0x60` mode `0x00`). A tick whose
+  # `{seq, bytes}`, each record raw (macaw_frame#63), the first always a full redraw (`0x60` mode `0x00`). A tick whose
   # window moved by a whole number of pixels appends one record: a `0x60` scroll whose
   # regions hold the strip, or a `0x61` clearing record where the strip must replace
   # copied pixels, its regions from `stale_regions/3`. After `chain` records, a resize, a
@@ -23,12 +23,12 @@ defmodule Macaw.Frame.Value.Chain do
 
   alias Macaw.Draw.IR.{Element, Path, Transform}
   alias Macaw.Draw.IR.Paint, as: IRPaint
-  alias Macaw.Draw.Render.{Binary, Incremental}
+  alias Macaw.Draw.Render.Incremental
 
   @chain 16
 
   @doc false
-  # The chain of a plot's incremental canvas this draw: `%{chain: [{seq, base64}],
+  # The chain of a plot's incremental canvas this draw: `%{chain: [{seq, bytes}],
   # seq, mapping, size}` from the one `held` (`nil` for none).
   @spec next(map() | nil, Element.t(), map(), {number(), number()}, keyword()) :: map()
   def next(held, scene, mapping, size, opts \\ []) do
@@ -65,7 +65,7 @@ defmodule Macaw.Frame.Value.Chain do
     case Incremental.encode_full_redraw(scene, size) do
       {:ok, record} ->
         %{
-          chain: [{Integer.to_string(seq), Binary.to_base64(record)}],
+          chain: [{Integer.to_string(seq), record}],
           seq: seq,
           mapping: mapping,
           size: size,
@@ -95,7 +95,7 @@ defmodule Macaw.Frame.Value.Chain do
         case Incremental.encode_incremental({dx, 0}, size, strips, opts) do
           {:ok, record} ->
             seq = held.seq + 1
-            entry = {Integer.to_string(seq), Binary.to_base64(record)}
+            entry = {Integer.to_string(seq), record}
             %{held | chain: held.chain ++ [entry], seq: seq, mapping: mapping, scene: scene}
 
           {:error, _reason} ->

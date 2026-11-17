@@ -260,17 +260,6 @@ defmodule Macaw.Draw.Render.Binary do
   def encode_path(path, opts),
     do: Check.types([{path, {:struct, Path, :path}}, {opts, :list}])
 
-  @doc """
-  A stream as padded standard Base64, the one place a stream is written as text
-  (spec/10 §6): keyed segments and the incremental chain carry it in markup.
-
-      iex> Macaw.Draw.Render.Binary.to_base64(<<0x30, 0x31>>)
-      "MDE="
-  """
-  @spec to_base64(binary()) :: String.t() | error
-  def to_base64(binary) when is_binary(binary), do: Base.encode64(binary)
-  def to_base64(_binary), do: Check.bad(:binary)
-
   defp option_faults(opts) do
     for item <- opts, fault = option_fault(item), do: fault
   end

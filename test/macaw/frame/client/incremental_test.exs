@@ -219,17 +219,31 @@ defmodule Macaw.Frame.Client.IncrementalTest do
   defp rendering_incremental_chain do
     first = tick(scrolling(), 100)
     assert [{"0", full}] = canvas(first).stream
-    assert {:ok, [{:full_redraw, _, _}]} = Decoder.decode(Base.decode64!(full))
+    assert {:ok, [{:full_redraw, _, _}]} = Decoder.decode(full)
 
     # A tick appends one record, and its diff carries that record alone.
     second = tick(first, 101)
     assert [{"0", ^full}, {"1", scroll}] = canvas(second).stream
-    assert {:ok, [{kind, :scroll_x, 2.0, _, _, _}]} = Decoder.decode(Base.decode64!(scroll))
+    assert {:ok, [{kind, :scroll_x, 2.0, _, _, _}]} = Decoder.decode(scroll)
     assert kind in [:incremental, :clearing]
 
-    sent = Macaw.Frame.Test.Grid.wire(render(first), render(second))
-    assert sent =~ scroll
-    refute sent =~ full
+    # The diff carries the record's key and token alone, and its frame the record raw
+    # (macaw_frame#63): the full record keeps its token and is not sent again.
+    alias Macaw.Frame.Test.Stream
+    held = Stream.first(Macaw.Frame.segments(first))
+    {entries, frames} = Stream.carry(held, Macaw.Frame.segments(second))
+    assert [{"c0/1", token, ^scroll}] = frames
+    assert token == second.token
+    assert [{"c0/0", _, full64}, {"c0/1", ^token, nil}] = entries
+    assert Base.decode64!(full64) == full
+
+    sent =
+      Macaw.Frame.Test.Grid.wire(
+        render(first) <> Stream.element("i", first.token, held),
+        render(second) <> Stream.element("i", second.token, entries)
+      )
+
+    refute sent =~ full64
 
     # After the chain length the list restarts with a full record.
     last = Enum.reduce(102..115, second, &tick(&2, &1))
@@ -237,13 +251,31 @@ defmodule Macaw.Frame.Client.IncrementalTest do
     restarted = tick(last, 116)
     assert [{seq, record}] = canvas(restarted).stream
     assert seq == "16"
-    assert {:ok, [{:full_redraw, _, _}]} = Decoder.decode(Base.decode64!(record))
+    assert {:ok, [{:full_redraw, _, _}]} = Decoder.decode(record)
 
     # A hook mounted mid-chain draws from the full record: it replays from the first entry
     # when it has not drawn it.
     js = File.read!("priv/static/macaw_frame/incremental.js")
     assert js =~ "data-seq" or js =~ "dataset.seq"
     assert js =~ "0x60" and js =~ "0x61"
+  end
+
+  # rendering-segments-raw
+  @tag verifies: ["spec/10-rendering.md#rendering-segments-raw"]
+  test "rendering-segments-raw: the incremental canvas's records", do: incremental_raw()
+
+  # The chain's records are raw segments keyed by their sequence under the canvas's
+  # prefix, the same bytes whichever the carrier (macaw_frame#63).
+  defp incremental_raw do
+    alias Macaw.Frame.Test.Stream
+    value = Enum.reduce(100..102, scrolling(), &tick(&2, &1))
+    {_t, records} = drawing = Macaw.Frame.segments(value)
+    assert [{"c0/0", t0, _}, {"c0/1", t1, _}, {"c0/2", t2, _}] = records
+    assert t2 == value.token and t0 != t2 and t1 != t2
+    assert Enum.map(records, &elem(&1, 2)) == Enum.map(canvas(value).stream, &elem(&1, 1))
+    assert Stream.from_frames(drawing) == Stream.from_markup(Stream.first(drawing))
+    for {_key, _t, bytes} <- records, do: assert({:ok, [_record]} = Decoder.decode(bytes))
+    assert render(value) =~ ~s(data-mw-segments="c0/")
   end
 
   # rendering-incremental-exact
@@ -261,7 +293,7 @@ defmodule Macaw.Frame.Client.IncrementalTest do
     old = vertices(canvas(before).scene)
     new = vertices(canvas(after_).scene)
     {_, record} = List.last(canvas(after_).stream)
-    {:ok, [{_kind, _mode, dx, +0.0, _viewport, regions}]} = Decoder.decode(Base.decode64!(record))
+    {:ok, [{_kind, _mode, dx, +0.0, _viewport, regions}]} = Decoder.decode(record)
 
     # The copy: the old line shifted left by the offset, what stays in the plot.
     shifted = for {x, y} <- old, x - dx >= 0, do: {Float.round(x - dx, 2), y}
@@ -283,7 +315,7 @@ defmodule Macaw.Frame.Client.IncrementalTest do
     # A resize, which breaks the contract, restarts the chain with a full record.
     resized = Macaw.Frame.size(after_, {260, 140})
     assert [{_, full}] = canvas(resized).stream
-    assert {:ok, [{:full_redraw, _, _}]} = Decoder.decode(Base.decode64!(full))
+    assert {:ok, [{:full_redraw, _, _}]} = Decoder.decode(full)
   end
 
   # The line's vertices in the plot's own pixels.
@@ -310,7 +342,7 @@ defmodule Macaw.Frame.Client.IncrementalTest do
       {_, record} = List.last(canvas(after_).stream)
 
       {:ok, [{kind, :scroll_x, dx, _, {vx, _, vw, _}, regions}]} =
-        Decoder.decode(Base.decode64!(record))
+        Decoder.decode(record)
 
       assert dx == 2.0 * step
       assert kind == :clearing

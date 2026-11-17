@@ -119,6 +119,7 @@ a thousand moves over the tooltip, crosshair, brush and zoom hooks, a received h
 
   These are visualize's bounds for its drawing; the Frame's is the same work under a different module, so it is held to them and, by the parity gate (§7), to no more than visualize's count on the same scene.
 - **The bytes**: one move's diff is at most **200 KB** and under **a tenth of the first render's**, so a drawing re-sent whole per move fails by name. visualize measured 1.2–2.5 KB with keyed segments (D-203, D-204), against 1.3–2.8 MB without.
+- **The stream's bytes count** (macaw_frame#63): on the binary canvas a move's wire is its diff, which carries each changed segment's key and token, **plus the binary frames** that carry their bytes (macaw_live spec/05 §9.2, header and bytes), as the runtime sends them with the channel joined; the first render's is its markup with every segment in Base64. A changed segment's raw bytes are at most **three quarters** of their Base64, and a connected move calls `Base.encode64` not once.
 - **The defects the margin catches** (visualize's measurements at 2,500 cells): a band lookup that walks its domain (+0.9 M), every item serialized again (+1.4 M), the keyboard's points written again (+0.5 M). The band scale's own gate holds a lookup over 1,000 categories to its cost over 10 (06).
 - **The milliseconds** are a `:benchmark` test: the median of five moves once the heap has settled, in a process sized as `macaw_live`'s contained cell sizes one (`macaw_live` 02), on an idle host.
 
@@ -128,6 +129,10 @@ one move's delivery and render on the 50 x 50 and 16 x 30 grids counts within th
 
 ```test:perf-grid-wire
 one move's LiveView diff on the 50 x 50 grid is at most 200 KB and under a tenth of the first render's, on each target
+```
+
+```test:perf-grid-stream
+on the binary canvas a move's frames carry its changed segments raw, their bytes at most three quarters of their base64, its wire counting the frames; a connected move calls no Base.encode64 and counts within the grid's bound
 ```
 
 ```test:perf-grid-ms

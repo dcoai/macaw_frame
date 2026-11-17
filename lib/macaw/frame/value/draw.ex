@@ -99,7 +99,7 @@ defmodule Macaw.Frame.Value.Draw do
         {drawing, token} =
           if faults != [] and value.drawing != nil,
             do: {value.drawing, value.token},
-            else: {drawing, token(value, pipeline.prepared)}
+            else: tokened(drawing, value.drawing, token(value, pipeline.prepared))
 
         drawn = %{
           value
@@ -253,8 +253,7 @@ defmodule Macaw.Frame.Value.Draw do
         scene: scene,
         stream: stream,
         kept: kept,
-        markup:
-          markup(stream, if(target == :incremental, do: "data-seq", else: "data-k"), before),
+        markup: if(target == :canvas, do: markup(stream, "data-k", before)),
         text: text_layer(target, scene)
       }
     end
@@ -264,6 +263,8 @@ defmodule Macaw.Frame.Value.Draw do
   # commands and the binary stream as keyed segments, the held canvas's segment cache
   # read so an unchanged node is not written again; the incremental canvas as its chain of
   # records (`Macaw.Frame.Value.Chain`). `{entries, kept}`, `kept` what the next draw reads.
+  # The commands are text, written into markup; the binary pieces and records are raw
+  # bytes the value hands the runtime (`Macaw.Frame.Value.Segments`, macaw_frame#63).
   defp stream(:canvas, scene, before, _model, _origin, _context) do
     case Segments.json(scene, cache(before)) do
       {segments, cache} when is_list(segments) -> {segments, cache}
@@ -981,6 +982,11 @@ defmodule Macaw.Frame.Value.Draw do
       end
     end)
   end
+
+  # A new drawing's binary segments tokened (`Macaw.Frame.Value.Segments`): a segment the
+  # held drawing carried with the same bytes keeps its token.
+  defp tokened(drawing, held, token),
+    do: {Macaw.Frame.Value.Segments.tokened(drawing, held, token), token}
 
   # The drawing's token (§4.4): the first twelve hex digits of a digest of what it is drawn
   # from — each slot's table by content (never its chunking), the size, the document, the

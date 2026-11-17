@@ -21,7 +21,7 @@ This file is how a Frame becomes something a person sees: the **scene**, `Macaw.
 | `Macaw.Draw.Render.Binary.SVG` | the binary encoder for the SVG builder's elements (§4.7) | `Visualize.Backend.CanvasBinary.SVG`, `Visualize.Backend.CanvasBinary.SVG.Defs` |
 | `Macaw.Draw.Render.Binary.Decoder` | the reference decoder, written from §4 (§4.8) | `Visualize.Backend.CanvasBinary.Decoder` |
 | `Macaw.Draw.Render.Incremental` | scroll classification, exposed regions, the `0x60` record and the clearing `0x61` record, a stale column's scroll (§4.9) | `Visualize.Backend.CanvasIncremental`, `Visualize.Incremental` |
-| `Macaw.Draw.Render.Segments` | a drawing as keyed segments with a cache (§6) | `Visualize.Render.Segments` |
+| `Macaw.Draw.Render.Segments` | a drawing as keyed segments with a cache, and the one Base64 step for markup (§6) | `Visualize.Render.Segments` |
 | `Macaw.Draw.Render.Motion` | the motion sheet of a drawing: classes, rules, keyframes (§5) | `Visualize.Chart.Frame.Motion` |
 | `Macaw.Draw.Render.Raster` | the raster target: resvg as a port (§9) | `Visualize.Render.Raster` |
 | `Macaw.Draw.Render.Fonts` | the font configuration and the bundled faces (§9.6) | new (visualize's options of `Visualize.Render.to_png/2`) |
@@ -482,10 +482,9 @@ the json format is the command list as a whitespace-free JSON array, strings esc
 ```elixir
 @spec encode(IR.Element.t() | Macaw.Draw.SVG.t(), keyword()) :: {:ok, binary()} | {:error, [fault()]}
 @spec encode_path(IR.Path.t(), keyword()) :: {:ok, binary()} | {:error, [fault()]}
-@spec to_base64(binary()) :: String.t()
 ```
 
-`precision:` is `:f32` (the default) or `:f64` and governs every path record (§4.5). `to_base64/1` is padded standard Base64.
+`precision:` is `:f32` (the default) or `:f64` and governs every path record (§4.5). **The stream is bytes wherever it travels as bytes** (macaw_frame#63): a live update carries it raw, and only markup writes it as text, through `Macaw.Draw.Render.Segments.to_base64/1` (§6), padded standard Base64, the one place a stream becomes text.
 
 **The stream** is a concatenation of records. Each begins with a one-byte opcode that fixes its layout, so a stream is self-delimiting and has no header or length prefix. Multi-byte integers are little-endian unsigned (`u16`, `u32`); coordinates are little-endian IEEE-754 `f64` unless a record says `f32`; color components are single unsigned bytes. Two streams concatenated are one stream.
 
@@ -852,7 +851,7 @@ A scrolling plot sends what scrolled in, not the whole plot (visualize spec/09 �
 - **A plain scroll's strip redraws the joins left of the old edge** (visualize #1158, D-327). Every path the copied pixels hold ended at the old right edge `e = width − dx` (within the half pixel a whole-pixel shift rounds by), with no join and its last segment's square end; the full redraw draws on through that vertex, and what it adds lies partly left of `e`: the next segment's corners, up to half the stroke width either side of the vertex; the join on the outside of the turn, half the width for `:round`, the outer corners for `:bevel`, and a `:miter`'s tip up to `5w` at the canvas's miter limit of 10; and, when the window's upper end is a clock past the newest row, the whole segment from that vertex to `e`. So the Frame measures the strip's **join reach** at `e` over the stroked path elements of its line, area and percentile-band layers (at each vertex right of where the copied path ended, up to the most a join reaches past `e`, and at each segment that crosses that end), and a strip that reaches left of `e` is sent as a clearing region from the column it reaches, rounded down, less one pixel. A strip that reaches nothing left of `e` (points, bars, a path running straight on through a vertex on `e`) is the `0x60` region it was.
 - **A dashed path keeps its phase in a strip** (visualize #1154, #1156, D-325, D-326). A dash is laid from a path's first point, so a strip's path, which starts at its first row, would restart the pattern out of step with the copied dashes. A strip's dashed path therefore carries `:stroke_dashoffset`, the length from the point the full redraw starts it at to the strip path's first point, modulo the pattern's period (twice the lengths' sum for an odd count): leading straight segments (`L`, `H`) ending at least `5w + 1` pixels left of the strip are dropped and their length is the offset; the first other command ends the dropping, and a canvas restarts the dash at every subpath, so a subpath whose offset changed is an element of its own. A tail is built over the rows from its boundary, so it is cut where the full redraw cuts it. A path that starts at the window's left edge starts at another row after every scroll, so its phase is **anchored** in content terms in the window state: the first row's reading and, per dashed subpath through it, the phase there; each scroll walks the drawn path from the anchor to the new first row and keeps the phase there. **Where the anchor cannot be exact, the window redraws in full every tick:** a line whose curve is not made of straight segments (`:linear` and the step curves are), an area's or a percentile band's closed outline, a drawn path with a command other than `M`, `L`, `H`, `V`, an anchor row the source no longer holds, a first row that moved backwards, and an anchored layer with no anchor from the tick before.
 
-**How records travel.** The incremental layer is rendered as a keyed list of records since the last full one, `<i data-c="<base64>" data-seq="n">` children of a hidden `<div data-mw-stream>`, the first entry always a full redraw. A tick appends one record (a `0x60`, or a `0x61` where a strip must replace copied pixels), so a LiveView diff sends that record alone; **what a tick changed is said by the layer it changed** (visualize #866, D-323): the static SVG and the backdrop by a static version the Frame advances only when their bytes change, the canvas by its record, so a host reads the canvas from one place and the static layer from one integer; after 16 records, or a `:full_redraw` mode, or a resize, the Frame starts a new list with a full record. The hook replays the entries whose `seq` it has not drawn, in order, and replays from the full record when the first entry's `seq` changed, so a reconnect or a missed patch resynchronizes from the markup alone, with no acknowledgement and no server state about the client (visualize's `data-ack`, D-107, is `macaw_live`'s backpressure here). The chain length is the Frame's `chain:` option.
+**How records travel.** The incremental layer is a keyed list of records since the last full one, the first entry always a full redraw, each record raw bytes keyed by its sequence `n`: segments of the drawing the value hands the runtime (§6, `segments/1`), carried as a binary frame on a live stream and as `<i data-c="<base64>">` in markup otherwise (macaw_live spec/05 §9, macaw_frame#63). A tick appends one record (a `0x60`, or a `0x61` where a strip must replace copied pixels), so a live update sends that record alone, raw, and its markup only the record's key and token; **what a tick changed is said by the layer it changed** (visualize #866, D-323): the static SVG and the backdrop by a static version the Frame advances only when their bytes change, the canvas by its record, so a host reads the canvas from one place and the static layer from one integer; after 16 records, or a `:full_redraw` mode, or a resize, the Frame starts a new list with a full record. The hook replays the entries whose `seq` it has not drawn, in order, and replays from the full record when the first entry's `seq` changed, so a reconnect (whose first drawing is in markup whole) or a missed frame (asked for again by key, macaw_live spec/05 §9.4) resynchronizes, with no acknowledgement and no server state about the client (visualize's `data-ack`, D-107, is `macaw_live`'s backpressure here). The chain length is the Frame's `chain:` option.
 
 ```test:rendering-incremental-classify
 scroll_mode/2 and exposed_regions/2 answer the modes and strips of this section for generated offsets, never more than two strips, none without area
@@ -921,16 +920,29 @@ A change sends only what it touched (visualize spec/09 §1.4, spec/10 §19.3, D-
 ```elixir
 @spec svg(IR.Element.t(), cache) :: {[{key :: String.t(), String.t()}], cache}
 @spec json(IR.Element.t(), cache) :: {[{String.t(), String.t()}], cache}
-@spec binary(IR.Element.t(), cache) :: {[{String.t(), String.t()}], cache}   # base64 pieces, the head first
-@spec text([{String.t(), String.t()}], :svg | :json | :binary) :: String.t()
+@spec binary(IR.Element.t(), cache) :: {[{String.t(), binary()}], cache}   # raw pieces, the head first
+@spec text([{String.t(), binary()}], :svg | :json | :binary) :: binary()
+@spec base64([{String.t(), binary()}]) :: [{String.t(), String.t()}]
+@spec to_base64(binary()) :: String.t()
 ```
 
 - **What a segment is.** A group and the root are their start, their children's segments and their end; any other node, and a group that names its identity or is clipped, is one segment, its text what the target writes for it in the style its groups give it. A segment with no text is left out.
-- **The texts are the output.** `svg/2`'s texts joined are the SVG renderer's output byte for byte; `json/2`'s joined by commas and bracketed are the `:json` commands; `binary/2`'s decoded and concatenated are the binary stream, its head (the version and paint records) first. Each target cuts its own output, so a segment is never a second serializer.
+- **The texts are the output.** `svg/2`'s texts joined are the SVG renderer's output byte for byte; `json/2`'s joined by commas and bracketed are the `:json` commands; `binary/2`'s concatenated are the binary stream, its head (the version and paint records) first, each piece **raw bytes** (macaw_frame#63). Each target cuts its own output, so a segment is never a second serializer.
+- **Base64 only in markup.** `base64/1` writes binary segments as markup carries them, each piece padded standard Base64 (`to_base64/1`), keys and order kept; it is the one step that writes a stream as text, and a live update never takes it.
 - **The keys.** A node with an identity (`"data-mw-id"`) is `"id:" <> identity`; a group's start and end are its path from the root (each node's index among its parent's children, `"r/2/1"`) then `<` or `>`; any other node is its group's path, `~` and a hash of the node and its inherited style, so a node keeps its key when one before it comes or goes. A repeated key gains `#2`, `#3`.
 - **The cache** holds the last drawing's nodes. A node whose key, node and inherited style are equal to the last drawing's, compared whole, never by the hash, reuses the text written then. It is an economy only: the segments are the same with `%{}`. A cache of another target, or of a binary stream of other paints, is not read.
 
-**The Frame renders segments as a keyed comprehension**: on SVG each segment raw, so the markup is unchanged; on a canvas each segment the `data-c` of an `<i>` in a hidden `<div data-mw-stream>` beside the hook's element, which carries `data-mw-token` (the drawing's token, macaw_data 01 §8.1). LiveView sends a keyed comprehension's changed entries only. Every other part of the drawing (the hit index, the summary, the canvas size, the text layer, the crosshair's arrays) is its own assign; the keyboard's points are never written, the server answering one at a time (11 §5, visualize D-278), so a part a change did not touch is not sent (visualize D-205).
+**The Frame renders segments as a keyed comprehension**: on SVG each segment raw, so the markup is unchanged; on the canvas commands each segment the `data-c` of an `<i>` in a hidden `<div data-mw-stream>` beside the hook's element, which carries `data-mw-token` (the drawing's token, macaw_data 01 §8.1). LiveView sends a keyed comprehension's changed entries only.
+
+**The binary canvas and the incremental canvas hand their segments to the runtime** (macaw_live spec/05 §9, macaw_frame#63), since a frame carries bytes and markup carries text. The Frame's value exports `segments/1` (macaw_component's optional callback, macaw_component#71):
+
+```elixir
+@spec segments(Macaw.Frame.Value.t()) :: {token :: String.t(), [{key :: String.t(), token :: String.t(), iodata()}]}
+```
+
+- **What it answers:** the drawing's token and, in drawing order, every binary canvas's pieces (`binary/2`) and every incremental canvas's records (§4.9), raw. A key is its canvas's prefix, `"c<i>/"` (`i` the canvas's place among the drawing's canvases), then the segment's own key, a record's its sequence; a key over 255 bytes is the prefix, `#` and the SHA-256 of the whole key in hex. A value with no drawing answers `{"none", []}`, and a drawing with no binary canvas its token and no segment.
+- **A segment's token** is the token of the drawing it last changed in: a segment whose key and bytes the drawing before carried keeps its token, so the runtime sends nothing for it, and a key's bytes under one token are always the same.
+- **The runtime chooses the carrier:** in `:live` the canvas's element holds no stream, only `data-mw-segments`, its prefix, and the runtime renders the cell's stream element, each segment Base64 in markup on the first drawing after a mount and while no channel is joined, and a binary frame of raw bytes on a live update. Every other mode draws no canvas (§10.1). Every other part of the drawing (the hit index, the summary, the canvas size, the text layer, the crosshair's arrays) is its own assign; the keyboard's points are never written, the server answering one at a time (11 §5, visualize D-278), so a part a change did not touch is not sent (visualize D-205).
 
 ```test:rendering-segments-output
 for every target, the segments' texts put together are the target's output byte for byte, for generated scenes
@@ -942,6 +954,10 @@ a node with an identity is keyed by it, a group by its path, any other node by i
 
 ```test:rendering-segments-cache
 the segments with a cache equal the segments without one; a node equal to the last drawing's reuses its text and an unequal one under the same key is written again
+```
+
+```test:rendering-segments-raw
+segments/1 answers every binary canvas's pieces and incremental canvas's records as raw bytes under their canvas's prefix, an unchanged segment keeping its token and a changed one taking the drawing's; raw and base64 carriers draw byte-identical canvases on the reference decoder's replay
 ```
 
 ```test:rendering-segments-diff
@@ -972,7 +988,7 @@ use Macaw.Component,
   assets: ["priv/static/macaw_frame/frame.css"]
 ```
 
-The hooks import their shared siblings: `decoder.js` (`decodeBase64`, `drawSvgArc`, `drawPaint`, `gradient`, `pattern`, `executeBinary`), `motion.js` (the frame loop and `register`), `items.js` (the hit index's reader and the item's key, identity and declared fields), `sync.js` (the bus adapter: a domain value to and from this chart's pixels), and `/macaw_component/client.js` (`bus`, `announce`, `emit`). **No module defines the same key twice in an object literal**, since a later method silently replaces an earlier one (visualize #923).
+The hooks import their shared siblings: `decoder.js` (`decodeBase64`, `drawSvgArc`, `drawPaint`, `gradient`, `pattern`, `executeBinary`, and `onStream` and `streamSegments`, the runtime's handed-over drawing), `motion.js` (the frame loop and `register`), `items.js` (the hit index's reader and the item's key, identity and declared fields), `sync.js` (the bus adapter: a domain value to and from this chart's pixels), and `/macaw_component/client.js` (`bus`, `announce`, `emit`). **No module defines the same key twice in an object literal**, since a later method silently replaces an earlier one (visualize #923).
 
 | Hook | Mounted on | Bus keys (`:local`) | Events emitted | From visualize |
 |---|---|---|---|---|
@@ -1104,7 +1120,8 @@ a row gone after a patch explodes in the overlay, its pieces moving outward and 
 ### 7.9 The canvas hooks {#rendering-hooks-canvas}
 
 - **`FrameCanvas`** replays the `:json` commands: it reads the segments of its `data-mw-stream` (§6), skips a drawing whose token it last drew, resets the transform, clears, and runs each `{"cmd", "args"}` as `ctx[cmd].apply(ctx, args)`, or `ctx[name] = args[0]` for a `set_` command, and the seven commands that name no method through `decoder.js` (visualize spec/10 §7). It has no script form.
-- **`FrameBinary`** decodes the base64 segments, concatenates them and calls `executeBinary(ctx, bytes, 0, bytes.length, motion)` (visualize spec/10 §8): the decoder of §4 in JavaScript, every opcode, sub-opcode and transform kind a case, an unknown one thrown with its byte and offset; a `version` above `5` throws; `paint_state`'s bit `0x20` sets `lineDashOffset`, which `save` and `restore` scope.
+- **Where the bytes come from** (macaw_frame#63). A binary or incremental canvas fed by the runtime (`data-mw-segments`) takes its drawing from `macaw:stream` (macaw_live spec/05 §9.1), listened for in the capture phase on the document since it lands on the instance's element: its own segments, those under its prefix, each a `Uint8Array` read from a live frame's `ArrayBuffer` or decoded once by the runtime from its markup, executed with **no decode** and, where the canvas holds every segment, no copy; it redraws the bytes it holds after a size change. A canvas whose segments are in markup reads their base64 `data-c` as before.
+- **`FrameBinary`** concatenates its segments and calls `executeBinary(ctx, bytes, 0, bytes.length, motion)` (visualize spec/10 §8): the decoder of §4 in JavaScript, every opcode, sub-opcode and transform kind a case, an unknown one thrown with its byte and offset; a `version` above `5` throws; `paint_state`'s bit `0x20` sets `lineDashOffset`, which `save` and `restore` scope.
 - **`FrameIncremental`** replays §4.9's chain: a full record clears and replays from byte 27; a `0x60` scroll record copies the viewport through an offscreen canvas shifted by the rounded offset, then replays each region clipped to its bounds (visualize spec/10 §9); a `0x61` record is drawn the same way, except that each region's bounds are cleared, inside its clip and with the transform reset, before its bytes are replayed, and an in-place record (mode byte `0x00`) copies nothing, the canvas keeping every pixel outside its regions (visualize #1052, D-324). A scroll or in-place record is never drawn onto a canvas a resize cleared; a record whose header is neither `0x60` nor `0x61` throws.
 - **All three** size the canvas to `data-mw-width` × `data-mw-height` before every draw and redraw after a size change (#456); clear with `clearRect`, painting no background (#476); draw only payloads of their own `data-mw-plot` (#432); and run motion spans in the frame loop of `motion.js` (`requestAnimationFrame`; colors mixed in OKLab; animations, enters and exit ghosts; reduced motion read at every replay; a stream without a span draws once and requests no frame; visualize spec/10 §4.5). The incremental canvas draws end states.
 
@@ -1114,6 +1131,10 @@ each canvas hook replays its stream on the recording stub with the draws the enc
 
 ```test:rendering-hooks-incremental-clearing
 on the stub, a 0x61 scroll record clears each region inside its clip before replaying it, an in-place record copies nothing and keeps every pixel outside its regions, and a version 5 stream sets lineDashOffset
+```
+
+```test:rendering-hooks-canvas-stream
+FrameBinary and FrameIncremental take a drawing from macaw:stream, their own segments by their data-mw-segments prefix, and execute its bytes with no base64 decode; a canvas with its segments in markup decodes their base64 as before; the server writes the prefix on each binary canvas and no stream inside it
 ```
 
 ```test:rendering-hooks-canvas-motion
@@ -1355,7 +1376,8 @@ png/3 of every catalog fixture answers a PNG of the frame's size and no warnings
 - **The binary encoder drops Nx**; the f64 records are written by the binary constructor, byte for byte as before (§4.5).
 - **`mix-blend-mode` is a class** in the static stylesheet, `mw-blend-<word>`, and a responsive root a class, where visualize wrote inline `style` (§3.3, §3.6).
 - **Prefixes are Macaw's**: classes `mw-…`, data attributes `data-mw-…`, definition ids `mw-clip-`, `mw-mask-`, `mw-effect-` (visualize's `vis-`).
-- **The incremental canvas travels as a keyed chain of records** in the markup, restarted by a full record every 16 records, so it needs no push channel and no acknowledgement and resynchronizes from the markup (§4.9).
+- **The incremental canvas travels as a keyed chain of records**, restarted by a full record every 16 records, so it needs no acknowledgement and resynchronizes from its keys (§4.9).
+- **Binary canvases hand their segments to the runtime raw, Base64 only in markup** (macaw_frame#63, macaw_live#20): a live update of a binary canvas as Base64 paid a third more bytes, an encode on the server and a decode in the hook; the value answers `segments/1` and the runtime chooses each segment's carrier, so the Frame never knows whether a socket is there (§6). `to_base64/1` moved from `Binary` to `Segments`, the one place a stream becomes text.
 - **A theme's motion lives in the theme's generated stylesheet**; the Frame's declared sheet holds the document's, the class a hash of the part so both agree (§5).
 - **A click sends the item's written declared fields and identity, not a datum, an item key or a row ordinal** (01 §4.4, §5.3), so a click on a replaced drawing still names what was acted on; the token only marks which drawing a hook stands on (§7.1). The hit index carries each item's identity and declared fields for the same reason (§7.3).
 - **The stale-column scroll is a pure function, `stale_regions/3`**, where visualize's `Incremental.scroll/3` held a stateful viewport with closures; the Frame builds the strips from packed columns (§4.9).

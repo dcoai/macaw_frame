@@ -475,7 +475,10 @@ defmodule Macaw.Frame.Client.CanvasTest do
   @tag verifies: ["spec/12-performance.md#perf-grid-wire"]
   test "perf-grid-wire", do: perf_grid_wire()
 
-  # Measured 2026-11-17: canvas 2,935 bytes of 3,074,945; binary 2,491 of 1,963,693.
+  # The binary canvas's wire counts its stream (macaw_frame#63): the diff of the render
+  # and the cell's stream element, plus the frames carrying the changed segments' bytes.
+  # Measured 2026-11-17: canvas 3,049 bytes of 3,075,084; binary 2,624 bytes (its diff
+  # and one frame) of 2,031,442.
   defp perf_grid_wire do
     alias Macaw.Frame.Test.Grid
 
@@ -483,13 +486,56 @@ defmodule Macaw.Frame.Client.CanvasTest do
       {value, now} = Grid.before(50, 50, render: target)
       declarations = Grid.declarations(value)
       first = Grid.render(value, declarations)
-      {_moved, markup} = Grid.moved(value, now, declarations)
-      sent = byte_size(Grid.wire(first, markup))
-      whole = byte_size(Grid.wire("", first))
+      {moved, markup} = Grid.moved(value, now, declarations)
+      {diff, frames} = Grid.live({value, first}, {moved, markup})
+      sent = byte_size(diff) + Enum.sum_by(frames, &byte_size/1)
+      whole = byte_size(Grid.wire("", Grid.first(value, first)))
 
       assert sent <= 200_000, "#{target}: a move sent #{sent} bytes"
       assert sent < whole / 10, "#{target}: a move sent #{sent} bytes; the first render #{whole}"
     end
+  end
+
+  # perf-grid-stream
+  @tag :gate
+  @tag timeout: 600_000
+  @tag verifies: ["spec/12-performance.md#perf-grid-stream"]
+  test "perf-grid-stream", do: perf_grid_stream()
+
+  # A connected move on the binary canvas (macaw_frame#63): its frames carry the changed
+  # segments raw, at most three quarters of their Base64; the move (delivery, render and
+  # `segments/1`, which the cell reads after the batch) calls no `Base.encode64`, counted
+  # by a trace, and its reductions, counted by the gate, stay within the grid's bound.
+  # Measured 2026-11-17 at 50 × 50: 1,889,628 reductions (the move alone with Base64
+  # segments, before macaw_frame#63: 2,014,027); 233 raw bytes against 312 in Base64.
+  defp perf_grid_stream do
+    alias Macaw.Frame.Test.{Grid, Stream, Trace, Work}
+
+    {value, now} = Grid.before(50, 50, render: :binary)
+    declarations = Grid.declarations(value)
+    first = Grid.render(value, declarations)
+
+    move = fn ->
+      {moved, markup} = Grid.moved(value, now, declarations)
+      {moved, markup, Macaw.Frame.segments(moved)}
+    end
+
+    {count, {moved, markup, drawing}} = Work.gate(move)
+    assert count <= @grid_bounds[{:binary, {50, 50}}], "a connected move spent #{count}"
+
+    {calls, _} = Trace.count(move, [{Base, :encode64, 1}, {Base, :encode64, 2}])
+    assert calls == %{{Base, :encode64, 1} => 0, {Base, :encode64, 2} => 0}
+
+    {_entries, frames} = Stream.carry(Stream.first(Macaw.Frame.segments(value)), drawing)
+    assert frames != []
+    raw = Enum.sum_by(frames, fn {_key, _token, bytes} -> byte_size(bytes) end)
+    base64 = Enum.sum_by(frames, fn {_key, _token, bytes} -> byte_size(Base.encode64(bytes)) end)
+    assert raw * 4 <= base64 * 3, "#{raw} raw bytes against #{base64} in Base64"
+
+    # The wire counts the frames, and the markup carries none of their bytes.
+    {diff, sent} = Grid.live({value, first}, {moved, markup})
+    assert length(sent) == length(frames)
+    refute Enum.any?(frames, fn {_k, _t, bytes} -> diff =~ Base.encode64(bytes) end)
   end
 
   # perf-grid-ms

@@ -21,7 +21,8 @@ defmodule Macaw.Frame.Component do
   `Macaw.Frame.Budget`), `order/2`, `reducer/3` and `reducer/4` (spec/05 §3,
   `Macaw.Frame.Requests`),
   the contained value's transitions `init/2`, `init/3`, `delivery/3`, `size/2`, `bound/3`,
-  `tick_interval/1` and `tick/2` (§3, `Macaw.Frame.Value`), `request/2` (the keyboard's
+  `tick_interval/1` and `tick/2` (§3, `Macaw.Frame.Value`), `segments/1` (the drawing's
+  binary segments, raw, spec/10 §6), `request/2` (the keyboard's
   `"arm"`, `"disarm"` and `"key"`, spec/11 §5.6, `Macaw.Frame.Keyboard`), and `render/2`
   (§3.7, §4).
   `__registry__/0` answers its registry.
@@ -138,6 +139,12 @@ defmodule Macaw.Frame.Component do
         do: Macaw.Frame.Value.request(value, request)
 
       def request(value, _request), do: {%{"error" => "no_value"}, value}
+
+      # The drawing's binary segments for the runtime (spec/10 §6): the contract's optional
+      # `segments/1` once macaw_component declares it (macaw_component#71), its `@impl` then.
+      @doc "The drawing's binary segments, raw (`Macaw.Frame.Value.segments/1`)."
+      @spec segments(term()) :: {String.t(), [{String.t(), String.t(), binary()}]}
+      def segments(value), do: Macaw.Frame.Value.segments(value)
 
       @impl Macaw.Component
       def render(_kind, assigns), do: Macaw.Frame.Render.render(assigns, __MODULE__)

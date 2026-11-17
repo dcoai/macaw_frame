@@ -11,11 +11,15 @@ defmodule Macaw.Draw.Render.Segments do
 
   **The texts are the output.** `svg/2`'s texts joined are the SVG renderer's output byte
   for byte; `json/2`'s joined by commas and bracketed are the `:json` canvas commands;
-  `binary/2`'s decoded and concatenated are the binary stream, its head (the version and
-  paint records) first, keyed `"head"`. Each target cuts its own output
+  `binary/2`'s concatenated are the binary stream, its head (the version and paint
+  records) first, keyed `"head"`. Each target cuts its own output
   (`Macaw.Draw.Render.SVG`, `Canvas` and `Binary`'s `segment` steps), so a segment is
-  never a second serializer. The binary pieces are written as Base64 by
-  `Macaw.Draw.Render.Binary.to_base64/1`, the one place a stream becomes text.
+  never a second serializer.
+
+  **The binary pieces are raw bytes** (macaw_frame#63): a live update carries them as
+  binary frames, never as text. Only where the target is markup (a first render, a page
+  with no stream) are they written as Base64, by `base64/1` and `to_base64/1` here, the
+  one place a stream becomes text.
 
   **The keys.** A node with an identity (`"data-mw-id"`) is `"id:" <> identity`; a
   group's start and end are its path from the root (each node's index among its parent's
@@ -77,10 +81,10 @@ defmodule Macaw.Draw.Render.Segments do
   def json(node, cache), do: Check.types([{node, {:struct, Element, :element}}, {cache, :map}])
 
   @doc """
-  The node's binary canvas stream as segments, each a piece of the stream in Base64, the
-  stream's head (its version and paint records) first under `"head"`, a segment of no
-  records left out: decoded and concatenated they are
-  `Macaw.Draw.Render.Binary.encode(node, [])`'s stream.
+  The node's binary canvas stream as segments, each a piece of the stream as raw bytes,
+  the stream's head (its version and paint records) first under `"head"`, a segment of
+  no records left out: concatenated they are `Macaw.Draw.Render.Binary.encode(node, [])`'s
+  stream. Markup writes them through `base64/1`.
   """
   @spec binary(Element.t(), cache()) :: {t(), cache()} | error()
   def binary(%Element{} = node, cache) when is_map(cache) do
@@ -88,8 +92,8 @@ defmodule Macaw.Draw.Render.Segments do
       {head, ctx} = Binary.head(node, :f32)
       step = fn child, inherited -> Binary.segment(child, ctx, inherited) end
       cache = if Map.get(cache, :context) == ctx, do: cache, else: %{}
-      {segments, next} = run(node, :binary, step, &Binary.to_base64/1, cache)
-      head = if head == <<>>, do: [], else: [{"head", Binary.to_base64(head)}]
+      {segments, next} = run(node, :binary, step, &IO.iodata_to_binary/1, cache)
+      head = if head == <<>>, do: [], else: [{"head", head}]
       {head ++ segments, Map.put(next, :context, ctx)}
     end
   end
@@ -98,29 +102,19 @@ defmodule Macaw.Draw.Render.Segments do
 
   @doc """
   The output the segments are of: the SVG markup, the `:json` commands, or the binary
-  stream in Base64. A binary segment that is not Base64 is
-  `{:error, [{[i], {:type, :base64}}]}`.
+  stream's bytes. A binary segment that is no binary is
+  `{:error, [{[i], {:type, :binary}}]}`.
   """
-  @spec text(t(), :svg | :json | :binary) :: String.t() | error()
+  @spec text(t(), :svg | :json | :binary) :: String.t() | binary() | error()
   def text(segments, :svg) when is_list(segments), do: Enum.map_join(segments, &elem(&1, 1))
 
   def text(segments, :json) when is_list(segments),
     do: "[" <> Enum.map_join(segments, ",", &elem(&1, 1)) <> "]"
 
   def text(segments, :binary) when is_list(segments) do
-    decoded =
-      segments
-      |> Enum.with_index()
-      |> Enum.map(fn {{_key, text}, i} ->
-        case Base.decode64(text) do
-          {:ok, bytes} -> bytes
-          :error -> {:error, [{[i], {:type, :base64}}]}
-        end
-      end)
-
-    case Enum.find(decoded, &match?({:error, _}, &1)) do
-      nil -> decoded |> IO.iodata_to_binary() |> Binary.to_base64()
-      error -> error
+    case bad_piece(segments, 0) do
+      nil -> segments |> Enum.map(&elem(&1, 1)) |> IO.iodata_to_binary()
+      i -> {:error, [{[i], {:type, :binary}}]}
     end
   end
 
@@ -128,6 +122,44 @@ defmodule Macaw.Draw.Render.Segments do
     do: {:error, [{[1], {:bad_option, :target, target}}]}
 
   def text(segments, _target), do: Check.types([{segments, :list}])
+
+  @doc """
+  Binary segments as markup carries them: each piece as padded standard Base64
+  (`to_base64/1`), keys and order kept. The one step that writes a stream's segments as
+  text, taken only where the target is markup (spec/10 §6): a live update carries the raw
+  pieces. A segment that is no `{key, binary}` is `{:error, [{[i], {:type, :segment}}]}`.
+
+      iex> Macaw.Draw.Render.Segments.base64([{"head", <<0, 4>>}, {"r~a", <<0x30>>}])
+      [{"head", "AAQ="}, {"r~a", "MA=="}]
+  """
+  @spec base64(t()) :: [{key(), String.t()}] | error()
+  def base64(segments) when is_list(segments) do
+    case bad_piece(segments, 0) do
+      nil -> for {key, bytes} <- segments, do: {key, to_base64(bytes)}
+      i -> {:error, [{[i], {:type, :segment}}]}
+    end
+  end
+
+  def base64(segments), do: Check.types([{segments, :list}])
+
+  @doc """
+  A stream as padded standard Base64, what markup carries (spec/10 §4.2, §6): the one
+  place a stream is written as text, the binary canvas's segments (`base64/1`) and the
+  incremental canvas's records alike.
+
+      iex> Macaw.Draw.Render.Segments.to_base64(<<0x30, 0x31>>)
+      "MDE="
+  """
+  @spec to_base64(binary()) :: String.t() | error()
+  def to_base64(binary) when is_binary(binary), do: Base.encode64(binary)
+  def to_base64(_binary), do: Check.bad(:binary)
+
+  defp bad_piece([], _i), do: nil
+
+  defp bad_piece([{key, bytes} | rest], i) when is_binary(key) and is_binary(bytes),
+    do: bad_piece(rest, i + 1)
+
+  defp bad_piece([_other | _rest], i), do: i
 
   defp checked(node) do
     case SVG.faults(node) do

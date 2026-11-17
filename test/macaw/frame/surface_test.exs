@@ -318,6 +318,8 @@ defmodule Macaw.Frame.SurfaceTest do
                tick_interval: 1,
                tick: 2,
                request: 2,
+               # The drawing's binary segments handed to the runtime, an output (spec/10 §6).
+               segments: 1,
                render: 2
              )
   end

@@ -33,6 +33,7 @@ defmodule Macaw.Frame.Value do
   the keyboard's and the crosshair's requests.
 
   | `request/2` | answers a hook's `"arm"`, `"disarm"` or `"key"` request (spec/11 §5.6) |
+  | `segments/1` | hands the runtime the drawing's binary segments, raw (spec/10 §6) |
   """
 
   alias Macaw.Component.Context
@@ -547,6 +548,25 @@ defmodule Macaw.Frame.Value do
   end
 
   def tick(value, _ms), do: value
+
+  # -- segments (spec/10 §6) --------------------------------------------------------------
+
+  @doc """
+  The drawing's binary segments as the runtime carries them (spec/10 §6, macaw_live
+  spec/05 §9.1): `{token, [{key, token, bytes}]}`, the drawing's token and, in drawing
+  order, every binary canvas's pieces and every incremental canvas's records as raw
+  bytes, never Base64. A key is its canvas's prefix (`"c<i>/"`, the canvas element's
+  `data-mw-segments`) and the segment's own key; a segment's token is that of the drawing
+  it last changed in, so an unchanged one is not sent again. The runtime chooses each
+  segment's carrier: Base64 in markup for a first render, a binary frame on a live
+  stream. A value with no drawing answers `{"none", []}`; a drawing on SVG or the canvas
+  commands alone, its token and no segment.
+
+  This is the optional `segments/1` callback macaw_component is adding to its contract
+  (macaw_component#71); the Frame module exports it.
+  """
+  @spec segments(t()) :: {String.t(), [{String.t(), String.t(), binary()}]}
+  def segments(value), do: Macaw.Frame.Value.Segments.of(value)
 
   # -- faults ------------------------------------------------------------------------------
 

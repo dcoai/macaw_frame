@@ -19,6 +19,14 @@
 // The stream is looked for inside the wrapper, then beside it; one whose data-mw-plot names
 // another plot is not this canvas's. A decode failure writes data-mw-error on the wrapper and
 // one <p class="mw-frame-fault"> after the canvas.
+//
+// A binary or incremental canvas holds no stream of its own (§6, macaw_frame#63): its wrapper
+// names its segments' prefix in data-mw-segments ("c<i>/"), and the runtime hands the
+// drawing over as the macaw:stream DOM event on the instance's element (macaw_live spec/05
+// §9.1), detail {instance, token, segments: [{key, bytes}], bytes}, each bytes a Uint8Array:
+// carried raw by a binary frame on a live stream, or decoded once by the runtime from the
+// base64 its own stream element carries. The hook takes the segments under its prefix and
+// executes their bytes with no decode (onStream, streamSegments).
 
 import { Motion } from './motion.js';
 
@@ -789,6 +797,34 @@ export function streamOf(el) {
   const beside = el.parentNode ?
     Array.from(el.parentNode.children).filter((n) => n !== el && n.hasAttribute('data-mw-stream')) : [];
   return inside.concat(beside).find((s) => plotted(el, s)) || null;
+}
+
+// The drawing the runtime hands over (macaw_live spec/05 §9.1): handler(detail) for every
+// macaw:stream dispatched on an element holding the wrapper, listened for in the capture
+// phase on the document, since the event does not bubble and lands on the instance's
+// element, an ancestor. Answers the function that stops listening.
+export const STREAM_EVENT = 'macaw:stream';
+
+export function onStream(el, handler) {
+  const listener = (event) => {
+    const target = event.target;
+    if (!target || typeof target.contains !== 'function' || !target.contains(el)) return;
+    if (!event.detail || !Array.isArray(event.detail.segments)) return;
+    handler(event.detail);
+  };
+  document.addEventListener(STREAM_EVENT, listener, true);
+  return () => document.removeEventListener(STREAM_EVENT, listener, true);
+}
+
+// The wrapper's own segments of a handed-over drawing, in drawing order: each {key, bytes}
+// whose key begins with its data-mw-segments prefix, the key's rest as `own`. The bytes are
+// the Uint8Array the runtime handed over, read where they lie: never base64, never copied.
+export function streamSegments(el, detail) {
+  const prefix = el.getAttribute('data-mw-segments');
+  if (prefix === null) return [];
+  return detail.segments
+    .filter((s) => typeof s.key === 'string' && s.key.startsWith(prefix) && s.bytes instanceof Uint8Array)
+    .map((s) => ({ own: s.key.slice(prefix.length), bytes: s.bytes }));
 }
 
 // The segments of a stream, in document order: each <i>'s data-c and data-seq.
