@@ -54,6 +54,8 @@ defmodule Macaw.Frame.Transforms do
       __MODULE__.Projection,
       __MODULE__.Parallel,
       __MODULE__.Funnel,
+      __MODULE__.Ridge,
+      __MODULE__.MonthOutline,
       __MODULE__.PointCluster,
       __MODULE__.Layered,
       __MODULE__.Swimlanes,

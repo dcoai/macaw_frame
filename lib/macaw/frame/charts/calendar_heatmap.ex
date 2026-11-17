@@ -2,15 +2,18 @@ defmodule Macaw.Frame.Charts.CalendarHeatmap do
   @moduledoc """
   `charts.calendar_heatmap` (spec/13 §7.1), a second-cut chart: a cell per day, its column
   the day's week and its row its weekday, its color its value through a `sequential` or
-  `diverging` scale. The calendar parts are macaw_data's `time_parts` operation
-  (macaw_data#309) over the `day` window field: `iso_week`, `weekday` and `month`, never
-  the frame's arithmetic. New in the second cut.
+  `diverging` scale, each month outlined. The calendar parts are macaw_data's `time_parts`
+  operation (macaw_data#309, #336) over the `day` window field: `week`, `weekday` and
+  `month`, the weeks and weekdays starting on `week_start` (`"monday"`), never the
+  frame's arithmetic. New in the second cut.
 
-  **Not yet built** (decision, macaw_frame#89): the contract's `week_start` and its month
-  outlines wait on macaw_data#336. `time_parts` numbers ISO weeks, which start on Monday;
-  a week from another first day is a part it does not have yet. A month's outline needs
-  its first and last week in one row, which `aggregate` gives one at a time. Until then
-  weeks start on Monday and the months are told apart by the x axis's week numbers.
+  **Month outlines** (decision, macaw_frame#96): a closed path around each month's cells,
+  stepped where a month starts or ends within a week, so two months meet along the
+  calendar's own stepped line rather than a box over whole weeks. The path is a frame
+  concern, the `month_outline` spatial step over the same parts: it places the cells on
+  the frame's own bands (the weeks in order of first appearance and the weekdays `1` to
+  `7`, neither padded) and draws under a `path` layer above the cells. Weeks are numbered
+  within a year, so a calendar spans one year.
 
       iex> Macaw.Frame.Charts.CalendarHeatmap.id()
       "charts.calendar_heatmap"
@@ -27,7 +30,14 @@ defmodule Macaw.Frame.Charts.CalendarHeatmap do
     conventions("Calendar heatmap", %{top: 20, right: 20, bottom: 30, left: 30}, [
       param("scheme", {:enum, ["sequential", "diverging"]}, "sequential", "the color scale"),
       param("legend_title", :text, "", "the legend's title"),
-      param("gap", :number, 2, "the cell outline's width, in the background color")
+      param("gap", :number, 2, "the cell outline's width, in the background color"),
+      param(
+        "week_start",
+        {:enum, ~w(monday tuesday wednesday thursday friday saturday sunday)},
+        "monday",
+        "the day a week starts on, the calendar's first row"
+      ),
+      param("show_months", :boolean, true, "outline each month")
     ])
   end
 
@@ -43,14 +53,15 @@ defmodule Macaw.Frame.Charts.CalendarHeatmap do
     }
   end
 
-  @doc "The fragment: time_parts under a rect per day on week and weekday bands."
+  @doc "The fragment: time_parts under a rect per day on week and weekday bands, months outlined."
   @impl Macaw.Frame.Catalog
   @spec fragment() :: map()
   def fragment do
     parts = %{
       "op" => "time_parts",
       "field" => "day",
-      "parts" => ["iso_week", "weekday", "month"]
+      "parts" => ["week", "weekday", "month"],
+      "week_start" => var("week_start")
     }
 
     %{
@@ -60,15 +71,16 @@ defmodule Macaw.Frame.Charts.CalendarHeatmap do
       styles: %{
         "calendar_heatmap.cell" => %{
           stroke: %{color: {:color, "background"}, width: var("gap")}
-        }
+        },
+        "calendar_heatmap.month" => %{fill: :none, stroke: %{color: {:color, "text"}, width: 1.5}}
       },
       frames: %{
         "main" => %{
           kind: "cartesian",
           margin: var("margin"),
           scales: %{
-            "x" => %{kind: :band},
-            "y" => %{kind: :band, domain: [1, 2, 3, 4, 5, 6, 7]},
+            "x" => %{kind: :band, padding: 0},
+            "y" => %{kind: :band, domain: [1, 2, 3, 4, 5, 6, 7], padding: 0},
             "color" => %{
               kind: var("scheme"),
               domain: choose("scheme", %{"diverging" => :auto, :else => [0, :auto]})
@@ -90,13 +102,20 @@ defmodule Macaw.Frame.Charts.CalendarHeatmap do
           kind: "rect",
           data: %{slot: "data", steps: [parts]},
           channels: %{
-            "x0" => "iso_week",
-            "x1" => "iso_week",
+            "x0" => "week",
+            "x1" => "week",
             "y0" => "weekday",
             "y1" => "weekday",
             "value" => "value"
           },
           style: "calendar_heatmap.cell"
+        },
+        %{
+          kind: "path",
+          data: %{slot: "data", steps: [parts, %{"op" => "month_outline"}]},
+          channels: %{"path" => "path"},
+          style: "calendar_heatmap.month",
+          show: var("show_months")
         }
       ],
       labels: [title_label()]

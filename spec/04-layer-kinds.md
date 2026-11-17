@@ -705,7 +705,7 @@ visualize ran a mark's data through one pipeline, `Visualize.Chart.Transform`, m
 | `contour`, `density` (named `density_2d`), `hexbin` | `Macaw.Frame.Transforms.Contour`, `.Density`, `.Hexbin` | `[:frame]` |
 | `delaunay`, `voronoi` | `Macaw.Frame.Transforms.Delaunay`, `.Voronoi` | `[:frame]` (the Voronoi's bounds) |
 | `projection` | `Macaw.Frame.Transforms.Projection` | `[:projection]` |
-| (new) `parallel`, `funnel`, `cluster` (points) and the second cut's diagram layouts | `Macaw.Frame.Transforms.*` | `[:frame]` |
+| (new) `parallel`, `funnel`, `ridge`, `month_outline`, `cluster` (points) and the second cut's diagram layouts | `Macaw.Frame.Transforms.*` | `[:frame]` |
 
 ```test:layers-pipeline-map-rule
 every visualize op resolves in the registry to the macaw_data operation or the frame transform of the table; data steps declare no needs and spatial steps declare theirs; a spatial step in a derived source is refused with its need

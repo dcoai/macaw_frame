@@ -12,7 +12,7 @@ defmodule Macaw.Frame.SecondCutKindsTest do
   alias Macaw.Frame.{Layers, LayerKit, Pipeline}
   alias Macaw.Frame.Layers.{Box, Candle, Flow, Interval, Polyline, Segment, Violin}
   alias Macaw.Frame.Test.{LayerDraw, SecondCutFixtures}
-  alias Macaw.Frame.Transforms.{Funnel, Parallel, PointCluster}
+  alias Macaw.Frame.Transforms.{Funnel, MonthOutline, Parallel, PointCluster, Ridge}
 
   @context %{frame: %{width: 200, height: 100, center: [100, 50]}}
 
@@ -225,6 +225,92 @@ defmodule Macaw.Frame.SecondCutKindsTest do
       {:ok, out} = Operations.apply(registry(), [node], input, @context)
       assert Operations.columns(out) == module.outputs(checked, Operations.columns(input))
     end
+  end
+
+  # layers-second-charts-rule
+  @tag verifies: ["spec/04-layer-kinds.md#layers-second-charts-rule"]
+  test "the ridge step places each series' baseline at the bottom of its band down the plot and its top by the greatest density, and the month outline step closes a stepped path around each month's cells" do
+    # Two series of a density, the greatest density 4: a 100-pixel plot of two bands with
+    # one band's overlap is three steps of 100 / 3, the first band starting one step down.
+    rows =
+      for {s, d} <- [{"a", 1}, {"a", 4}, {"b", 2}, {"b", nil}],
+          do: %{"series" => s, "density" => d}
+
+    ridge = %{"op" => "ridge", "field" => "density", "by" => "series"}
+    {:ok, ridged} = Operations.apply(registry(), [ridge], rows, @context)
+    step = 100 / 3
+
+    expected = [
+      {2 * step, 2 * step - 1 / 4 * 2 * step},
+      {2 * step, 0.0},
+      {100.0, 100.0 - 2 / 4 * 2 * step},
+      {100.0, nil}
+    ]
+
+    for {row, {base, top}} <- Enum.zip(Table.rows!(ridged), expected) do
+      assert_in_delta row["baseline"], base, 1.0e-9
+      if top, do: assert_in_delta(row["top"], top, 1.0e-9), else: assert(row["top"] == nil)
+    end
+
+    # No overlap: each ridge rises one band, the first band at the plot's top.
+    {:ok, flat} = Operations.apply(registry(), [Map.put(ridge, "overlap", 0)], rows, @context)
+    assert Enum.map(Table.rows!(flat), & &1["baseline"]) == [50.0, 50.0, 100.0, 100.0]
+    assert Enum.at(Table.rows!(flat), 1)["top"] == 0.0
+
+    # Days of two months over three weeks: the first month from its week's third day.
+    days =
+      for {w, d, m} <- [
+            {1, 3, 1},
+            {1, 4, 1},
+            {1, 7, 1},
+            {2, 1, 1},
+            {2, 2, 2},
+            {2, 7, 2},
+            {3, 1, 2}
+          ],
+          do: %{"week" => w, "weekday" => d, "month" => m}
+
+    outline = %{"op" => "month_outline"}
+    {:ok, outlined} = Operations.apply(registry(), [outline], days, @context)
+    [jan, feb] = Table.rows!(outlined)
+    assert jan["month"] == 1 and feb["month"] == 2
+    {cw, rh} = {200 / 3, 100 / 7}
+
+    # January: from week 1's third day to week 2's first, eight corners; February from
+    # week 2's second day to week 3's first.
+    corners = [
+      {cw, 0.0},
+      {2 * cw, 0.0},
+      {2 * cw, rh},
+      {cw, rh},
+      {cw, 100.0},
+      {0.0, 100.0},
+      {0.0, 2 * rh},
+      {cw, 2 * rh}
+    ]
+
+    assert length(points(jan["path"])) == length(corners)
+
+    for {{x, y}, {ex, ey}} <- Enum.zip(points(jan["path"]), corners) do
+      assert_in_delta x, ex, 1.0e-9
+      assert_in_delta y, ey, 1.0e-9
+    end
+
+    assert hd(points(feb["path"])) == {2 * cw, 0.0}
+    assert List.last(jan["path"].commands) == :Z
+
+    assert Ridge.needs() == [:frame] and MonthOutline.needs() == [:frame]
+
+    for {module, node, input} <- [{Ridge, ridge, rows}, {MonthOutline, outline, days}] do
+      {:ok, [checked]} = Operations.validate(registry(), [node], @context)
+      {:ok, out} = Operations.apply(registry(), [node], input, @context)
+      {:ok, table} = Operations.apply(registry(), [], input)
+      assert Operations.columns(out) == module.outputs(checked, Operations.columns(table))
+    end
+  end
+
+  defp points(%Path{commands: commands}) do
+    for {letter, x, y} <- commands, letter in [:M, :L], do: {x * 1.0, y * 1.0}
   end
 
   # layers-second-maps-rule

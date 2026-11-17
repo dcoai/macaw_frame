@@ -163,6 +163,11 @@ defmodule Macaw.Frame.PerfTest do
     "charts.slope" => {1_626, 1_789},
     "charts.dumbbell" => {1_633, 1_796},
     "charts.parallel" => {3_106, 3_417},
+    # The second cut's blocked fragments, counted on 2026-11-17 (macaw_frame#96).
+    "charts.boxplot" => {6_559, 7_215},
+    "charts.candlestick" => {7_974, 8_772},
+    "charts.waterfall" => {1_336, 1_470},
+    "charts.ridgeline" => {10_832, 11_916},
     "maps.choropleth" => {6_926, 7_619},
     "maps.route" => {5_119, 5_631},
     "maps.flows" => {5_016, 5_518},

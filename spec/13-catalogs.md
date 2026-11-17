@@ -404,19 +404,19 @@ Specified now as **fragment contracts**: id, slots and roles, the kinds and step
 
 | Id | Slots and roles | Steps and layers | Parameters |
 |---|---|---|---|
-| `charts.boxplot` | `data`: `category`, `value` | `aggregate(fn: "box", by: category)` → `box`; outliers as a `symbol` over the step's outlier output | `whisker` (`"tukey"` 1.5 IQR, `"minmax"`), `show_outliers` |
-| `charts.violin` | `data`: `category`, `value` | `density(by: category)` → `violin`; an optional inner `box` | `bandwidth`, `show_box` |
+| `charts.boxplot` | `data`: `category`, `value` | `aggregate(fn: ["box", "min", "max"], by: category)` → `box` (its whiskers the fenced ends, or the extremes with `"minmax"`); outliers as a `symbol` over the `outliers` step | `whisker` (`"tukey"` 1.5 IQR, `"minmax"`), `show_outliers` |
+| `charts.violin` | `data`: `category`, `value` | `density(by: category)` → `violin`; an optional inner `box` over the box plot's `aggregate` | `bandwidth`, `show_box` |
 | `charts.density` | `data`: `value`, `series` (opt) | `density` → `area` per series | `bandwidth`, `fill_opacity` |
-| `charts.candlestick` | `data`: `t` (window), `price` | bucketed `first`, `max`, `min`, `last` per interval → `candle` | `interval`, `style` (`"candle"`, `"ohlc"`) |
+| `charts.candlestick` | `data`: `t` (window), `price` | `bucket(every: interval)`, then `aggregate(fn: ["first", "max", "min", "last"], by: "bucket")` → `candle` | `interval`, `style` (`"candle"`, `"ohlc"`) |
 | `charts.error_bars` | `data`: `x`, `value`, `lo`, `hi`, `series` (opt) | `interval`, and a `symbol` at `value` | `cap`, `orientation` |
-| `charts.waterfall` | `data`: `category`, `delta` | `cumulative` → `rect` from the running total before to after, `good` for a rise and `bad` for a fall, a total bar last | `show_total`, `polarity` |
+| `charts.waterfall` | `data`: `category`, `delta` | `cumulative(before:)` → `rect` from the running total before to after, `good` for a rise and `bad` for a fall (by `filter` on the delta's sign), a total bar last (`sum` folded under `total_label`) | `show_total`, `polarity` |
 | `charts.funnel` | `data`: `stage`, `value` | the `funnel` spatial step (centered widths) → `rect`, its conversion share labeled | `neck`, `show_share` |
 | `charts.bullet` | `data`: `value`, `target` (opt), `ranges` (many; opt) | `rect` bands for the ranges in `grid` shades, a `rect` for the value, a `rule` at the target | `orientation`, `polarity` |
-| `charts.calendar_heatmap` | `data`: `day` (window), `value` | `time_parts(parts: ["week", "weekday", "month"])` → `rect` on `week` × `weekday` bands, month outlines | `week_start`, `scheme` |
+| `charts.calendar_heatmap` | `data`: `day` (window), `value` | `time_parts(parts: ["week", "weekday", "month"], week_start)` → `rect` on `week` × `weekday` bands; month outlines, the `month_outline` spatial step → `path` | `week_start`, `scheme` |
 | `charts.slope` | `data`: `entity`, `before`, `after` | `segment` from `before` to `after` on two band columns, `text` at each end | `labels` |
 | `charts.dumbbell` | `data`: `category`, `from`, `to` | `segment` and two `circle`s per row | `orientation` |
 | `charts.parallel` | `data`: `dimensions` (many), the declared identity | `fold(fields: dimensions)` → the `parallel` step → `polyline` | `normalize` per dimension (`"extent"`, `"zero"`) |
-| `charts.ridgeline` | `data`: `value`, `series` | `density(by: series)` → `area` per series with `y0` its ridge's baseline, overlapping by `overlap` | `overlap`, `bandwidth` |
+| `charts.ridgeline` | `data`: `value`, `series` | `density(by: series)`, then the `ridge` spatial step → `area` per series with `y0` its ridge's baseline, overlapping by `overlap` | `overlap`, `bandwidth` |
 
 ```test:catalogs-second-charts-rule
 each second-cut chart fragment declares the slots, roles and parameters of its contract and draws with the kinds and macaw_data operations it names, computing no statistic of its own
@@ -503,4 +503,7 @@ every catalog fragment validates bound with each fixture, matches its SVG and ra
 - **Diagrams' text forms fill static rows in the same slots a source could fill.** One fragment draws a diagram from text or from data.
 - **A diagram fragment carries its text form by module, and a use site carries the text.** The fragment is the form's design with its parameters, so the picture from a text and from sources holding the same rows is one picture; the use site's `"text"` is the authored document, and the form's print writes it back canonically.
 - **Fragment style names carry the fragment's id as a prefix,** so stacking two fragments never merges their styles.
+- **A ridge's baseline is a band of the series down the plot, placed by the `ridge` spatial step** (macaw_frame#96). The density stays macaw_data's; the step writes each row's baseline pixel and its top, the baseline less the density scaled so the greatest density spans `1 + overlap` bands. The ridges are named by a `text` at each baseline, so the frame declares no `y` scale and the area reads pixels.
+- **A calendar's month outline is a stepped closed path around the month's cells** (macaw_frame#96), not a box over its whole weeks, so two months meet along the calendar's own line. The `month_outline` spatial step places the cells on the frame's own unpadded bands. Weeks are numbered within a year, so a calendar spans one year.
+- **A waterfall's rises and falls are role-styled layers over `filter`**, not a data color, and an unfilled layer over every step orders the categories and labels each bar with its signed delta.
 - **A color read through a continuous scale is a data color with no cue** (a heatmap's cells, a rose colored by value): its value is in the data table and the tooltip, and macaw_component's cue vocabulary (glyph, dash, pattern, label, position) has no word for it, so the component kit's `:colors` check names those fixtures until the contract gives one.

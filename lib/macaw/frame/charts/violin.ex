@@ -6,9 +6,9 @@ defmodule Macaw.Frame.Charts.Violin do
   scales each point's density to the band; the frame computes no statistic. New in the
   second cut.
 
-  **Not yet built:** the contract's `show_box`, an inner box over the `box` aggregate,
-  waits on macaw_data#336, which splits that aggregate's summary into the columns the
-  `box` kind reads (decision, macaw_frame#89).
+  With `show_box`, a narrow box inside each violin: the `box` kind over the box plot's own
+  summary step (`Macaw.Frame.Charts.Boxplot`), macaw_data's `box` aggregate by
+  `category` written as packed columns (macaw_data#336), its whiskers to the fenced ends.
 
       iex> Macaw.Frame.Charts.Violin.id()
       "charts.violin"
@@ -18,7 +18,7 @@ defmodule Macaw.Frame.Charts.Violin do
     id: "charts.violin",
     doc: "A violin plot: each category's distribution as a mirrored density."
 
-  alias Macaw.Frame.Charts.Density
+  alias Macaw.Frame.Charts.{Boxplot, Density}
 
   @doc "Its parameters (spec/13 §3, §7.1)."
   @impl Macaw.Frame.Catalog
@@ -27,6 +27,8 @@ defmodule Macaw.Frame.Charts.Violin do
     conventions("Violin plot", %{top: 20, right: 20, bottom: 30, left: 64}, [
       param("bandwidth", :number, nil, "the kernel's bandwidth; Scott's rule when nil"),
       param("width", :number, 0.9, "the share of its band the widest violin spans"),
+      param("show_box", :boolean, false, "draw each category's box plot inside its violin"),
+      param("box_width", :number, 0.08, "the share of its band the inner box spans"),
       param("y_label", :text, nil, "the y axis title; none when nil")
     ])
   end
@@ -55,6 +57,10 @@ defmodule Macaw.Frame.Charts.Violin do
         "violin.body" => %{
           fill: %{color: {:series, 1}, opacity: 0.7},
           stroke: :none
+        },
+        "violin.box" => %{
+          fill: {:color, "background"},
+          stroke: %{color: {:color, "text"}, width: 1}
         }
       },
       frames: %{
@@ -85,8 +91,27 @@ defmodule Macaw.Frame.Charts.Violin do
           },
           "value",
           "category"
-        ),
+        ) ++ [inner_box()],
       labels: [title_label(), axis_label("y", "y_label")]
+    }
+  end
+
+  # The inner box, shown by `show_box`: the box plot's summary, whiskers to the fences.
+  defp inner_box do
+    %{
+      kind: "box",
+      data: %{slot: "data", steps: [Boxplot.summary("value", "category")]},
+      channels: %{
+        "x" => "category",
+        "q1" => "q1",
+        "median" => "median",
+        "q3" => "q3",
+        "lo" => "low",
+        "hi" => "high"
+      },
+      options: %{width: var("box_width")},
+      style: "violin.box",
+      show: var("show_box")
     }
   end
 

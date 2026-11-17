@@ -52,7 +52,7 @@ defmodule Macaw.Frame.MixProject do
         # macaw_component asks for Hex macaw_data ~> 0.18.0, which a git dependency cannot
         # satisfy; main is 0.18.0 and the packed API, so this one serves both.
         git: "git@gitlab.conet.yarina.org:dco-tek/macaw/macaw_data.git",
-        ref: "963f478f2167640ef9eea90781e1898729ac3ade",
+        ref: "f5509f3a937daf03c544c179c759a60f0e40397d",
         override: true
       },
       # git until macaw_component releases the `segments/1` callback (macaw_component#71,

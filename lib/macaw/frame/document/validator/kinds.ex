@@ -205,15 +205,20 @@ defmodule Macaw.Frame.Document.Validator.Kinds do
 
   defp steps(_data, _path, _ctx), do: []
 
-  # A step without the options a variable stands at, and those options' names: a variable
-  # is typed once it is resolved (§7.1), so the operation judges the rest now and a
-  # requirement the variable meets is no fault.
+  # A step without the options a variable stands at, in the option or among its list's
+  # members (`fields: [var("total")]`), and those options' names: a variable is typed once
+  # it is resolved (§7.1), so the operation judges the rest now and a requirement the
+  # variable meets is no fault.
   defp unbound(%{} = step) when not is_struct(step) do
-    held = for {key, %Var{}} <- step, do: spell(key)
-    {Map.reject(step, fn {_key, value} -> is_struct(value, Var) end), held}
+    held = for {key, value} <- step, held?(value), do: spell(key)
+    {Map.reject(step, fn {_key, value} -> held?(value) end), held}
   end
 
   defp unbound(step), do: {step, []}
+
+  defp held?(%Var{}), do: true
+  defp held?(list) when is_list(list), do: Enum.any?(list, &held?/1)
+  defp held?(_value), do: false
 
   @doc false
   # The columns a layer reads (§5.4): its slot's fields, or the outputs of its steps over

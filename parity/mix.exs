@@ -40,7 +40,7 @@ defmodule Macaw.Frame.Parity.MixProject do
       # and visualize is compiled against it. Hex ~> once macaw_data releases it.
       {:macaw_data,
        git: "git@gitlab.conet.yarina.org:dco-tek/macaw/macaw_data.git",
-       ref: "963f478f2167640ef9eea90781e1898729ac3ade",
+       ref: "f5509f3a937daf03c544c179c759a60f0e40397d",
        override: true,
        only: :test},
       # visualize's LiveView component (its grid's `drawn/4` and diff) compiles only with

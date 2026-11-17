@@ -4,10 +4,9 @@ defmodule Macaw.Frame.SecondCutCatalogTest do
   # (`Macaw.Frame.CatalogTest`, `Macaw.Frame.CatalogConformanceTest`), over every fragment
   # of `Macaw.Frame.Package.catalogs/0`.
   #
-  # Not built yet (macaw_frame#89): `charts.boxplot`, `charts.candlestick` and
-  # `charts.waterfall`, violin's `show_box` and the calendar's `week_start` and month
-  # outlines wait on macaw_data#336 (a statistic's answer as columns of one row);
-  # `charts.ridgeline` waits on a per-ridge baseline the frame does not place yet.
+  # The fragments #89 couldn't build (boxplot, candlestick, waterfall, violin's `show_box`,
+  # the calendar's `week_start` and month outlines, ridgeline) read macaw_data#336's
+  # packed statistics and two frame steps, `ridge` and `month_outline` (macaw_frame#96).
   use ExUnit.Case, async: true
 
   alias Macaw.Data.{Delivery, Operations, Schema}
@@ -19,7 +18,20 @@ defmodule Macaw.Frame.SecondCutCatalogTest do
   # Each built chart's contract (spec/13 §7.1): its slots' roles, the kinds it draws with,
   # the operations and spatial steps its layers run, and its own parameters.
   @charts %{
-    "charts.violin" => {%{"data" => ~w(category value)}, ~w(violin), ~w(density), ~w(bandwidth)},
+    "charts.boxplot" =>
+      {%{"data" => ~w(category value)}, ~w(box symbol), ~w(aggregate outliers),
+       ~w(show_outliers whisker)},
+    "charts.violin" =>
+      {%{"data" => ~w(category value)}, ~w(box violin), ~w(aggregate density),
+       ~w(bandwidth show_box)},
+    "charts.candlestick" =>
+      {%{"data" => ~w(price t)}, ~w(candle), ~w(aggregate bucket), ~w(interval style)},
+    "charts.waterfall" =>
+      {%{"data" => ~w(category delta)}, ~w(rect), ~w(cumulative filter fold sum),
+       ~w(polarity show_total)},
+    "charts.ridgeline" =>
+      {%{"data" => ~w(series value)}, ~w(area text), ~w(aggregate density ridge),
+       ~w(bandwidth overlap)},
     "charts.density" =>
       {%{"data" => ~w(series value)}, ~w(area line), ~w(density), ~w(bandwidth fill_opacity)},
     "charts.error_bars" =>
@@ -29,7 +41,8 @@ defmodule Macaw.Frame.SecondCutCatalogTest do
       {%{"data" => ~w(ranges target value)}, ~w(rect segment), ~w(fold take),
        ~w(orientation polarity)},
     "charts.calendar_heatmap" =>
-      {%{"data" => ~w(day value)}, ~w(rect), ~w(time_parts), ~w(scheme)},
+      {%{"data" => ~w(day value)}, ~w(path rect), ~w(month_outline time_parts),
+       ~w(scheme week_start)},
     "charts.slope" =>
       {%{"data" => ~w(after before entity)}, ~w(circle segment text), ~w(fold), ~w(labels)},
     "charts.dumbbell" =>
@@ -182,10 +195,16 @@ defmodule Macaw.Frame.SecondCutCatalogTest do
 
     # The order of §7.1 in the package, after the first cut's fragments.
     ids = Enum.map(Package.catalogs(), & &1.id())
-    built = ~w(charts.violin charts.density charts.error_bars charts.funnel charts.bullet
-               charts.calendar_heatmap charts.slope charts.dumbbell charts.parallel)
+    built = ~w(charts.boxplot charts.violin charts.density charts.candlestick
+               charts.error_bars charts.waterfall charts.funnel charts.bullet
+               charts.calendar_heatmap charts.slope charts.dumbbell charts.parallel
+               charts.ridgeline)
     assert Enum.filter(ids, &(&1 in built)) == built
 
+    boxplot_chart()
+    candlestick_chart()
+    waterfall_chart()
+    ridgeline_chart()
     density_chart()
     violin_chart()
     error_bars_chart()
@@ -226,6 +245,149 @@ defmodule Macaw.Frame.SecondCutCatalogTest do
   defp violin_chart do
     out = svg(fixture("charts.violin"))
     assert count(group(out, "violin"), ~r/<path /) == 3
+    assert groups(out, "box") == []
+
+    # show_box: a box a violin, the box plot's own summary step.
+    boxed = value(refixture("charts.violin", bind: %{"show_box" => true}))
+    assert count(group(boxed.drawing.svg, "box"), ~r/<g class="box"/) == 3
+
+    assert Enum.any?(
+             boxed.compiled.layers,
+             &(&1.steps == [Macaw.Frame.Charts.Boxplot.summary("value", "category")])
+           )
+  end
+
+  # The box plot's rows, read from its fixture through macaw_data alone: the summary and
+  # the outliers each step answers.
+  defp box_rows(steps) do
+    {_fields, rows} = Macaw.Frame.Charts.Boxplot.readings()
+    renamed = Enum.map(rows, &%{"category" => &1["service"], "value" => &1["ms"]})
+    {:ok, table} = Operations.apply(Operations.registry(), steps, renamed)
+    Macaw.Data.Table.rows!(table)
+  end
+
+  defp boxplot_chart do
+    drawn = value(fixture("charts.boxplot"))
+    out = drawn.drawing.svg
+    assert count(group(out, "box"), ~r/<g class="box"/) == 3
+
+    # The box layer's step is one aggregate of box, min and max; its rows are packed
+    # columns of numbers, one a service.
+    [boxes, outliers] = drawn.compiled.layers
+    summary = box_rows(boxes.steps)
+    assert Enum.map(summary, & &1["category"]) == ~w(api web batch)
+    for row <- summary, key <- ~w(q1 median q3 low high), do: assert(is_float(row[key]))
+
+    # The outliers are the outliers step's rows, beyond Tukey's fences: api's two slow
+    # readings and web's one.
+    beyond = box_rows(outliers.steps)
+
+    assert Enum.map(beyond, &{&1["category"], &1["value"]}) == [
+             {"api", 95},
+             {"api", 110},
+             {"web", 160}
+           ]
+
+    assert count(group(out, "symbol"), ~r/<path /) == 3
+    api = Enum.find(summary, &(&1["category"] == "api"))
+    assert api["high"] < 95 and api["max"] == 110
+
+    # minmax: the whiskers reach the extremes, and nothing lies beyond them.
+    minmax = value(refixture("charts.boxplot", bind: %{"whisker" => "minmax"}))
+    assert groups(minmax.drawing.svg, "symbol") == []
+    y = minmax.drawing.models["main"].scales["y"]
+    top = Macaw.Draw.Scale.apply(y, 110.0)
+    # api's whisker ends at its slowest reading, 110.
+    assert group(minmax.drawing.svg, "box") =~ ~s(y1="#{top}")
+
+    hidden = svg(refixture("charts.boxplot", bind: %{"show_outliers" => false}))
+    assert groups(hidden, "symbol") == []
+    assert count(group(hidden, "box"), ~r/<g class="box"/) == 3
+  end
+
+  defp candlestick_chart do
+    drawn = value(fixture("charts.candlestick"))
+    out = group(drawn.drawing.svg, "candle")
+
+    # A candle a day of prices: bucket and one aggregate of first, max, min and last.
+    {_fields, rows} = Macaw.Frame.Charts.Candlestick.prices()
+    [layer] = drawn.compiled.layers
+    {:ok, candles} = Operations.apply(Operations.registry(), layer.steps, rows)
+    candles = Macaw.Data.Table.rows!(candles)
+    assert length(candles) == 21
+
+    rises = Enum.count(candles, &(&1["close"] >= &1["open"]))
+    assert count(out, ~r/class="candle candle-good"/) == rises
+    assert count(out, ~r/class="candle candle-bad"/) == 21 - rises
+    assert rises in 1..20
+
+    for c <- candles,
+        do: assert(c["low"] <= min(c["open"], c["close"]) and c["high"] >= c["open"])
+
+    # OHLC ticks draw other marks; a coarser interval fewer candles.
+    ohlc = svg(refixture("charts.candlestick", bind: %{"style" => "ohlc"}))
+    refute group(ohlc, "candle") == out
+    weekly = svg(refixture("charts.candlestick", bind: %{"interval" => "1w"}))
+    # Weeks lie end to end from the epoch, a Thursday as 2026-01-01 is: three of them.
+    assert count(group(weekly, "candle"), ~r/class="candle /) == 3
+  end
+
+  defp waterfall_chart do
+    drawn = value(fixture("charts.waterfall"))
+    [steps, rises, falls, total] = groups(drawn.drawing.svg, "rect")
+    assert count(steps, ~r/<rect /) == 7
+    assert count(rises, ~r/<rect /) == 4 and count(falls, ~r/<rect /) == 3
+    assert count(total, ~r/<rect /) == 1
+    assert total =~ ">87<"
+
+    # The categories lie in the rows' order, the total last.
+    assert drawn.drawing.models["main"].scales["x"].domain ==
+             ~w(Opening Sales Services Payroll Rent Tax Refunds Total)
+
+    # Each bar runs from the running total before it to the one after it: a bar's foot is
+    # the previous bar's head, cumulative's before and as to the bit.
+    y = drawn.drawing.models["main"].scales["y"]
+    tops = numbers(steps, "y")
+    heights = numbers(steps, "height")
+    runs = Enum.zip([0, 120, 205, 235, 140, 115, 75], [120, 205, 235, 140, 115, 75, 87])
+
+    for {{from, to}, i} <- Enum.with_index(runs) do
+      [a, b] = Enum.sort([Macaw.Draw.Scale.apply(y, from), Macaw.Draw.Scale.apply(y, to)])
+      assert_in_delta Enum.at(tops, i), a, 1.0e-6
+      assert_in_delta Enum.at(tops, i) + Enum.at(heights, i), b, 1.0e-6
+    end
+
+    # Each bar is labeled with its signed delta.
+    assert drawn.drawing.svg =~ ">-95<" and drawn.drawing.svg =~ ">85<"
+
+    # A rise is good and a fall bad; lower is better swaps them.
+    fill = fn group -> hd(Regex.run(~r/fill="([^"]+)"/, group, capture: :all_but_first)) end
+    assert fill.(rises) =~ "good" and fill.(falls) =~ "bad"
+
+    [_steps, lower_rises, lower_falls, _total] =
+      groups(svg(refixture("charts.waterfall", bind: %{"polarity" => "lower_is_better"})), "rect")
+
+    assert fill.(lower_rises) =~ "bad" and fill.(lower_falls) =~ "good"
+
+    untotaled = svg(refixture("charts.waterfall", bind: %{"show_total" => false}))
+    assert length(groups(untotaled, "rect")) == 3
+    renamed = svg(refixture("charts.waterfall", bind: %{"total_label" => "Closing"}))
+    assert renamed =~ ">Closing<"
+  end
+
+  defp ridgeline_chart do
+    drawn = value(fixture("charts.ridgeline"))
+    out = drawn.drawing.svg
+    assert count(group(out, "area"), ~r/<path /) == 5
+
+    for region <- ~w(us-east us-west eu asia sa), do: assert(group(out, "text") =~ ">#{region}<")
+
+    # The density is macaw_data's; the ridge step only places it.
+    [area | _rest] = Enum.filter(drawn.compiled.layers, &(&1.kind == :area or &1.kind == "area"))
+    assert [%{"op" => "density"}, %{"op" => "ridge", "field" => "density"}] = area.steps
+
+    flat = svg(refixture("charts.ridgeline", bind: %{"overlap" => 0}))
+    refute group(flat, "area") == group(out, "area")
   end
 
   defp error_bars_chart do
@@ -280,9 +442,42 @@ defmodule Macaw.Frame.SecondCutCatalogTest do
     drawn = value(fixture("charts.calendar_heatmap"))
     assert count(group(drawn.drawing.svg, "rect"), ~r/<rect /) == 91
     assert drawn.drawing.models["main"].scales["y"].domain == [1, 2, 3, 4, 5, 6, 7]
-    # 2026-01-01 is a Thursday in ISO week 1: the week column holds Thursday to Sunday.
-    [layer] = drawn.compiled.layers
-    assert [%{"op" => "time_parts", "parts" => ["iso_week", "weekday", "month"]}] = layer.steps
+    # 2026-01-01 is a Thursday in week 1 from Monday: the week column holds Thursday to
+    # Sunday, so weeks 1 to 14 hold the quarter and April's first day.
+    [cells, months] = drawn.compiled.layers
+
+    assert [
+             %{
+               "op" => "time_parts",
+               "parts" => ["week", "weekday", "month"],
+               "week_start" => "monday"
+             }
+           ] =
+             cells.steps
+
+    assert drawn.drawing.models["main"].scales["x"].domain == Enum.to_list(1..14)
+
+    # A stepped outline a month: January starts on its Thursday, so its outline has eight
+    # corners, and April's one day is a cell's square.
+    outlines =
+      for [d] <-
+            Regex.scan(~r/<path [^>]*d="([^"]+)"/, group(drawn.drawing.svg, "path"),
+              capture: :all_but_first
+            ),
+          do: d
+
+    assert length(outlines) == 4
+    assert Enum.map(outlines, &count(&1, ~r/L/)) == [7, 7, 7, 3]
+    assert [%{"op" => "month_outline"}] = tl(months.steps)
+
+    # From Sunday: January's Sunday the 4th starts week 2, so the weeks shift.
+    sunday = value(refixture("charts.calendar_heatmap", bind: %{"week_start" => "sunday"}))
+    [sunday_cells, _months] = sunday.compiled.layers
+    assert [%{"week_start" => "sunday"}] = sunday_cells.steps
+    refute group(sunday.drawing.svg, "rect") == group(drawn.drawing.svg, "rect")
+
+    plain = svg(refixture("charts.calendar_heatmap", bind: %{"show_months" => false}))
+    assert groups(plain, "path") == []
   end
 
   defp slope_chart do
