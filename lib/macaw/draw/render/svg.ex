@@ -324,6 +324,36 @@ defmodule Macaw.Draw.Render.SVG do
   def tree(other, path, _inherited, _ctx), do: {[], [{path, {:unknown_type, other}}]}
 
   @doc false
+  # One step of keyed segments (spec/10 §6), in the style `inherited` its groups give a
+  # checked node: a plain group as its start tag and its end tag around its children, the
+  # root likewise; any other node, and a group that is clipped, names its identity, moves
+  # (its motion wraps it) or passes a `vector-effect` on, as its markup. The parts
+  # concatenate to `write/1`'s markup of the node.
+  @spec segment(Element.t(), map()) ::
+          {:leaf, iodata()} | {:node, iodata(), iodata(), [Element.t()], map()}
+  def segment(%Element{type: type, clip: nil, attrs: attrs, style: style} = node, inherited)
+      when type in [:group, :root] and not is_map_key(attrs, "data-mw-id") and
+             not is_map_key(style, :transition) and not is_map_key(style, :animation) and
+             not is_map_key(style, :enter) and not is_map_key(style, :exit) and
+             not is_map_key(style, :vector_effect) do
+    ctx = %{resolve: :css}
+
+    {[%Tag{tag: tag, attrs: written}], _faults} =
+      written(%{node | children: []}, [], inherited, ctx)
+
+    name = Atom.to_string(Map.get(@tags, tag, tag))
+    within = if type == :group, do: within(inherited, style), else: inherited
+
+    {:node, ["<", name, Renderer.attributes(written), ">"], ["</", name, ">"], node.children,
+     within}
+  end
+
+  def segment(%Element{} = node, inherited) do
+    {tags, _faults} = tree(node, [], inherited, %{resolve: :css})
+    {:leaf, Enum.map(tags, &Renderer.render/1)}
+  end
+
+  @doc false
   # Every fault of a node and everything under it, by path, writing nothing: the check the
   # canvas encoders run before they write, so every target refuses one scene alike
   # (spec/10 §2.5).

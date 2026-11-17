@@ -17,6 +17,8 @@ defmodule Macaw.Frame.Value.Draw do
   alias Macaw.Frame.Coordinates.{Facet, Model}
   alias Macaw.Frame.Layer.Budget
   alias Macaw.Frame.Render.Target
+  alias Macaw.Frame.Value.Chain
+  alias Macaw.Draw.Render.Segments
   alias Macaw.Frame.Value
 
   @empty Table.new!([])
@@ -58,7 +60,7 @@ defmodule Macaw.Frame.Value.Draw do
                  capped: Enum.any?(layers, & &1.capped),
                  targets: targets,
                  targets_for: targets_for(value),
-                 canvases: canvases(models, layers)
+                 canvases: canvases(value.drawing, models, layers, context)
                }, []}
 
             {:error, found} ->
@@ -165,7 +167,12 @@ defmodule Macaw.Frame.Value.Draw do
 
   # The canvases of a drawing (spec/10 §2.6): one per plot and target, each the layers of
   # that plot drawn on it in layer order, placed at the plot's origin.
-  defp canvases(models, layers) do
+  defp canvases(held, models, layers, context) do
+    held =
+      for %{frame: f, target: t} = c <- Map.get(held || %{}, :canvases) || [],
+          into: %{},
+          do: {{f, t}, c}
+
     for {name, model} <- Enum.sort_by(models, &elem(&1, 0)),
         target <- [:canvas, :binary, :incremental],
         mine = for(%{frame: ^name, target: ^target, group: %Element{} = g} <- layers, do: g),
@@ -178,16 +185,78 @@ defmodule Macaw.Frame.Value.Draw do
           transform: Transform.translate(x + model.margin.left, y + model.margin.top)
         )
 
+      before = Map.get(held, {name, target})
+
+      {stream, kept} =
+        stream(
+          target,
+          scene,
+          before,
+          model,
+          {x + model.margin.left, y + model.margin.top},
+          context
+        )
+
       %{
         frame: name,
         target: target,
         plot: {model.plot.width, model.plot.height},
         scene: scene,
-        stream: stream(target, scene),
+        stream: stream,
+        kept: kept,
         text: text_layer(target, scene)
       }
     end
   end
+
+  # A canvas's stream, written once when the value draws (spec/10 §6, §4.9): the canvas
+  # commands and the binary stream as keyed segments, the held canvas's segment cache
+  # read so an unchanged node is not written again; the incremental canvas as its chain of
+  # records (`Macaw.Frame.Value.Chain`). `{entries, kept}`, `kept` what the next draw reads.
+  defp stream(:canvas, scene, before, _model, _origin, _context) do
+    case Segments.json(scene, cache(before)) do
+      {segments, cache} when is_list(segments) -> {segments, cache}
+      {:error, _faults} -> {[], %{}}
+    end
+  end
+
+  defp stream(:binary, scene, before, _model, _origin, _context) do
+    case Segments.binary(scene, cache(before)) do
+      {segments, cache} when is_list(segments) -> {segments, cache}
+      {:error, _faults} -> {[], %{}}
+    end
+  end
+
+  defp stream(:incremental, scene, before, model, {px, py}, context) do
+    mapping = mapping(model, {px, py})
+    held = with %{kept: %{chain: _} = kept} <- before, do: kept
+    chain = Chain.next(if(is_map(held), do: held), scene, mapping, context.size)
+    {chain.chain, chain}
+  end
+
+  defp cache(%{kept: kept}) when is_map(kept), do: kept
+  defp cache(_before), do: %{}
+
+  # How the plot maps its window (spec/10 §4.9): the viewport scale's pixels per unit
+  # `k`, its domain's low end `d0` in the same units, and the plot's rectangle, so a tick
+  # reads its offset as `(d0' − d0)·k`. A frame with no window maps nothing.
+  defp mapping(%Model{node: %{viewport: %{scale: scale}}, scales: scales, plot: plot}, {px, py}) do
+    with %{} = realized <- Map.get(scales || %{}, to_string(scale)),
+         [lo, hi] <- Map.get(realized, :domain),
+         {a, b} when is_number(a) and is_number(b) <-
+           {Macaw.Draw.Scale.apply(realized, lo), Macaw.Draw.Scale.apply(realized, hi)},
+         span when span != 0 <- unit(hi) - unit(lo) do
+      %{k: (b - a) / span, d0: unit(lo), viewport: {px, py, plot.width, plot.height}}
+    else
+      _none -> nil
+    end
+  end
+
+  defp mapping(_model, _origin), do: nil
+
+  defp unit(%DateTime{} = t), do: DateTime.to_unix(t, :microsecond) / 1_000_000
+  defp unit(n) when is_number(n), do: n
+  defp unit(_other), do: 0
 
   # The text layer of a binary canvas (spec/10 §2.6, §4.6): the stream carries no text, so
   # the canvas's texts are SVG over it, each where the canvas places it, its groups'
@@ -217,30 +286,6 @@ defmodule Macaw.Frame.Value.Draw do
   end
 
   defp texts(_node), do: nil
-
-  # A canvas's stream, written once when the value draws (spec/10 §6): the canvas
-  # commands' JSON items, which the hook joins with commas and brackets.
-  defp stream(:canvas, scene) do
-    case Render.render(scene, :canvas, format: :json) do
-      {:ok, json} ->
-        json = IO.iodata_to_binary(json)
-        [{"0", binary_part(json, 1, byte_size(json) - 2)}]
-
-      {:error, _faults} ->
-        []
-    end
-  end
-
-  # The binary stream as one Base64 entry (spec/10 §4.2, §6), written by the encoder's
-  # `to_base64/1`, the one place a stream becomes text.
-  defp stream(:binary, scene) do
-    case Render.render(scene, :binary, []) do
-      {:ok, bytes} -> [{"0", Macaw.Draw.Render.Binary.to_base64(IO.iodata_to_binary(bytes))}]
-      {:error, _faults} -> []
-    end
-  end
-
-  defp stream(_target, _scene), do: []
 
   defp layers(%Value{compiled: compiled, context: context} = value, models, tables, chosen) do
     # A layer reading no slot (a basemap's tiles, assets never data, spec/05 §6.4) draws

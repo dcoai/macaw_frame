@@ -232,9 +232,11 @@ defmodule Macaw.Frame.Render do
 
   # The stream's entries as the drawing holds them, each `{key, text}`: the render writes
   # them and computes nothing.
-  defp stream(%{stream: entries}) when is_list(entries) do
-    for {key, text} <- entries,
-        do: ["<i", attrs([{"data-c", text}, {"data-seq", key}]), "></i>"]
+  # A segment's key is its entry's `data-k`, what a keyed comprehension keys it by; an
+  # incremental record's is its `data-seq`, which the hook replays in order (§4.9).
+  defp stream(%{stream: entries, target: target}) when is_list(entries) do
+    name = if target == :incremental, do: "data-seq", else: "data-k"
+    for {key, text} <- entries, do: ["<i", attrs([{"data-c", text}, {name, key}]), "></i>"]
   end
 
   defp stream(_canvas), do: []

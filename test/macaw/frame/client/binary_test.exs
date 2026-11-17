@@ -324,8 +324,13 @@ defmodule Macaw.Frame.Client.BinaryTest do
     html = Macaw.Frame.Test.A11y.render(value, mode: :live)
     [_, text_layer] = String.split(html, ~s(mw-frame-text"), parts: 2)
     assert text_layer =~ "<text" and text_layer =~ "load"
-    [_, stream] = Regex.run(~r/data-c="([^"]*)"/, html)
-    {:ok, records} = Decoder.decode(Base.decode64!(stream))
+
+    stream =
+      for [_, piece] <- Regex.scan(~r/data-c="([^"]*)"/, html),
+          into: <<>>,
+          do: Base.decode64!(piece)
+
+    {:ok, records} = Decoder.decode(stream)
     assert Enum.any?(records, &match?({:path, _}, &1))
   end
 

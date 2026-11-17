@@ -373,6 +373,158 @@ defmodule Macaw.Frame.Client.CanvasTest do
     end
   end
 
+  # rendering-targets-opacity
+  @tag verifies: ["spec/10-rendering.md#rendering-targets-opacity"]
+  test "rendering-targets-opacity", do: rendering_targets_opacity()
+
+  # The raster half (the same pixels as resvg's raster of the SVG) runs where resvg is,
+  # in the :resvg test below.
+  defp rendering_targets_opacity do
+    alias Macaw.Frame.Test.CanvasReplay
+
+    circle = Element.circle(5, 5, 4, %{fill: "#f00", opacity: 0.5})
+
+    scene =
+      Element.group([Element.group([circle], style: %{opacity: 0.5})], style: %{opacity: 0.5})
+
+    assert [%{alpha: 0.125}] = CanvasReplay.geometric(CanvasReplay.draws(:canvas, scene))
+    assert [%{alpha: 0.125}] = CanvasReplay.draws(:binary, scene)
+
+    # An incremental strip's region stream draws it at the same alpha.
+    {:ok, record} =
+      Macaw.Draw.Render.Incremental.encode_incremental({2, 0}, {20, 20}, [{{0, 0, 20, 20}, scene}])
+
+    {:ok, [{:incremental, :scroll_x, _, _, _, [{_region, records}]}]} =
+      Macaw.Draw.Render.Binary.Decoder.decode(record)
+
+    assert [%{alpha: 0.125}] = CanvasReplay.records(records)
+
+    # The SVG-element stream folds the element's opacity into its color: the product holds.
+    {:ok, svg_stream} = Macaw.Draw.Render.Binary.encode(Macaw.Draw.SVG.Element.from_ir(scene), [])
+    [%{alpha: alpha, paint: {_, _, _, a}}] = CanvasReplay.stream(svg_stream)
+    assert_in_delta alpha * a / 255, 0.125, 0.005
+  end
+
+  @tag :resvg
+  # rendering-targets-opacity
+  @tag verifies: ["spec/10-rendering.md#rendering-targets-opacity"]
+  test "a circle at 0.125 through three opacities rasterizes as resvg rasterizes the SVG" do
+    circle = Element.circle(10, 10, 8, %{fill: "#ff0000", opacity: 0.5})
+
+    scene =
+      Element.group([Element.group([circle], style: %{opacity: 0.5})], style: %{opacity: 0.5})
+
+    flat = Element.circle(10, 10, 8, %{fill: "#ff0000", opacity: 0.125})
+
+    raster = fn node ->
+      {:ok, svg} = Macaw.Draw.Render.to_string([node], :svg, width: 20, height: 20)
+      {:ok, png, _warnings} = Macaw.Draw.Render.Raster.to_png(svg, Macaw.Frame.Test.Resvg.opts())
+      png
+    end
+
+    # The canvas writes the product as one alpha: the flat circle is its picture.
+    {_w, _h, a} = Macaw.Frame.Test.Png.decode(raster.(scene))
+    {_w, _h, b} = Macaw.Frame.Test.Png.decode(raster.(flat))
+    assert Macaw.Frame.Test.Png.differing(a, b, 2) == 0
+  end
+
+  # The grid gate's canvas rows (spec/12 §5.1): visualize's bounds per target and grid.
+  @grid_bounds %{
+    {:canvas, {50, 50}} => 3_400_000,
+    {:canvas, {16, 30}} => 670_000,
+    {:binary, {50, 50}} => 3_500_000,
+    {:binary, {16, 30}} => 690_000
+  }
+
+  # Measured 2026-11-17 (macaw_frame#69), the delivery and the render with the host's
+  # declarations held: canvas 3,041,053 and 636,527; binary 2,838,609 and 597,635.
+  @grid_measured %{
+    {:canvas, {50, 50}} => 3_041_053,
+    {:canvas, {16, 30}} => 636_527,
+    {:binary, {50, 50}} => 2_838_609,
+    {:binary, {16, 30}} => 597_635
+  }
+
+  # perf-grid-work
+  @tag :gate
+  @tag timeout: 600_000
+  @tag verifies: ["spec/12-performance.md#perf-grid-work"]
+  test "perf-grid-work", do: perf_grid_work()
+
+  defp perf_grid_work do
+    alias Macaw.Frame.Test.{Grid, Work}
+
+    for {{target, {rows, cols}} = row, bound} <- @grid_bounds do
+      {value, now} = Grid.before(rows, cols, render: target)
+      declarations = Grid.declarations(value)
+      {count, {moved, markup}} = Work.gate(fn -> Grid.moved(value, now, declarations) end)
+
+      assert moved.faults == [] and markup =~ "<canvas"
+      assert [%{target: ^target}] = moved.drawing.canvases
+
+      assert count <= bound,
+             "#{rows} × #{cols} on #{target}: #{count} reductions, over #{bound} " <>
+               "(measured #{@grid_measured[row]})"
+    end
+  end
+
+  # perf-grid-wire
+  @tag :gate
+  @tag timeout: 600_000
+  @tag verifies: ["spec/12-performance.md#perf-grid-wire"]
+  test "perf-grid-wire", do: perf_grid_wire()
+
+  # Measured 2026-11-17: canvas 1,497 bytes of 2,424,239; binary 1,056 of 1,312,985.
+  defp perf_grid_wire do
+    alias Macaw.Frame.Test.Grid
+
+    for target <- [:canvas, :binary] do
+      {value, now} = Grid.before(50, 50, render: target)
+      declarations = Grid.declarations(value)
+      first = Grid.render(value, declarations)
+      {_moved, markup} = Grid.moved(value, now, declarations)
+      sent = byte_size(Grid.wire(first, markup))
+      whole = byte_size(Grid.wire("", first))
+
+      assert sent <= 200_000, "#{target}: a move sent #{sent} bytes"
+      assert sent < whole / 10, "#{target}: a move sent #{sent} bytes; the first render #{whole}"
+    end
+  end
+
+  # perf-grid-ms
+  @tag :benchmark
+  @tag verifies: ["spec/12-performance.md#perf-grid-ms"]
+  test "perf-grid-ms", do: perf_grid_ms()
+
+  defp perf_grid_ms do
+    alias Macaw.Frame.Test.Grid
+
+    for target <- [:canvas, :binary],
+        {{rows, cols}, budget} <- [{{50, 50}, 100}, {{16, 30}, 25}] do
+      {before, now} = Grid.move(rows, cols)
+      {value, _now} = Grid.before(rows, cols, render: target)
+      declarations = Grid.declarations(value)
+
+      task =
+        Task.async(fn ->
+          {times, _value} =
+            Enum.map_reduce(1..9, value, fn i, value ->
+              delivery = if rem(i, 2) == 1, do: now, else: before
+
+              {us, {moved, _markup}} =
+                :timer.tc(fn -> Grid.moved(value, delivery, declarations) end)
+
+              {us, moved}
+            end)
+
+          times |> Enum.take(-5) |> Enum.sort() |> Enum.at(2)
+        end)
+
+      median = Task.await(task, :infinity)
+      assert median <= budget * 1000, "#{rows} × #{cols} on #{target}: #{div(median, 1000)} ms"
+    end
+  end
+
   test "every renderer answers faults for a scene it cannot write, on the canvas too" do
     check all({scene, _expected} <- Generators.malformed_scene(), max_runs: 50) do
       {:error, svg} = Render.render(scene, :svg, [])
@@ -383,12 +535,13 @@ end
 
 defmodule Macaw.Frame.Client.CanvasAgreeTest.Helpers do
   @moduledoc false
-  # Draws compared in everything but the box, which f32 and an ellipse's cubic arcs hold
-  # within half a unit.
+  # Draws compared field by field: the box within half a unit (f32 and an ellipse's cubic
+  # arcs hold it so), every other number within the f32 the binary stream writes it in.
   def same?(a, b) do
     length(a) == length(b) and
       Enum.all?(Enum.zip(a, b), fn {x, y} ->
-        Map.delete(x, :box) == Map.delete(y, :box) and close?(x.box, y.box)
+        Map.keys(x) == Map.keys(y) and close?(x.box, y.box) and
+          Enum.all?(Map.delete(x, :box), fn {k, v} -> near?(v, Map.fetch!(y, k)) end)
       end)
   end
 
@@ -399,4 +552,14 @@ defmodule Macaw.Frame.Client.CanvasAgreeTest.Helpers do
       Enum.all?(Enum.zip(a, b), fn {p, q} -> abs(p - q) <= 0.5 + 1.0e-3 * max(abs(p), abs(q)) end)
 
   defp close?(_a, _b), do: false
+
+  defp near?(a, b) when is_number(a) and is_number(b), do: abs(a - b) <= 2.0e-3 * max(1, abs(b))
+
+  defp near?(a, b) when is_list(a) and is_list(b),
+    do: length(a) == length(b) and Enum.all?(Enum.zip(a, b), fn {p, q} -> near?(p, q) end)
+
+  defp near?(a, b) when is_tuple(a) and is_tuple(b),
+    do: near?(Tuple.to_list(a), Tuple.to_list(b))
+
+  defp near?(a, b), do: a == b
 end

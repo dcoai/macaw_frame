@@ -22,6 +22,13 @@
       "the :benchmark test of spec/12 §5.1 (perf-grid-ms) reports the milliseconds a move stands for; excluded from the default suite, whose gates count reductions"
   },
   %{
+    file: "test/macaw/frame/client/canvas_test.exs",
+    call: ":timer.tc",
+    count: 1,
+    reason:
+      "the :benchmark test of spec/12 §5.1 (perf-grid-ms) on the canvas commands and the binary canvas; excluded from the default suite, whose gates count reductions"
+  },
+  %{
     file: "test/macaw/frame/perf_live_test.exs",
     call: ":timer.tc",
     count: 1,
