@@ -549,23 +549,9 @@ defmodule Macaw.Frame.LayerKit do
     end)
   end
 
+  # Each draw's row reads counted, every draw of the check in its one trace session.
   defp run(:columns, setup) do
-    Enum.flat_map(setup.fixtures, fn fixture ->
-      where = where(fixture, :default)
-      tables = [fixture.table, chunked(fixture.table)]
-
-      Enum.flat_map(tables, fn table ->
-        case prepared(setup, fixture, Theme.default(), table) do
-          {:ok, %{layer: layer, model: model, table: table}} ->
-            counts = row_reads(fn -> setup.kind.draw(layer, table, model) end)
-
-            for {{_m, fun, _a}, n} <- counts, n > 0, do: {:columns, {where, {:row_read, fun, n}}}
-
-          {:error, reason} ->
-            [{:columns, {where, {:prepare, reason}}}]
-        end
-      end) ++ chunked_same(setup, fixture, where)
-    end)
+    in_session(@row_reads, fn session -> columns(setup, session) end)
   end
 
   # A kind places its numbers from their packed columns (spec/04 §1.3, macaw_frame#62):
@@ -573,32 +559,7 @@ defmodule Macaw.Frame.LayerKit do
   # `:point` column a channel places; a raw reading (a series, a text, a geometry, a
   # color) is a term and may be.
   defp run(:no_decode, setup) do
-    Enum.flat_map(setup.fixtures, fn fixture ->
-      where = where(fixture, :default)
-
-      Enum.flat_map([fixture.table, chunked(fixture.table)], fn table ->
-        case prepared(setup, fixture, Theme.default(), table) do
-          {:ok, %{layer: layer, model: model, table: table}} ->
-            placed = placed_fields(setup.kind, layer)
-
-            traced_calls(fn -> setup.kind.draw(layer, table, model) end, @decodes)
-            |> Enum.flat_map(fn {_mfa, [read, name], caller} ->
-              # A gather of the rows an edge names (`Table.rows_at/2`) decodes inside
-              # macaw_data, those rows only: what the kit counts is the kind's own.
-              if name in placed and not data?(caller) and
-                   Table.column_type(read, name) in [:number, :time, :point],
-                 do: [name],
-                 else: []
-            end)
-            |> Enum.frequencies()
-            |> Enum.map(fn {name, n} -> {:no_decode, {where, {:decoded, name, n}}} end)
-
-          {:error, reason} ->
-            [{:no_decode, {where, {:prepare, reason}}}]
-        end
-      end)
-      |> Enum.uniq()
-    end)
+    in_session(@decodes, fn session -> no_decode(setup, session) end)
   end
 
   defp run(:series, setup) do
@@ -650,6 +611,58 @@ defmodule Macaw.Frame.LayerKit do
   end
 
   # -- the checks' parts ----------------------------------------------------------------------
+
+  # Every fixture drawn over its table and its chunked table, each draw traced in
+  # `session`: its row reads counted.
+  defp columns(setup, session) do
+    Enum.flat_map(setup.fixtures, fn fixture ->
+      where = where(fixture, :default)
+      tables = [fixture.table, chunked(fixture.table)]
+
+      Enum.flat_map(tables, fn table ->
+        case prepared(setup, fixture, Theme.default(), table) do
+          {:ok, %{layer: layer, model: model, table: table}} ->
+            counts = row_reads(session, fn -> setup.kind.draw(layer, table, model) end)
+
+            for {{_m, fun, _a}, n} <- counts, n > 0, do: {:columns, {where, {:row_read, fun, n}}}
+
+          {:error, reason} ->
+            [{:columns, {where, {:prepare, reason}}}]
+        end
+      end) ++ chunked_same(setup, fixture, where)
+    end)
+  end
+
+  # Every fixture drawn over its table and its chunked table, each draw traced in
+  # `session`: the placed numeric columns it decodes itself.
+  defp no_decode(setup, session) do
+    Enum.flat_map(setup.fixtures, fn fixture ->
+      where = where(fixture, :default)
+
+      Enum.flat_map([fixture.table, chunked(fixture.table)], fn table ->
+        case prepared(setup, fixture, Theme.default(), table) do
+          {:ok, %{layer: layer, model: model, table: table}} ->
+            placed = placed_fields(setup.kind, layer)
+
+            traced_calls(session, fn -> setup.kind.draw(layer, table, model) end)
+            |> Enum.flat_map(fn {_mfa, [read, name], caller} ->
+              # A gather of the rows an edge names (`Table.rows_at/2`) decodes inside
+              # macaw_data, those rows only: what the kit counts is the kind's own.
+              if name in placed and not data?(caller) and
+                   Table.column_type(read, name) in [:number, :time, :point],
+                 do: [name],
+                 else: []
+            end)
+            |> Enum.frequencies()
+            |> Enum.map(fn {name, n} -> {:no_decode, {where, {:decoded, name, n}}} end)
+
+          {:error, reason} ->
+            [{:no_decode, {where, {:prepare, reason}}}]
+        end
+      end)
+      |> Enum.uniq()
+    end)
+  end
 
   defp declarations(kind),
     do:
@@ -1036,20 +1049,38 @@ defmodule Macaw.Frame.LayerKit do
   defp data?(_caller), do: false
 
   # The calls a run of `fun` makes to the row readers, counted.
-  defp row_reads(fun) do
-    Enum.reduce(traced_calls(fun, @row_reads), Map.new(@row_reads, &{&1, 0}), fn {mfa, _args,
-                                                                                  _caller},
-                                                                                 counts ->
+  defp row_reads(session, fun) do
+    session
+    |> traced_calls(fun)
+    |> Enum.reduce(Map.new(@row_reads, &{&1, 0}), fn {mfa, _args, _caller}, counts ->
       Map.update(counts, mfa, 1, &(&1 + 1))
     end)
   end
 
-  # The calls a run of `fun` makes to `mfas`, each with its arguments, in order, traced by
-  # a session of its own, so it never disturbs another tracer.
-  defp traced_calls(fun, mfas) do
+  # `fun` given a trace session of the kit's own whose patterns trace `mfas` with their
+  # callers, so it never disturbs another tracer; the session is destroyed after.
+  #
+  # A check opens one session and traces each of its draws in it (macaw_frame#93). Setting
+  # or clearing a function pattern waits for thread progress on every scheduler: about
+  # 62 ms idle and 1.8 s with 64 busy processes. Opened per draw, that cost passed
+  # `LayerRulesTest`'s timeout under load. A pattern only fires in the processes its
+  # session traces, and each draw runs in a process of its own, so one session keeps each
+  # draw's calls apart from every other's.
+  defp in_session(mfas, fun) do
+    session = :trace.session_create(:macaw_frame_layer_kit, self(), [])
+    caller = [{:_, [], [{:message, {:caller}}]}]
+    for mfa <- mfas, do: :trace.function(session, mfa, caller, [:local])
+    result = fun.(session)
+    :trace.session_destroy(session)
+    result
+  end
+
+  # The calls a run of `fun` makes to the session's traced functions, each with its
+  # arguments and caller, in order: `fun` runs in a process of its own, the only one this
+  # call traces in `session`.
+  defp traced_calls(session, fun) do
     parent = self()
     tag = make_ref()
-    session = :trace.session_create(:macaw_frame_layer_kit, parent, [])
 
     {pid, monitor} =
       spawn_monitor(fn ->
@@ -1059,11 +1090,9 @@ defmodule Macaw.Frame.LayerKit do
       end)
 
     :trace.process(session, pid, true, [:call])
-    caller = [{:_, [], [{:message, {:caller}}]}]
-    for mfa <- mfas, do: :trace.function(session, mfa, caller, [:local])
     send(pid, :go)
 
-    counts =
+    calls =
       receive do
         {^tag, :done, _result} ->
           ref = :trace.delivered(session, pid)
@@ -1076,9 +1105,8 @@ defmodule Macaw.Frame.LayerKit do
 
     send(pid, :stop)
     receive do: ({:DOWN, ^monitor, :process, ^pid, _} -> :ok)
-    :trace.session_destroy(session)
     flush(pid)
-    counts
+    calls
   end
 
   defp traced(pid, acc) do

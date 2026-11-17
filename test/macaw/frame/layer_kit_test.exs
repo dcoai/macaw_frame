@@ -10,6 +10,7 @@ defmodule Macaw.Frame.LayerKitTest do
 
   alias Macaw.Frame.LayerKit
   alias Macaw.Frame.LayerKitTest.DotKit
+  alias Macaw.Frame.Test.Trace
   alias Macaw.Frame.Test.LayerKinds.{Decoding, Dot, Rowwise}
 
   # layers-kit-use
@@ -38,6 +39,17 @@ defmodule Macaw.Frame.LayerKitTest do
 
     assert [{:no_decode, {{"dots", :cartesian, :svg, :default}, {:decoded, "v", 1}}}] =
              LayerKit.check(:no_decode, Decoding, [])
+
+    # A traced check opens one trace session for all its draws, not one per draw: setting
+    # a pattern waits on every scheduler, which under load passed the suite's timeout
+    # (#93). Dot's fixture draws twice, over its table and its chunked table.
+    for check <- [:columns, :no_decode] do
+      assert {%{{:trace, :session_create, 3} => 1}, []} =
+               Trace.count(fn -> LayerKit.check(check, Dot, []) end, [
+                 {:trace, :session_create, 3}
+               ]),
+             "#{check}"
+    end
 
     assert LayerKit.check(:nope, Dot, []) == [{:kit, {[:check], {:unknown, :check, :nope}}}]
     assert LayerKit.check(Enum, []) == [{:kit, {[:kind], {:not_a_kind, Enum}}}]
