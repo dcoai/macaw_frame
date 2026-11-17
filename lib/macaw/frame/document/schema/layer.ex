@@ -64,7 +64,8 @@ defmodule Macaw.Frame.Document.Schema.Layer do
       spec(:transition, {:node, :transition}, :geometry),
       spec(:id, :name, :content),
       spec(:frame, :name, :binding),
-      spec(:defaults, {:node, :defaults}, :style)
+      spec(:defaults, {:node, :defaults}, :style),
+      spec(:show, :boolean, :content, default: true)
     ]
   end
 

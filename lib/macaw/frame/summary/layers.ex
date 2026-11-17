@@ -69,9 +69,24 @@ defmodule Macaw.Frame.Summary.Layers do
   def entries(%Value{drawing: %{layers: drawn}} = value) when is_list(drawn) do
     order = value |> frames() |> Enum.map(&elem(&1, 0)) |> Enum.with_index() |> Map.new()
 
+    drawn = Enum.filter(drawn, &Map.has_key?(order, &1.frame))
+
+    # A layer alone in its frame is told so, so a kind that is auxiliary beside a data
+    # layer (a band) is the frame's data when nothing else is (spec/04 §4.4).
+    alone = for {frame, [_one]} <- Enum.group_by(drawn, & &1.frame), into: MapSet.new(), do: frame
+
     drawn
-    |> Enum.filter(&Map.has_key?(order, &1.frame))
     |> Enum.sort_by(&{Map.fetch!(order, &1.frame), &1.index})
+    |> Enum.map(fn dl ->
+      if MapSet.member?(alone, dl.frame),
+        do:
+          update_in(
+            dl,
+            [:layer],
+            &Map.update(&1, "context", %{alone: true}, fn c -> Map.put(c, :alone, true) end)
+          ),
+        else: dl
+    end)
     |> Enum.map(&entry(value, &1))
     |> Enum.reject(&is_nil/1)
   end
@@ -100,7 +115,8 @@ defmodule Macaw.Frame.Summary.Layers do
         steps: steps,
         contribution: contribution,
         data?: not contribution.auxiliary,
-        schema: dl.layer |> Map.get("context", %{}) |> Map.get(:schema),
+        # The source's schema, read by the fields the cell binds the roles to (`source/2`).
+        schema: Map.get(context.schemas || %{}, dl.slot),
         bindings: bindings,
         labels: Label.fields(Map.get(dl.layer, "label"))
       }

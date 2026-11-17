@@ -19,8 +19,9 @@ defmodule Macaw.Frame.Legend do
     `:row`, `:height`, `:width` that holds.
   - **Fit** (§3.3.4): `status/2` is the model's `legend_fit`, `extent/2` its box less the 8.
 
-  The options: `:theme`, `:mode`, `:styles` (the design's styles) and `:schemas` (each
-  slot's schema, for declared names). Copied from visualize's `Visualize.Chart.Frame.Legend`.
+  The options: `:theme`, `:mode`, `:styles` (the design's styles), `:schemas` (each
+  slot's schema, for declared names) and `:bindings` (the cell's binding of each slot's
+  roles to the schema's fields). Copied from visualize's `Visualize.Chart.Frame.Legend`.
   """
 
   alias Macaw.Data.Schema, as: SlotSchema
@@ -121,6 +122,7 @@ defmodule Macaw.Frame.Legend do
 
   defp layout(%Model{node: node} = model, opts) do
     case Map.get(node, :legend) do
+      %{show: false} -> nil
       %{} = legend when not is_struct(legend) -> layout(model, legend, opts)
       _none -> nil
     end
@@ -229,12 +231,25 @@ defmodule Macaw.Frame.Legend do
     case Map.get(legend, :values) do
       [_ | _] = values ->
         styles = Keyword.get(opts, :styles, %{})
+        scale = Map.get(model.scales, legend |> Map.get(:scale) |> Names.name())
 
         for {value, i} <- Enum.with_index(values, 1) do
           {label, full} =
             cut(prefix <> (named.(value) || Axis.default_label(value)) <> unit, max_label)
 
-          {value, label, full, named_swatch(value, styles, i, theme, mode)}
+          swatch =
+            case scale && Scale.apply(scale, value) do
+              %Color{} = color ->
+                color
+
+              color when is_tuple(color) and elem(color, 0) != :error ->
+                swatch(color, i, theme, mode)
+
+              _none ->
+                named_swatch(value, styles, i, theme, mode)
+            end
+
+          {value, label, full, swatch}
         end
 
       _scale ->
@@ -271,14 +286,18 @@ defmodule Macaw.Frame.Legend do
 
     scale = legend |> Map.get(:scale) |> Names.name()
 
+    bindings = opts |> Keyword.get(:bindings) |> then(&if(is_map(&1), do: &1, else: %{}))
+
     maps =
       with true <- map_size(schemas) > 0,
            {:ok, nodes} <- Scales.model_nodes(model) do
         for {^scale, layer, _channel, reading} <-
               Scales.reads(model.module, model.node, model.layers, nodes),
-            field = field(reading),
-            field != nil,
-            %SlotSchema{} = schema <- [Map.get(schemas, Map.get(layer, :slot) || "")],
+            role = field(reading),
+            role != nil,
+            slot = Map.get(layer, :slot) || "",
+            field = bound(bindings, slot, role),
+            %SlotSchema{} = schema <- [Map.get(schemas, slot)],
             names = SlotSchema.value_names(schema, field),
             map_size(names) > 0,
             do: names
@@ -290,6 +309,14 @@ defmodule Macaw.Frame.Legend do
       Enum.find_value(maps, fn names ->
         Enum.find_value(names, fn {v, name} -> if Names.same?(v, value), do: name end)
       end)
+    end
+  end
+
+  # The source field a role is bound to on the cell (`:bindings`), else the role itself.
+  defp bound(bindings, slot, role) do
+    case bindings |> Map.get(slot, %{}) |> then(&if(is_map(&1), do: Map.get(&1, role))) do
+      field when is_binary(field) -> field
+      _unbound -> role
     end
   end
 
@@ -319,7 +346,7 @@ defmodule Macaw.Frame.Legend do
   defp swatch(%Color{} = color, _i, _theme, _mode), do: color
 
   defp swatch(color, i, theme, mode) when is_tuple(color) do
-    case Theme.resolve(theme, color, mode) do
+    case Color.resolve(color, theme, mode) do
       {:ok, resolved} -> resolved
       _not_a_color -> resolve(theme, {:series, i}, mode)
     end

@@ -13,7 +13,7 @@ defmodule Macaw.Frame.Document.Compile do
   alias Macaw.Draw.Render.Motion
   alias Macaw.Frame.{Compiled, Coordinates, Style, Writes}
   alias Macaw.Frame.Document
-  alias Macaw.Frame.Document.{Apply, Facts, Migration, Schema}
+  alias Macaw.Frame.Document.{Apply, Choice, Facts, Migration, Schema}
   alias Macaw.Frame.Document.Validator.Generators
   alias Macaw.Frame.Style.{Defaults, Inherited, Parts}
   alias Macaw.Layers.{Fault, Names, Theme, Var}
@@ -275,6 +275,7 @@ defmodule Macaw.Frame.Document.Compile do
     design
     |> Map.get(:layers, [])
     |> Enum.with_index()
+    |> Enum.reject(fn {layer, _i} -> is_map(layer) and Map.get(layer, :show) == false end)
     |> Enum.map(fn {layer, i} ->
       frame = Map.get(layer, :frame) || one
       kind = Map.get(layer, :kind)
@@ -605,24 +606,27 @@ defmodule Macaw.Frame.Document.Compile do
       sync: Map.get(compiled.context, :sync),
       units: Map.get(compiled.context, :units),
       zone: Map.get(compiled.context, :zone),
-      styles: Map.get(compiled.design, :styles) || %{}
+      styles: Map.get(compiled.design, :styles) || %{},
+      # The models a facet resolves its inner model in: the Frame module's, as validated,
+      # never a registry built again per realization.
+      registry: compiled.options.models
     ]
 
     opts = Enum.reject(opts, fn {_key, value} -> is_nil(value) end)
     Coordinates.realize_all(registry, compiled.design, inputs(compiled, tables, served), opts)
   end
 
-  # What a model realizes from: each frame's layers, each with its slot's table if given,
-  # and each slot's served facts (a scale following the window reads its served window,
-  # spec/05 §3.2).
+  # What a model realizes from: each frame's layers, each with its slot's table if given
+  # (or the table its leading data steps made, keyed `{:layer, index}`), and each slot's
+  # served facts (a scale following the window reads its served window, spec/05 §3.2).
   defp inputs(%Compiled{} = compiled, tables, served) do
     schemas = compiled.context |> Map.get(:schemas, %{})
 
     slots =
-      Map.new(tables, fn {slot, table} ->
+      for {slot, table} <- tables, not is_tuple(slot), into: %{} do
         {slot,
          %{table: table, schema: Map.get(schemas, slot), served: Map.get(served, slot, %{})}}
-      end)
+      end
 
     frames = compiled.design |> Map.get(:frames, %{}) |> Macaw.Layers.Names.keys()
 
@@ -650,7 +654,7 @@ defmodule Macaw.Frame.Document.Compile do
                colors: colors(Map.get(compiled.styles.sites, layer.style)),
                slot: layer.slot,
                label: layer.label,
-               table: Map.get(tables, layer.slot)
+               table: Map.get(tables, {:layer, layer.index}, Map.get(tables, layer.slot))
              }
            end),
          slots: slots
@@ -820,13 +824,12 @@ defmodule Macaw.Frame.Document.Compile do
   @spec bound(Compiled.t(), String.t(), term()) ::
           {:ok, Compiled.t()} | {:error, [Fault.t(), ...]}
   def bound(%Compiled{} = compiled, name, value) do
+    values = Map.put(compiled.values, name, value)
+    template = Migration.canonical(Map.delete(compiled.template, :vars))
+
     with {:ok, paths} <- bound_paths(compiled, name),
-         :ok <- declared(compiled.design, name, value) do
-      values = Map.put(compiled.values, name, value)
-
-      rebound =
-        Var.bind(Document, Migration.canonical(Map.delete(compiled.template, :vars)), values)
-
+         :ok <- declared(compiled.design, name, value),
+         {:ok, rebound} <- Choice.resolve(Var.bind(Document, template, values)) do
       design =
         Enum.reduce(paths, compiled.design, fn path, design ->
           put_at(design, path, get_at(rebound, path))
@@ -885,9 +888,9 @@ defmodule Macaw.Frame.Document.Compile do
     else
       schemas = Map.put(compiled.context.schemas, slot, schema)
       values = compiled.values
-      resolved = Var.bind(Document, compiled.template, values)
 
-      with {:ok, read} <- facts(resolved, schemas),
+      with {:ok, resolved} <- Choice.resolve(Var.bind(Document, compiled.template, values)),
+           {:ok, read} <- facts(resolved, schemas),
            {:ok, checked} <-
              validate(read, %{layers: compiled.options.kinds, models: compiled.options.models},
                generators: compiled.options.registry

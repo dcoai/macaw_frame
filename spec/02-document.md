@@ -1101,6 +1101,18 @@ A `:text` is one string with holes: `#{var(name)}` a variable, `#{field(name)}` 
 parse/1 and unparse/1 are inverses over generated texts with every hole kind and escaped #{; Var.free reports a text's variable once at its key; an unclosed hole is {:template, :unterminated}
 ```
 
+### 7.5 Choices and shown parts {#vars-choices}
+
+A parameter sometimes decides a value it is not itself: a legend's position for a chart's `"auto"`, a frame's model for a partition's shape, whether a layer draws at all ([13-catalogs](13-catalogs.md) §3). Two terms say it, both resolved at application with the variables, so a fragment stays data and its free variables stay its parameters.
+
+- **A choice** `{:case, var(name), cases}`, written `Macaw.Frame.Document.choose/2`, stands where a value can and is the value `cases` gives the variable's value: a key matched by spelling (an atom's string, a string, a boolean, `nil`), and `:else` for every value no other key names. A case is a value, never a node: the map form writes the choice as `{"$case": [on, [[key, value], …], else]}`. A case may hold a variable or another choice, resolved in turn. A value no case names is `{:no_case, value}` at the choice's path; before application the validator reads a choice as the variable it is on, so it is typed where its value stands once resolved (§7.1). `Var.free` reports a choice's variables at its key (§8.4's `holes/3`).
+- **`show`** (`:boolean`, `:content`, default `true`, merged `:override`) is a key of a layer, a label and a legend: `false` draws nothing of it, and a layer not shown reads no rows and adds nothing to a scale's domain. A boolean parameter reaches it as a variable.
+- **A member of an enumeration may be spelled as a string** wherever a variable stands for it: a `:category` variable's `"monotone_x"` at a curve's `type` reads as the member it spells, and no atom is made.
+
+```test:document-vars-choices
+a choice on a variable resolves to the case of its value, its else case for any other and {:no_case, value} where none names it; its variables are free at its key and bound with the rest; it round-trips through the map and JSON forms; a layer, a label or a legend with show false draws nothing and its layer reads no rows; a string at an enumeration's place reads as the member it spells
+```
+
 ## 8. Composition and the stack {#document-composition}
 
 **Composition is the kernel's** (frame proposal §6): fragments, use sites (`ref → local → mask → bind → stack`), `compose`, `stack`, masks, `Var.free` and composites are `macaw_layers` 02's, run with `Macaw.Frame.Document` as the type. This section is what the type supplies (visualize spec/14 §8, §19, D-81–D-84, D-92, D-98–D-104, D-244).
@@ -1649,6 +1661,7 @@ render/2 of the default theme draws the five samples and the chrome card in lite
 - **A layer's data is a slot and a list of steps through one operations registry**: macaw_data's table operations and macaw_frame's spatial transforms (`needs: [:frame]`) share `Macaw.Data.Operations`' registry and validation.
 - **`interaction` declares gestures, not groups:** `frame`, `brush`, `zoom`, `pan`, `pick` and `hover`. visualize's `sync` is gone: hover and an in-progress brush are `:local` keys, and which Frames share them is the page's.
 - **The default color profile is `:roles`;** `:open` is a reader's option for standalone use.
+- **A parameter that decides structure is a choice or a `show` key, resolved with the variables** (§7.5): no conditional nodes and no code in a fragment, so a catalog fragment's free variables are exactly its parameters.
 - **Motion is a generated stylesheet,** never a `<style>` element in the drawing.
 - **What visualize raised at realization, and can be judged from the design, is a fault of validation or compilation:** a ramp on a quantize or position scale (`{:ramp, :kind}`), an unknown theme (`{:unknown_theme, name}`), a pct marker size with no band (`{:no_box, :size}`).
 - **Text forms read into fragments of this type,** with positioned faults as kernel faults at `[:text, line, column]` and a validator fault re-rooted as `{:at, path, reason}` at its source position.

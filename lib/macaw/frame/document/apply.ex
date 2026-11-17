@@ -179,7 +179,7 @@ defmodule Macaw.Frame.Document.Apply do
     case faults do
       [] ->
         bindings = Map.new(free, fn %{name: name} -> {name, Map.fetch!(values, name)} end)
-        {:ok, Var.bind(Document, design, bindings)}
+        Macaw.Frame.Document.Choice.resolve(Var.bind(Document, design, bindings))
 
       faults ->
         {:error, Fault.sort(faults)}

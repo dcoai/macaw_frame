@@ -44,7 +44,10 @@ defmodule Macaw.Frame.Value.Draw do
 
     served = Map.new(value.slots, fn {slot, %{delivery: delivery}} -> {slot, delivery.served} end)
 
-    case Compile.realize(compiled, tables, context.size, served) do
+    {stepped, pipeline} = stepped(value, tables)
+    value = if pipeline, do: %{value | cache: pipeline}, else: value
+
+    case Compile.realize(compiled, Map.merge(tables, stepped), context.size, served) do
       {:ok, models} ->
         targets = targets(value)
         chosen = Map.new(targets, fn {index, target, _budget} -> {index, target} end)
@@ -133,8 +136,15 @@ defmodule Macaw.Frame.Value.Draw do
           model != nil,
           do: %{steps: layer.steps, context: run_context(model, context, layer)}
 
+    # Each layer's leading data steps too, as `stepped/2` runs them before realization.
+    data =
+      for layer <- compiled.layers,
+          {steps, run} = data_run(pipeline, context, layer),
+          steps != [],
+          do: %{steps: steps, context: run}
+
     # The context's keys are a delivery's (`layers/3`): what a check is held under.
-    Pipeline.check(pipeline, layers, %{now: context.now, sources: %{}})
+    Pipeline.check(pipeline, layers ++ data, %{now: context.now, sources: %{}})
   end
 
   def checked(%Value{cache: pipeline}), do: pipeline
@@ -161,7 +171,9 @@ defmodule Macaw.Frame.Value.Draw do
   defp viewport(_layer, _model, _table), do: {[], %{}}
 
   defp run_context(model, context, layer),
-    do: model.module.context(model) |> Map.put(:schema, Map.get(context.schemas, layer.slot))
+    do:
+      model.module.context(model)
+      |> Map.put(:schema, Map.get(Value.by_role(context.schemas, context.bindings), layer.slot))
 
   # Each layer's target (spec/10 §2.7), chosen when the frame compiles: a drawing reuses
   # the targets its held drawing chose under the same document, size, mode and ratio, so a
@@ -491,7 +503,10 @@ defmodule Macaw.Frame.Value.Draw do
       path: [:layers, layer.index],
       theme: compiled.theme,
       styles: Map.get(compiled.design, :styles) || %{},
-      schema: slot && slot.schema,
+      # The slot's schema read by the layer's roles, as its table's columns are (its gaps,
+      # its tooltip's declared names).
+      schema:
+        slot && Map.get(Value.by_role(%{layer.slot => slot.schema}, context.bindings), layer.slot),
       served: slot && slot.delivery.served,
       resolution: context.ratio,
       mode: if(target == :svg, do: resolve, else: :literal)
@@ -659,6 +674,79 @@ defmodule Macaw.Frame.Value.Draw do
     end
   end
 
+  # Each layer whose channels read a column its steps make has its leading data steps
+  # (those that need no frame and no projection) run over its slot's table before the
+  # frames are realized, keyed `{:layer, index}`, so a scale
+  # inferring its domain reads the columns those steps make: a stack's `y0` and `y1`, a
+  # bin's edges (spec/03 §2.3, spec/05 §5.1). They run through the value's pipeline,
+  # checked when the value was made (`checked/1`), so a delivery checks nothing, and its
+  # cache holds their chunk parts for the layer's whole run after realization.
+  defp stepped(%Value{cache: %Pipeline{} = pipeline, compiled: compiled} = value, tables) do
+    layers =
+      for layer <- compiled.layers,
+          table = Map.get(tables, layer.slot),
+          table != nil,
+          made?(layer, table),
+          {steps, context} = data_run(pipeline, value.context, layer),
+          steps != [],
+          do: {layer, %{steps: steps, table: table, context: context}}
+
+    case layers do
+      [] ->
+        {%{}, pipeline}
+
+      _some ->
+        base = %{now: value.context.now, sources: %{}}
+
+        case Pipeline.run(pipeline, Enum.map(layers, &elem(&1, 1)), base) do
+          {answers, %Pipeline{} = run} ->
+            stepped =
+              for {{layer, _run}, {:ok, table}} <- Enum.zip(layers, answers),
+                  into: %{},
+                  do: {{:layer, layer.index}, table}
+
+            {stepped,
+             %{pipeline | checked: Map.merge(pipeline.checked, run.checked), cache: run.cache}}
+
+          {:error, _faults} ->
+            {%{}, pipeline}
+        end
+    end
+  end
+
+  defp stepped(_value, _tables), do: {%{}, nil}
+
+  # Whether a layer's channels read a column its slot's table lacks: one its steps make.
+  defp made?(layer, table) do
+    names = Table.names(table)
+
+    Enum.any?(layer.channels, fn {_channel, reading} ->
+      case Layer.Channel.field(reading) do
+        field when is_binary(field) -> field not in names
+        _constant -> false
+      end
+    end)
+  end
+
+  # A layer's leading data steps and the context they run in: its slot's schema read by
+  # its roles, and nothing of a frame, so a step bound to the plot's width ends them.
+  defp data_run(%Pipeline{registry: registry}, context, layer) do
+    steps =
+      Enum.take_while(layer.steps, fn
+        %{"op" => op} = step ->
+          case Macaw.Data.Operations.transform(registry, op) do
+            {:ok, module} -> module.needs() == [] and "plot" not in Map.values(step)
+            _unknown -> false
+          end
+
+        _other ->
+          false
+      end)
+
+    schema = context.schemas |> Value.by_role(context.bindings) |> Map.get(layer.slot)
+    {steps, %{schema: schema}}
+  end
+
   defp panel(%Pipeline{registry: registry}, table, by, value) do
     node = %{"op" => "filter", "field" => to_string(by), "test" => :eq, "value" => value}
 
@@ -673,7 +761,7 @@ defmodule Macaw.Frame.Value.Draw do
 
   # Each frame's furniture around its layers, placed at its box in the component.
   defp frames(%Value{compiled: compiled, context: context}, models, layers, resolve) do
-    labels = Map.get(compiled.design, :labels) || []
+    labels = Macaw.Frame.Labels.shown(Map.get(compiled.design, :labels))
 
     models
     |> Enum.sort_by(fn {name, _model} -> name end)
@@ -748,5 +836,8 @@ defmodule Macaw.Frame.Value.Draw do
   end
 
   defp hashed(term),
-    do: :sha256 |> :crypto.hash(:erlang.term_to_binary(term)) |> Base.encode16(case: :lower)
+    do:
+      :sha256
+      |> :crypto.hash(:erlang.term_to_binary(term, [:deterministic]))
+      |> Base.encode16(case: :lower)
 end

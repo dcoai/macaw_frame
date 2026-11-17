@@ -41,8 +41,11 @@ defmodule Macaw.Draw.Shape.StackTest do
     assert Shape.keys(stack, :a) == {:error, [{[], {:type, :list}}]}
 
     # No Macaw.Draw or Macaw.Frame module defines a stack, an order or an offset of its own.
+    # The catalog's stacked charts (spec/13 §4.3, §4.4) are fragments over macaw_data's
+    # stack step, so their names say what they draw, not an implementation.
     for module <- beams("Macaw.Draw") ++ beams("Macaw.Frame") do
-      refute inspect(module) =~ ~r/Stack/, "#{inspect(module)} names a stack"
+      catalog? = String.starts_with?(inspect(module), "Macaw.Frame.Charts.")
+      refute inspect(module) =~ ~r/Stack/ and not catalog?, "#{inspect(module)} names a stack"
       functions = module.__info__(:functions)
 
       refute Enum.any?(functions, fn {f, _} ->

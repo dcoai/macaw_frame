@@ -61,6 +61,86 @@ defmodule Macaw.Frame.Fixtures do
     ]
   end
 
+  @doc """
+  The catalog fixtures (spec/14 §1): one per catalog fragment of `Macaw.Frame.Package`
+  (spec/13), in the package's order, each its fragment's first fixture placed at a use
+  site (`Macaw.Frame.Catalog.place/3`) with the fixture's parameters, its slots' schemas,
+  its bindings and a delivery per slot. Each also holds `catalog` (the fragment's id),
+  `site` (the use site) and `cost` (`:light`, or `:heavy` for a fixture whose purpose is
+  to be expensive, spec/12 §5.3).
+  """
+  @spec catalog() :: [map()]
+  def catalog, do: Enum.map(Macaw.Frame.Package.catalogs(), &catalog_fixture/1)
+
+  @doc """
+  The catalog fixtures the component kit runs over (spec/14 §8.2): `catalog/0` and the
+  `:token` check's pair, `charts.line`'s fixture again with other data.
+  """
+  @spec catalog_kit() :: [map()]
+  def catalog_kit do
+    for fixture <- catalog() ++ [catalog_fixture(Macaw.Frame.Charts.Line, 1)],
+        do: Map.take(fixture, [:name, :settings, :deliveries, :bindings, :schemas, :events])
+  end
+
+  @doc "The catalog fixtures' names, one per catalog fragment (spec/14 §1)."
+  @spec names() :: [String.t()]
+  def names, do: Enum.map(catalog(), & &1.name)
+
+  @doc "A catalog fixture by name: `{:ok, fixture}`, or `:error`."
+  @spec get(term()) :: {:ok, map()} | :error
+  def get(name) when is_binary(name) do
+    case Enum.find(catalog(), &(&1.name == name)) do
+      nil -> :error
+      fixture -> {:ok, fixture}
+    end
+  end
+
+  def get(_name), do: :error
+
+  @doc "A catalog fragment's fixture as a kit fixture: its fixture at `index` placed."
+  @spec catalog_fixture(module(), non_neg_integer()) :: map()
+  def catalog_fixture(module, index \\ 0) do
+    spec = Enum.at(module.fixtures(), index)
+    site = %{"ref" => module.id(), "bind" => spec.bind}
+    {:ok, store} = Macaw.Frame.Catalog.store([])
+    {:ok, design} = Macaw.Frame.Catalog.place(site, store)
+
+    schemas = Map.new(spec.slots, fn {slot, {fields, _rows}} -> {slot, Schema.new!(fields)} end)
+
+    deliveries =
+      Map.new(spec.slots, fn {slot, {_fields, rows}} ->
+        {:ok, delivery} = Delivery.new(rows)
+        {slot, delivery}
+      end)
+
+    roles = for {slot, %{requires: requires}} <- module.slots(), into: %{}, do: {slot, requires}
+
+    bindings =
+      Map.new(spec.slots, fn {slot, _} ->
+        given = Map.get(spec.bindings, slot, %{})
+
+        defaults =
+          for {role, req} <- Map.get(roles, slot, %{}),
+              not req.optional,
+              into: %{},
+              do: {role, role}
+
+        {slot, Map.merge(defaults, given)}
+      end)
+
+    %{
+      name: spec.name,
+      catalog: module.id(),
+      site: site,
+      cost: spec.cost,
+      settings: %{"design" => design},
+      deliveries: deliveries,
+      bindings: bindings,
+      schemas: schemas,
+      events: Map.get(spec, :events, [])
+    }
+  end
+
   @doc "A fixture of `frame/0` by name, or `:error`."
   @spec fixture(String.t()) :: {:ok, map()} | :error
   def fixture(name) when is_binary(name) do

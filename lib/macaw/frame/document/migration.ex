@@ -9,8 +9,9 @@ defmodule Macaw.Frame.Document.Migration do
   target; there is none yet.
 
   **Within a version a read value is canonical** (`canonical/1`): names as strings (an
-  atom given in Elixir is read as its string), a style's shorthands as its parts, a text
-  given as parts as its string, a bare color atom as its typed color. The walk reads every
+  atom given in Elixir is read as its string), a member of an enumeration spelled as a
+  string as the member, a style's shorthands as its parts, a text given as parts as its
+  string, a bare color atom as its typed color. The walk reads every
   value by the schema's type at its position, so only a name is rewritten into a string
   and only a color position's atom into a color; it stops at a struct, as every walk over
   a design does (§1.7), but for a variable's and a fact's names. It is idempotent.
@@ -125,6 +126,12 @@ defmodule Macaw.Frame.Document.Migration do
   end
 
   defp value(type, v) when type in [:name, :layer_kind, :model, :field], do: name(v)
+
+  # A member of an enumeration spelled as a string, as a variable of a `:category` type
+  # stands for one (spec/02 §7.1): the member it spells, so no atom is made.
+  defp value({:enum, members}, v) when is_binary(v),
+    do: Enum.find(members, v, &(is_atom(&1) and Atom.to_string(&1) == v))
+
   defp value({:ref, _kind}, v), do: name(v)
   defp value(:field_ref, {:field, f}), do: {:field, name(f)}
 

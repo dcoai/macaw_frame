@@ -58,6 +58,14 @@ defmodule Macaw.Frame.Document.Form do
   def encode_value({:keys, keys}) when is_list(keys), do: tagged("$keys", keys)
   def encode_value({:state, name}) when is_name(name), do: {:ok, %{"$state" => name}}
 
+  # A choice (§7.5): the value it is on, its cases as pairs in term order, and its `:else`
+  # case last when it has one.
+  def encode_value({:case, on, cases}) when is_map(cases) and not is_struct(cases) do
+    {otherwise, named} = Map.pop(cases, :else, :none)
+    pairs = named |> Enum.sort() |> Enum.map(fn {k, v} -> [k, v] end)
+    tagged("$case", if(otherwise == :none, do: [on, pairs], else: [on, pairs, otherwise]))
+  end
+
   def encode_value({n, unit}) when is_number(n) and is_atom(unit) do
     if Map.has_key?(@units, Atom.to_string(unit)),
       do: {:ok, %{"$unit" => [n, Atom.to_string(unit)]}},
@@ -181,6 +189,11 @@ defmodule Macaw.Frame.Document.Form do
   def decode_value("$per_px", k) when is_number(k), do: {:ok, {:per_px, k}}
   def decode_value("$keys", keys) when is_list(keys), do: {:ok, {:keys, keys}}
   def decode_value("$state", name) when is_name(name), do: {:ok, {:state, name}}
+  def decode_value("$case", [on, pairs]) when is_list(pairs), do: choice(on, pairs, %{})
+
+  def decode_value("$case", [on, pairs, otherwise]) when is_list(pairs),
+    do: choice(on, pairs, %{else: otherwise})
+
   def decode_value("$unit", [n, unit]) when is_number(n), do: lookup(@units, unit, &{n, &1})
 
   def decode_value("$slot", spelling) when is_binary(spelling),
@@ -194,6 +207,12 @@ defmodule Macaw.Frame.Document.Form do
 
   def decode_value(tag, payload) when tag in @color_tags, do: ColorForm.decode_value(tag, payload)
   def decode_value(_tag, _payload), do: :default
+
+  defp choice(on, pairs, otherwise) do
+    if Enum.all?(pairs, &match?([_k, _v], &1)),
+      do: {:ok, {:case, on, Map.merge(Map.new(pairs, fn [k, v] -> {k, v} end), otherwise)}},
+      else: :default
+  end
 
   defp lookup(table, spelling, build) do
     case Vocabulary.fetch(table, spelling) do

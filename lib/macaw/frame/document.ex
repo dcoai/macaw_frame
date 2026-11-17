@@ -258,6 +258,27 @@ defmodule Macaw.Frame.Document do
   end
 
   @doc """
+  A value chosen by a parameter (§7.5): `{:case, var(name), cases}`, the value `cases`
+  gives the variable's value once it is resolved, each case a value read by its spelling.
+  Arguments that are no name and no map of cases answer `{:error, faults}`.
+
+      iex> Macaw.Frame.Document.choose(:shape, %{"pie" => 0, "donut" => 0.6})
+      {:case, %Macaw.Layers.Var{name: "shape"}, %{"donut" => 0.6, "pie" => 0}}
+  """
+  @spec choose(term(), term()) :: {:case, Var.t(), map()} | {:error, [fault(), ...]}
+  def choose(name, cases) when is_map(cases) and not is_struct(cases) do
+    case var(name) do
+      %Var{} = var -> {:case, var, cases}
+      {:error, _faults} = error -> error
+    end
+  end
+
+  def choose(name, _cases) do
+    faults = if Names.name?(name), do: [], else: [{[:name], {:type, :name}}]
+    {:error, faults ++ [{[:cases], {:type, :map}}]}
+  end
+
+  @doc """
   A fact (§7.3): `%Macaw.Frame.Fact{}`, the attribute `key` of `field` in the schema bound
   to `slot`; `{:error, faults}` for arguments that are none.
 
@@ -578,8 +599,9 @@ defmodule Macaw.Frame.Document do
   defp wrapped(kind, body, _key), do: {:ok, %{kind => body}}
 
   @doc """
-  The variables a value of the type's own syntax holds (§7.4): a text's variable holes, at
-  the key the text stands at; `[]` elsewhere.
+  The variables a value of the type's own syntax holds (§7.4, §7.5): a text's variable
+  holes, and the variables a choice holds (the one it is on and those of its cases), at
+  the key the text or the choice stands at; `[]` elsewhere.
   """
   @impl Macaw.Layers.Fragment
   @spec holes(term(), term(), term()) :: [Var.t()]
@@ -594,7 +616,7 @@ defmodule Macaw.Frame.Document do
     end
   end
 
-  def holes(_kind, _key, _value), do: []
+  def holes(_kind, _key, value), do: Macaw.Frame.Document.Choice.vars(value)
 
   @doc """
   A text with its variable holes substituted by `bindings` (§7.4), written back as a

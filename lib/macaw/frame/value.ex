@@ -152,42 +152,20 @@ defmodule Macaw.Frame.Value do
     bound =
       for {slot, %Macaw.Data.Schema{} = schema} <- schemas || %{}, into: %{}, do: {slot, schema}
 
-    # Each slot's requires read by the fields its roles are bound to.
-    {slots, roles} =
-      document
-      |> Map.get(:slots, %{})
-      |> Map.take(Map.keys(bound))
-      |> Enum.reduce({%{}, %{}}, fn {slot, node}, {slots, roles} ->
-        binding = Map.get(bindings || %{}, slot, %{})
-        field = fn role -> if is_binary(b = Map.get(binding, role)), do: b, else: role end
+    # Each slot's schema read by its roles, so its requires and the facts the design reads
+    # name the roles a surface binds.
+    slots = document |> Map.get(:slots, %{}) |> Map.take(Map.keys(bound))
 
-        requires =
-          Map.new(Map.get(node, :requires) || %{}, fn {role, keys} -> {field.(role), keys} end)
-
-        back =
-          Map.new(Map.get(node, :requires) || %{}, fn {role, _keys} -> {field.(role), role} end)
-
-        {Map.put(slots, slot, Map.put(node, :requires, requires)), Map.put(roles, slot, back)}
-      end)
-
-    case Macaw.Frame.Document.Facts.check(Map.put(document, :slots, slots), bound) do
+    case Macaw.Frame.Document.Facts.check(
+           Map.put(document, :slots, slots),
+           by_role(bound, bindings || %{})
+         ) do
       :ok ->
         []
 
       {:error, faults} ->
         for {[:slots, slot | rest], reason} <- faults, not match?({:no_schema, _}, reason) do
-          role = fn field -> roles |> Map.get(slot, %{}) |> Map.get(field, field) end
-
-          {path, reason} =
-            case {rest, reason} do
-              {[:requires, field], {:missing_attribute, s, field, key}} ->
-                {[:requires, role.(field)], {:missing_attribute, s, role.(field), key}}
-
-              other ->
-                other
-            end
-
-          {["sources", slot | Enum.map(path, &to_string/1)], reason}
+          {["sources", slot | Enum.map(rest, &to_string/1)], reason}
         end
     end
   end
@@ -218,6 +196,8 @@ defmodule Macaw.Frame.Value do
   @spec compile(map(), map(), map()) :: {:ok, Compiled.t(), map()} | {:error, list()}
   def compile(%{"design" => design} = settings, context, registry)
       when is_map(design) and not is_struct(design) do
+    design = Macaw.Frame.Slots.expand(design, Map.get(context, :bindings))
+
     with {:ok, document} <- Document.check(design, registry: registry),
          {state, literal} = variables(document, settings),
          {:ok, compiled} <-
@@ -226,7 +206,7 @@ defmodule Macaw.Frame.Value do
              %{
                theme: context.theme,
                size: context.size,
-               schemas: context.schemas,
+               schemas: by_role(context.schemas, Map.get(context, :bindings)),
                sync: Map.get(settings, "sync"),
                units: Map.get(context.preferences, :units, :as_posted),
                zone: Map.get(context.preferences, :zone, "Etc/UTC")
@@ -246,6 +226,36 @@ defmodule Macaw.Frame.Value do
     do: {:error, [{[], {:type, :document}}]}
 
   def compile(_settings, _context, _registry), do: {:error, [{[], :required}]}
+
+  # Each slot's schema read by the design's roles (spec/02 §7.3): a fact names a slot's
+  # role, so each role bound to a field holds that field's description under the role's
+  # name, as the cell's binding renames the field's column (`Macaw.Frame.Columns.bound/2`).
+  # The schema's version stays the source's: it is the same schema read through the
+  # binding.
+  @doc false
+  @spec by_role(term(), term()) :: term()
+  def by_role(schemas, bindings) when is_map(schemas) and is_map(bindings) do
+    Map.new(schemas, fn
+      {slot, %Macaw.Data.Schema{fields: fields} = schema} when is_map(fields) ->
+        bound =
+          for {role, field} <- Map.get(bindings, slot) || %{},
+              is_binary(field),
+              {:ok, description} <- [Map.fetch(fields, field)],
+              do: {role, field, description}
+
+        renamed =
+          fields
+          |> Map.drop(for {_role, field, _d} <- bound, do: field)
+          |> Map.merge(Map.new(bound, fn {role, _field, d} -> {role, d} end))
+
+        {slot, %{schema | fields: renamed, identity: nil}}
+
+      other ->
+        other
+    end)
+  end
+
+  def by_role(schemas, _bindings), do: schemas
 
   # The settings' qualified values split by how each variable is bound (§5.4): a variable
   # with a default and a type other than `:term` is bound to state, so `bound/3` reaches it

@@ -41,7 +41,7 @@ defmodule Macaw.Frame.Document.Validator do
   def validate(design, opts \\ [])
 
   def validate(design, opts) when is_map(design) and not is_struct(design) and is_list(opts) do
-    design = Migration.canonical(design)
+    design = design |> Macaw.Frame.Document.Choice.stand_in() |> Migration.canonical()
 
     with {:ok, opts} <- Generators.options(opts) do
       ctx = Context.design(design, opts)

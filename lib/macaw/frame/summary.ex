@@ -303,7 +303,9 @@ defmodule Macaw.Frame.Summary do
         do: axis
   end
 
-  defp labels(%Value{compiled: %{design: design}}), do: List.wrap(Map.get(design, :labels) || [])
+  defp labels(%Value{compiled: %{design: design}}),
+    do: Macaw.Frame.Labels.shown(Map.get(design, :labels))
+
   defp labels(_value), do: []
 
   defp axis(model, node, name, scale, entries, valued, labels, opts) do

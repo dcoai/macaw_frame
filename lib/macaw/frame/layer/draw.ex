@@ -267,10 +267,25 @@ defmodule Macaw.Frame.Layer.Draw do
       if map_size(ctx.bound) == 0,
         do: %{},
         else:
-          ctx.bound |> Style.bind(datum, %{"color" => ctx.color}, ctx.mode) |> cues(ctx, datum)
+          ctx.bound
+          |> Style.bind(datum, %{"color" => ctx.color}, ctx.mode)
+          |> cues(ctx, datum)
+          |> Map.new(fn {key, value} -> {key, themed(ctx, key, value)} end)
 
     series_paint |> Map.merge(bound)
   end
+
+  # A color the layer's color scale answered as the theme's (a role, a series slot, a ramp
+  # position, spec/03 §2.4): written in the layer's mode, as every other paint is; a value
+  # the theme can't resolve is no paint.
+  defp themed(ctx, key, value) when key in [:fill, :stroke] and is_tuple(value) do
+    case Macaw.Layers.Color.resolve(value, ctx.theme, ctx.mode) do
+      {:ok, written} -> written
+      {:error, _faults} -> :none
+    end
+  end
+
+  defp themed(_ctx, _key, value), do: value
 
   # The bindings that say a role beyond its hue (spec/11 §8.1, §8.2): a dash bound by a
   # field reads it through the layer's color scale, and a reading the scale maps to a role

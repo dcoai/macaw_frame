@@ -2,8 +2,10 @@ defmodule Macaw.Frame.Package do
   @moduledoc """
   `macaw_frame`'s own package (spec/03 §1.3, spec/04 §2): the members every Frame module's
   registry holds whatever packages it lists. Its coordinate models are the five of
-  spec/03, its layer kinds spec/04's, and its spatial steps `Macaw.Frame.Transforms.all/0`
-  (spec/04 §7); the catalog fragments join it with their proposal.
+  spec/03, its layer kinds spec/04's, its spatial steps `Macaw.Frame.Transforms.all/0`
+  (spec/04 §7), and its catalog fragments `catalogs/0` (spec/13): the charts, maps and
+  diagrams namespaces, members of this one package until one moves to a package of its
+  own under the same module names and ids (spec/13 §2).
 
       iex> Macaw.Frame.Coordinates.Cartesian in Macaw.Frame.Package.__members__()
       true
@@ -34,6 +36,19 @@ defmodule Macaw.Frame.Package do
       Macaw.Frame.Layers.Text,
       Macaw.Frame.Layers.Choose,
       Macaw.Frame.Layers.Tiles
-    ] ++ Macaw.Frame.Transforms.all()
+    ] ++ Macaw.Frame.Transforms.all() ++ catalogs()
+  end
+
+  @doc "The package's catalog fragments (spec/13 §4–§6), in the spec's order."
+  @spec catalogs() :: [module()]
+  def catalogs do
+    [
+      Macaw.Frame.Charts.Line,
+      Macaw.Frame.Charts.Area,
+      Macaw.Frame.Charts.StackedArea,
+      Macaw.Frame.Charts.PercentileBand,
+      Macaw.Frame.Charts.StatusTimeline,
+      Macaw.Frame.Charts.Sparkline
+    ]
   end
 end

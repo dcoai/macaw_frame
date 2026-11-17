@@ -102,9 +102,11 @@ defmodule Macaw.Frame.Document.Validator.Frames do
           do: {path ++ [key], :required}
 
     # A model's own faults are marked, so the validator drops one the document's own
-    # checks already report at its path or under it (`Validator.settled/1`).
+    # checks already report at its path or under it (`Validator.settled/1`). The models
+    # are handed on, so a facet resolves its inner model in the Frame module's registry.
     modeled =
-      for {at, reason} <- module.validate(frame, %{path: path, design: ctx.design}),
+      for {at, reason} <-
+            module.validate(frame, %{path: path, design: ctx.design, registry: ctx.models}),
           do: {at, {:__model__, reason}}
 
     foreign ++ required ++ modeled

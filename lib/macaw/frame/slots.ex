@@ -41,10 +41,67 @@ defmodule Macaw.Frame.Slots do
   """
 
   alias Macaw.Frame.Compiled
+  alias Macaw.Frame.Document.Migration
   alias Macaw.Frame.Layer.Channel
   alias Macaw.Layers.Names
 
   @all [:time, :number, :category, :text, :color, :point]
+
+  @doc """
+  A design with each `many` role a step's list option names read as the fields a surface
+  binds it to (spec/02 §2.3, spec/13 §4.3): in a layer's steps over a slot, a list
+  option's element that names one of the slot's `many` roles is replaced by that role's
+  bound fields, in order. A role bound to no list, a design with no binding, and anything
+  that is no design answer the design as given.
+
+      iex> design = %{slots: %{"d" => %{fields: ["x", "vs"], many: ["vs"]}},
+      ...>   frames: %{"main" => %{kind: "cartesian"}},
+      ...>   layers: [%{kind: "area", data: %{slot: "d", steps: [%{"op" => "stack", "fields" => ["vs"]}]}}]}
+      iex> [layer] = Macaw.Frame.Slots.expand(design, %{"d" => %{"vs" => ["a", "b"]}}).layers
+      iex> layer.data.steps
+      [%{"op" => "stack", "fields" => ["a", "b"]}]
+  """
+  @spec expand(term(), term()) :: term()
+  def expand(%{layers: layers} = design, bindings)
+      when is_list(layers) and is_map(bindings) and map_size(bindings) > 0 do
+    design = Migration.canonical(design)
+    slots = if is_map(design[:slots]), do: design.slots, else: %{}
+
+    %{design | layers: Enum.map(design.layers, &expand_layer(&1, slots, bindings))}
+  end
+
+  def expand(design, _bindings), do: design
+
+  defp expand_layer(%{data: %{slot: slot, steps: steps} = data} = layer, slots, bindings)
+       when is_list(steps) do
+    many = slots |> Map.get(slot, %{}) |> many_of()
+    bound = bindings |> Map.get(slot, %{}) |> then(&if(is_map(&1), do: &1, else: %{}))
+
+    fields =
+      for role <- many, list = Map.get(bound, role), is_list(list), into: %{}, do: {role, list}
+
+    if fields == %{},
+      do: layer,
+      else: %{layer | data: %{data | steps: Enum.map(steps, &expand_step(&1, fields))}}
+  end
+
+  defp expand_layer(layer, _slots, _bindings), do: layer
+
+  defp many_of(%{many: many}) when is_list(many), do: many
+  defp many_of(_slot), do: []
+
+  defp expand_step(step, fields) when is_map(step) and not is_struct(step) do
+    Map.new(step, fn
+      {key, list} when is_list(list) ->
+        {key, Enum.flat_map(list, &Map.get(fields, &1, [&1]))}
+
+      other ->
+        other
+    end)
+  end
+
+  defp expand_step(step, _fields), do: step
+
   @numeric [
     :linear,
     :log,

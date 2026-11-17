@@ -281,7 +281,8 @@ defmodule Macaw.Frame.Document.Schema.Design do
       spec(:rotate, @rotate, :geometry),
       spec(:id, :name, :content),
       spec(:frame, :name, :binding),
-      spec(:defaults, {:node, :defaults}, :style)
+      spec(:defaults, {:node, :defaults}, :style),
+      spec(:show, :boolean, :content, default: true)
     ]
   end
 

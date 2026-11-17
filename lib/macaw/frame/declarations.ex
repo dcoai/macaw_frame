@@ -32,6 +32,9 @@ defmodule Macaw.Frame.Declarations do
       routes; `isolation` `:contained`; `actions`, `shortcuts` `[]`; `words` and `access`
       `nil`.
 
+  A fact (spec/02 §7.3) stands as a value of its key's shape, since no schema is bound
+  when declarations are made: what the design declares follows from its shape.
+
   It is pure: equal settings answer equal declarations. A document that does not
   validate answers its faults, each at `["design" | path]`.
   """
@@ -51,7 +54,7 @@ defmodule Macaw.Frame.Declarations do
       when is_map(design) and not is_struct(design) and is_map(registry) do
     sync = Map.get(settings, "sync")
 
-    case Document.compile(design, %{sync: sync}, registry: registry) do
+    case Document.compile(stand_in(design), %{sync: sync}, registry: registry) do
       {:ok, compiled} ->
         with {:ok, slots} <- Slots.of(compiled, registry) do
           {:ok, derived(compiled, Compile.declarations(compiled, sync), slots)}
@@ -73,6 +76,25 @@ defmodule Macaw.Frame.Declarations do
     do: {:error, [{[:registry], {:type, :registry}}]}
 
   def of(_settings, _registry), do: {:error, [{[:settings], {:type, :map}}]}
+
+  # Each fact read as a value of its shape (spec/02 §7.3): declarations follow from the
+  # settings alone, before any schema is bound, so a fact stands as what no schema decides
+  # — a number `0`, a flag `false`, an empty list or map — and the
+  # declared shape of the design is what compiles.
+  defp stand_in(%Macaw.Frame.Fact{key: key}) do
+    cond do
+      key in [:target, :continuity] -> 0
+      key in [:window, :identity] -> false
+      Macaw.Frame.Fact.shape(key) == :list -> []
+      Macaw.Frame.Fact.shape(key) == :map -> %{}
+      true -> nil
+    end
+  end
+
+  defp stand_in(%_{} = struct), do: struct
+  defp stand_in(map) when is_map(map), do: Map.new(map, fn {k, v} -> {k, stand_in(v)} end)
+  defp stand_in(list) when is_list(list), do: Enum.map(list, &stand_in/1)
+  defp stand_in(leaf), do: leaf
 
   defp under_design({:ok, _declarations} = ok), do: ok
 

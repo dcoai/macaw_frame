@@ -168,7 +168,8 @@ defmodule Macaw.Frame.Document.Schema.Frame do
       spec(:style, style_stack(), :style, default: "label"),
       spec(:wrap, :boolean, :geometry, default: true),
       spec(:max_label, :integer, :geometry),
-      spec(:min_entries, :integer, :geometry, default: 1)
+      spec(:min_entries, :integer, :geometry, default: 1),
+      spec(:show, :boolean, :content, default: true)
     ]
   end
 

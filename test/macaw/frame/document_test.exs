@@ -436,4 +436,101 @@ defmodule Macaw.Frame.DocumentTest do
     assert Fragment.kind(Document, %{budget: 500}) == :budget
     assert Fragment.kind(Document, %{layout: %{gap: 2}}) == :grid
   end
+
+  # document-vars-choices
+  @tag verifies: ["spec/02-document.md#vars-choices"]
+  test "a choice on a variable resolves to the case of its value, its else case for any other and {:no_case, value} where none names it; its variables are free at its key and bound with the rest; it round-trips through the map and JSON forms; a layer, a label or a legend with show false draws nothing and its layer reads no rows; a string at an enumeration's place reads as the member it spells",
+    do: document_vars_choices()
+
+  defp document_vars_choices do
+    alias Macaw.Frame.Document.Apply
+
+    design = %{
+      vars: %{
+        "shape" => %{type: :category, values: ["a", "b", "c"], default: "a"},
+        "curve" => %{type: :category, default: "step"},
+        "points" => %{type: :term, default: false}
+      },
+      slots: %{"s" => %{fields: ["t", "v"]}},
+      styles: %{"trace" => %{curve: %{type: Document.var(:curve)}}},
+      frames: %{
+        "main" => %{
+          kind: "cartesian",
+          scales: %{
+            "x" => %{kind: :linear},
+            "y" => %{
+              kind: :linear,
+              domain: Document.choose(:shape, %{"a" => [0, 10], :else => :auto})
+            },
+            "color" => %{kind: :ordinal}
+          },
+          legend: %{scale: "color", show: Document.choose(:shape, %{"b" => false, :else => true})}
+        }
+      },
+      layers: [
+        %{kind: "line", data: "s", channels: %{"x" => "t", "y" => "v"}, style: "trace"},
+        %{
+          kind: "circle",
+          data: "s",
+          channels: %{"x" => "t", "y" => "v"},
+          show: Document.var(:points)
+        }
+      ],
+      labels: [
+        %{
+          anchor: :title,
+          text: "T",
+          show: Document.choose(:shape, %{"c" => false, :else => true})
+        }
+      ]
+    }
+
+    # Resolved by the value, its else case, and a fault where no case names it.
+    {:ok, a} = Apply.apply(design)
+    assert a.frames["main"].scales["y"].domain == [0, 10]
+    {:ok, b} = Apply.apply(design, vars: %{"shape" => "b"})
+    assert b.frames["main"].scales["y"].domain == :auto
+    assert b.frames["main"].legend.show == false
+
+    strict =
+      put_in(
+        design,
+        [:frames, "main", :scales, "y", :domain],
+        Document.choose(:shape, %{"a" => [0, 1]})
+      )
+
+    assert Apply.apply(strict, vars: %{"shape" => "b"}) ==
+             {:error, [{[:frames, "main", :scales, "y", :domain], {:no_case, "b"}}]}
+
+    # Free at its key, bound with the rest.
+    uses = for %{name: "shape", uses: uses} <- Document.free_vars(design), u <- uses, do: u.path
+    assert [:frames, "main", :scales, "y", :domain] in uses
+    assert [:labels, 0, :show] in uses
+
+    # The forms.
+    {:ok, map} = Macaw.Layers.Form.to_map(design, Document)
+    assert Macaw.Layers.Form.from_map(map, Document) == {:ok, Migration.canonical(design)}
+    {:ok, json} = Macaw.Layers.Form.to_json(design, Document)
+    assert json =~ "$case"
+    assert Document.read(json) == {:ok, Migration.canonical(design)}
+
+    # The curve's string reads as its member.
+    assert a.styles["trace"].curve.type == :step
+
+    # Shown parts: no label, no legend, no points layer reading rows.
+    # Socketless, so every layer draws as SVG whatever its budget (spec/10 §2.7).
+    rows = for i <- 0..4, do: %{"t" => i, "v" => i}
+    hidden = Macaw.Frame.Test.A11y.value(design, %{"s" => rows}, mode: :socketless)
+    assert [%{kind: "line"}] = hidden.compiled.layers
+    refute hidden.drawing.svg =~ "<circle"
+
+    shown = %{design | vars: put_in(design.vars, ["points", :default], true)}
+
+    assert Macaw.Frame.Test.A11y.value(shown, %{"s" => rows}, mode: :socketless).drawing.svg =~
+             "<circle"
+
+    c = %{design | vars: put_in(design.vars, ["shape", :default], "c")}
+    c_value = Macaw.Frame.Test.A11y.value(c, %{"s" => rows})
+    assert Macaw.Frame.Labels.shown(c_value.compiled.design.labels) == []
+  end
 end

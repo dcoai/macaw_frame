@@ -52,6 +52,7 @@ defmodule Macaw.Frame.Layers do
     Macaw.Frame.Layer,
     Macaw.Frame.Coordinates,
     Macaw.Frame.Preset,
+    Macaw.Frame.Catalog,
     Macaw.Data.Transform,
     Macaw.Data.Aggregate
   ]
@@ -152,17 +153,24 @@ defmodule Macaw.Frame.Layers do
 
   @doc """
   The registry a Frame module hands the frame document (spec/02 §12): `{:ok, %{layers:
-  %{name => module}, models: %{name => module}, operations: registry}}` from one package
-  list, or every fault of the three builds at once.
+  %{name => module}, models: %{name => module}, operations: registry, catalogs: %{id =>
+  module}}}` from one package list, its catalog fragments those its packages list
+  (spec/13 §1.3), or every fault of the four builds at once.
   """
   @spec document(term()) :: {:ok, map()} | {:error, [Fault.t(), ...]}
   def document(packages) when is_list(packages) do
-    results = [registry(packages), Coordinates.registry(packages), operations(packages)]
+    results = [
+      registry(packages),
+      Coordinates.registry(packages),
+      operations(packages),
+      Macaw.Frame.Catalog.registry(packages)
+    ]
 
     case for({:error, faults} <- results, fault <- faults, do: fault) do
       [] ->
-        [{:ok, layers}, {:ok, models}, {:ok, operations}] = results
-        {:ok, %{layers: layers.kinds, models: models, operations: operations}}
+        [{:ok, layers}, {:ok, models}, {:ok, operations}, {:ok, catalogs}] = results
+
+        {:ok, %{layers: layers.kinds, models: models, operations: operations, catalogs: catalogs}}
 
       faults ->
         {:error, faults |> Enum.uniq() |> Fault.sort()}

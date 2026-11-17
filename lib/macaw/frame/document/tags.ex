@@ -15,7 +15,7 @@ defmodule Macaw.Frame.Document.Tags do
   @colors ~w($rgb $color $series $ramp $blend $contrast $shade $steps) ++
             ~w($alpha $darken $intensity $lighten $saturate)
   @own ~w($field $fact $generate $scale $paint $pairs $unit $axis $frame $data $per_px) ++
-         ~w($adopted $keys $state $slot)
+         ~w($adopted $keys $state $slot $case)
 
   use Macaw.Layers.Tags, live: @fragment ++ @colors ++ @own
 end

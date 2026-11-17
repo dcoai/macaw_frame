@@ -54,6 +54,19 @@ defmodule Macaw.Frame.Labels do
 
   def generate(_model, _opts), do: []
 
+  @doc """
+  The labels a design draws (spec/02 §6.1): every label node but one whose `show` is
+  `false`, in order; anything that is no list of labels draws none.
+
+      iex> Macaw.Frame.Labels.shown([%{text: "a", show: false}, %{text: "b"}])
+      [%{text: "b"}]
+  """
+  @spec shown(term()) :: [map()]
+  def shown(labels) when is_list(labels),
+    do: Enum.filter(labels, &(is_map(&1) and Map.get(&1, :show) != false))
+
+  def shown(_labels), do: []
+
   @doc "An axis's title (§3.2): the text placed as a label anchored at the axis's side is."
   @spec axis_title(Model.t(), atom(), String.t(), keyword()) :: [Element.t()]
   def axis_title(model, side, text, opts),
