@@ -7,6 +7,12 @@
 # Prefer answering a value.
 [
   %{
+    at: {Macaw.Frame.Component, :__using__, 1},
+    class: :compile,
+    reason:
+      "use Macaw.Frame.Component refuses an unknown option, and a package list that builds no registry with every fault named, while the Frame module compiles (spec/01 §2.3)"
+  },
+  %{
     at: {Macaw.Frame.Document.Schema, nil, nil},
     class: :compile,
     reason:

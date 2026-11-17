@@ -182,7 +182,7 @@ defmodule Macaw.Frame.Layer.Read do
   def field(%Table{} = table, name) do
     case column_name(table, name) do
       nil -> List.duplicate(nil, Table.size(table))
-      found -> Table.column(table, found)
+      found -> Macaw.Frame.Columns.read(table, found)
     end
   end
 
@@ -192,33 +192,18 @@ defmodule Macaw.Frame.Layer.Read do
   A source's table read through a surface's binding of a layer's roles (§1.2): each role's
   column is the source field `bindings` binds it to (`%{role => field}`), every other
   column as it is, so a design written against `"t"` and `"cpu"` reads a source whose
-  fields are `"timestamp"` and `"load"`. Only the columns are renamed; no row is read.
+  fields are `"timestamp"` and `"load"` (`Macaw.Frame.Columns.bound/2`).
   """
   @spec bound(Table.t(), map()) :: Table.t()
-  def bound(%Table{} = table, bindings) when is_map(bindings) and map_size(bindings) > 0 do
-    by_field = Map.new(bindings, fn {role, field} -> {field, role} end)
-
-    columns =
-      for name <- Table.names(table) do
-        {Map.get(by_field, name, name), Table.column_type(table, name), Table.column(table, name)}
-      end
-
-    case Table.new(columns) do
-      {:ok, renamed} -> renamed
-      {:error, _faults} -> table
-    end
-  end
+  def bound(%Table{} = table, bindings) when is_map(bindings),
+    do: Macaw.Frame.Columns.bound(table, bindings)
 
   def bound(%Table{} = table, _bindings), do: table
 
   @doc "The rows of a table at `indices`, read by index in one gather: the edge that names a row."
   @spec rows_at(Table.t(), [non_neg_integer()]) :: [map()]
-  def rows_at(%Table{} = table, indices) when is_list(indices) do
-    case Table.rows_at(table, indices) do
-      {:ok, rows} -> Enum.map(rows, &(&1 || %{}))
-      {:error, _faults} -> Enum.map(indices, fn _i -> %{} end)
-    end
-  end
+  def rows_at(%Table{} = table, indices) when is_list(indices),
+    do: Macaw.Frame.Columns.rows_at(table, indices)
 
   # -- one channel ------------------------------------------------------------------------
 

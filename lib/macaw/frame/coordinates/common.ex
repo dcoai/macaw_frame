@@ -142,8 +142,27 @@ defmodule Macaw.Frame.Coordinates.Common do
           ],
           do: s
 
+    # A slot declares an identity by its schema, or, before any schema reaches the frame
+    # (declarations, spec/01 §2.2), by the document's own `requires` of `:identity`.
+    declared =
+      inputs
+      |> Map.get(:design, %{})
+      |> then(&if(is_map(&1), do: Map.get(&1, :slots) || %{}, else: %{}))
+      |> map()
+
+    required? =
+      Enum.any?(layers, fn layer ->
+        case Map.get(declared, Map.get(layer, :slot) || "") do
+          %{requires: %{} = requires} ->
+            Enum.any?(requires, fn {_f, r} -> :identity in List.wrap(r) end)
+
+          _other ->
+            false
+        end
+      end)
+
     %{
-      identity: Enum.any?(schemas, &(Macaw.Data.Schema.identity(&1) != [])),
+      identity: required? or Enum.any?(schemas, &(Macaw.Data.Schema.identity(&1) != [])),
       window: schemas |> Enum.map(&window_type/1) |> Enum.reject(&is_nil/1) |> List.first(),
       interaction: interaction(Map.get(inputs, :design), base.name)
     }

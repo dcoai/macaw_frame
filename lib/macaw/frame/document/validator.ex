@@ -46,7 +46,9 @@ defmodule Macaw.Frame.Document.Validator do
     with {:ok, opts} <- Generators.options(opts) do
       ctx = Context.design(design, opts)
 
-      case node(:design, design, [], ctx) ++ Cycles.faults(design) ++ Domain.faults(design, ctx) do
+      case settled(
+             node(:design, design, [], ctx) ++ Cycles.faults(design) ++ Domain.faults(design, ctx)
+           ) do
         [] -> :ok
         faults -> {:error, Fault.sort(Enum.uniq(faults))}
       end
@@ -97,7 +99,7 @@ defmodule Macaw.Frame.Document.Validator do
       when is_map(fragment) and not is_struct(fragment) and is_atom(kind) and is_list(opts) do
     case wrapped(fragment, kind) do
       {:ok, key, body} ->
-        case body(kind, body, [key], opts) do
+        case settled(body(kind, body, [key], opts)) do
           [] -> :ok
           faults -> {:error, Fault.sort(Enum.uniq(faults))}
         end
@@ -108,6 +110,20 @@ defmodule Macaw.Frame.Document.Validator do
   end
 
   def validate_kind(_fragment, kind, _opts), do: {:error, [{[], {:type, {:node, kind}}}]}
+
+  # A coordinate model's own checks overlap the document's (a color map on a band scale, a
+  # fit with neither field): a model's fault is dropped where the document's own checks
+  # already report a fault at its path or under it, so one problem is one fault.
+  defp settled(faults) do
+    {modeled, own} = Enum.split_with(faults, &match?({_path, {:__model__, _reason}}, &1))
+
+    kept =
+      for {path, {:__model__, reason}} <- modeled,
+          not Enum.any?(own, fn {at, _reason} -> List.starts_with?(at, path) end),
+          do: {path, reason}
+
+    own ++ kept
+  end
 
   # The body of a fragment of `kind`: the singular wrapper's value, or the design key that
   # holds it (`frames`, a name map of one, for a frame).

@@ -43,7 +43,10 @@ defmodule Macaw.Frame.MixProject do
     [
       {:macaw_layers, "~> 0.5.0"},
       {:macaw_data, "~> 0.18.0"},
+      {:macaw_component, "~> 0.12.0"},
       {:stream_data, "~> 1.1", only: :test},
+      # The component kit reads renders as HTML with it (macaw_component spec/04 §1).
+      {:lazy_html, "~> 0.1", only: :test},
       # A time zone database for the display-zone tests (spec/06 §8.4); the library reads
       # whichever one the host configures and takes none itself.
       {:tz, "~> 0.28", only: :test},

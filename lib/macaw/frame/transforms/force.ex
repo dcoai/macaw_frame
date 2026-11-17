@@ -128,8 +128,17 @@ defmodule Macaw.Frame.Transforms.Force do
 
   defp graphed(node, table, context, warm) do
     with {:ok, graph, nodes} <- Graphs.graph(node, table, context, 1),
-         do: laid(node, graph, nodes, context, warm)
+         do: laid(node, graph, nodes, context, shared(warm, graph))
   end
+
+  # A warm layout is the start of the next only for a graph that keeps some of its nodes:
+  # another graph starts cold (spec/01 §3.6).
+  defp shared(%{simulation: %Simulation{} = sim} = warm, graph) do
+    ids = MapSet.new(graph.ids)
+    if Enum.any?(Simulation.nodes(sim), &MapSet.member?(ids, &1.id)), do: warm, else: nil
+  end
+
+  defp shared(_warm, _graph), do: nil
 
   defp laid(node, graph, nodes, context, warm) do
     with {:ok, size} <- Transforms.size(node, context),

@@ -193,9 +193,13 @@ defmodule Macaw.Frame.DocumentValidationTest do
     do: document_frame_keys()
 
   defp document_frame_keys do
-    for model <- ~w(cartesian polar geographic) do
+    for model <- ~w(cartesian polar) do
       assert faults(%{frames: %{"f" => %{kind: model}}}) == []
     end
+
+    # The geographic model requires its projection's type (spec/03 §8).
+    assert faults(%{frames: %{"f" => %{kind: "geographic", projection: %{type: "mercator"}}}}) ==
+             []
 
     assert faults(%{frames: %{"f" => %{kind: "layout", layout: %{kind: "tree"}}}}) == []
     assert faults(%{frames: %{"f" => %{kind: "facet", facet: %{by: "g"}}}}) == []

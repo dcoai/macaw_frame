@@ -277,7 +277,7 @@ defmodule Macaw.Frame.Layers.Choose do
   defp gathered(table, indices) do
     columns =
       for name <- Table.names(table) do
-        values = table |> Table.column(name) |> List.to_tuple()
+        values = table |> Macaw.Frame.Columns.read(name) |> List.to_tuple()
         {name, Table.column_type(table, name), Enum.map(indices, &elem(values, &1))}
       end
 

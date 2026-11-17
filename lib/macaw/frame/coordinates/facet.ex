@@ -284,7 +284,7 @@ defmodule Macaw.Frame.Coordinates.Facet do
 
   @impl true
   def furniture(%Model{} = model, opts) when is_list(opts) do
-    with {:ok, groups} <- panel_groups(model, %{}, opts) do
+    with {:ok, groups} <- panel_groups(model, Keyword.get(opts, :panels, %{}), opts) do
       parts = %{
         grid: groups,
         axes: [],

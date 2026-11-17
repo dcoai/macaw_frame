@@ -1,0 +1,292 @@
+defmodule Macaw.Frame.Fixtures do
+  @moduledoc """
+  The fixture sets the components run macaw_component's kit over (spec/01 §10;
+  macaw_component spec/04 §3): one fixture for each distinct declaration shape of the
+  Frame — a layer kind, a coordinate model, a backend, an interaction set and a bound
+  parameter — each with its deliveries, its resolved bindings and its schemas, and a
+  pair with equal settings and different deliveries for the kit's `:token` check.
+
+  Each fixture is a map of the kit's keys (`name`, `settings`, `deliveries`, `bindings`,
+  `schemas`, `events`): `frame/0` is the Frame's set, and `fixture/1` one of it by name.
+  Each delivery is built in place from rows (a static source standing in until a captured
+  one lands, macaw_data#308). It names no schema version: the kit's `:bindings` check
+  renames a slot's schema and keeps the delivery's version, which would read as another
+  version of the schema (§3.3); the version check is the Frame's own tests'.
+
+      iex> Enum.map(Macaw.Frame.Fixtures.frame(), & &1.name) |> Enum.take(2)
+      ["line", "line other data"]
+  """
+
+  alias Macaw.Data.{Delivery, Schema}
+
+  @t0 ~U[2026-01-01 00:00:00Z]
+
+  @margin %{top: 20, right: 20, bottom: 30, left: 40}
+
+  @doc "The Frame's fixture set, in order."
+  @spec frame() :: [map(), ...]
+  def frame do
+    [
+      line(),
+      line_other(),
+      two_slots(),
+      area(),
+      bar(),
+      scatter(),
+      brush(),
+      synced(),
+      canvas(),
+      variable(),
+      polar(),
+      geographic(),
+      facet()
+    ]
+  end
+
+  @doc "A fixture of `frame/0` by name, or `:error`."
+  @spec fixture(String.t()) :: {:ok, map()} | :error
+  def fixture(name) when is_binary(name) do
+    case Enum.find(frame(), &(&1.name == name)) do
+      nil -> :error
+      fixture -> {:ok, fixture}
+    end
+  end
+
+  def fixture(_name), do: :error
+
+  # -- the fixtures -------------------------------------------------------------------------
+
+  defp line, do: series("line", "line", series_rows(fn i -> 20 + 10 * :math.sin(i / 3) end))
+
+  defp line_other,
+    do: %{series("line", "line", series_rows(fn i -> 5 + i end)) | name: "line other data"}
+
+  defp area, do: series("area", "area", series_rows(fn i -> 10 + rem(i * 7, 11) end))
+
+  defp series(name, kind, rows) do
+    fixture(name,
+      design: %{
+        meta: %{name: name},
+        slots: %{"series" => %{fields: ["t", "v"]}},
+        frames: %{"main" => cartesian(%{"x" => %{kind: :time}, "y" => y_zero()})},
+        layers: [%{kind: kind, data: "series", channels: %{"x" => "t", "y" => "v"}}],
+        labels: [%{anchor: :title, text: "Load"}]
+      },
+      slots: %{"series" => {%{"t" => %{type: :time}, "v" => %{type: :number}}, rows}}
+    )
+  end
+
+  defp two_slots do
+    fixture("two slots",
+      design: %{
+        meta: %{name: "two slots"},
+        slots: %{"series" => %{fields: ["t", "v"]}, "events" => %{fields: ["at", "sha"]}},
+        frames: %{"main" => cartesian(%{"x" => %{kind: :time}, "y" => y_zero()})},
+        layers: [
+          %{kind: "line", data: "series", channels: %{"x" => "t", "y" => "v"}},
+          %{
+            kind: "rule",
+            data: "events",
+            channels: %{"x" => "at"},
+            label: %{text: "deploy \#{field(sha)}"}
+          }
+        ]
+      },
+      slots: %{
+        "series" => {%{"t" => %{type: :time}, "v" => %{type: :number}}, series_rows(&(&1 * 1.5))},
+        "events" =>
+          {%{"at" => %{type: :time}, "sha" => %{type: :text}},
+           [%{"at" => DateTime.add(@t0, 3_000), "sha" => "abc"}]}
+      }
+    )
+  end
+
+  defp bar do
+    fixture("bar",
+      design: %{
+        meta: %{name: "bar"},
+        slots: %{"categories" => %{fields: ["cat", "n"]}},
+        frames: %{
+          "main" =>
+            cartesian(%{"x" => %{kind: :band, domain: :auto, padding: 0.2}, "y" => y_zero()})
+        },
+        layers: [
+          %{
+            kind: "rect",
+            data: "categories",
+            channels: %{"x0" => "cat", "x1" => "cat", "y0" => 0, "y1" => "n"}
+          }
+        ]
+      },
+      slots: %{
+        "categories" =>
+          {%{"cat" => %{type: :category}, "n" => %{type: :number}},
+           for({c, n} <- [{"a", 3}, {"b", 7}, {"c", 5}], do: %{"cat" => c, "n" => n})}
+      }
+    )
+  end
+
+  defp scatter do
+    fixture("scatter",
+      design: %{
+        meta: %{name: "scatter"},
+        slots: %{"points" => %{fields: ["host", "x", "y"], requires: %{"host" => [:identity]}}},
+        interaction: %{pick: true},
+        frames: %{
+          "main" =>
+            cartesian(%{
+              "x" => %{kind: :linear, domain: [0, :auto]},
+              "y" => %{kind: :linear, domain: [0, :auto]}
+            })
+        },
+        layers: [%{kind: "symbol", data: "points", channels: %{"x" => "x", "y" => "y"}}]
+      },
+      slots: %{
+        "points" =>
+          {%{
+             "host" => %{type: :category, identity: true},
+             "x" => %{type: :number},
+             "y" => %{type: :number}
+           }, for(i <- 1..6, do: %{"host" => "h#{i}", "x" => i, "y" => rem(i * 5, 7)})}
+      },
+      events: ["pick"]
+    )
+  end
+
+  defp brush do
+    %{
+      series("brush", "line", series_rows(&(&1 * 2.0)))
+      | name: "brush"
+    }
+    |> update_design(&Map.put(&1, :interaction, %{brush: :x}))
+    |> Map.put(:events, ["brush", "reset"])
+  end
+
+  defp synced do
+    %{series("synced", "line", series_rows(&(&1 * 0.5))) | name: "synced"}
+    |> update_in([:settings], &Map.put(&1, "sync", "ops"))
+  end
+
+  defp canvas do
+    %{series("canvas", "line", series_rows(&(&1 * 3.0))) | name: "canvas"}
+    |> update_in([:settings], &Map.put(&1, "backend", "canvas"))
+  end
+
+  defp variable do
+    %{series("variable", "line", series_rows(&(&1 + 2.0))) | name: "variable"}
+    |> update_design(fn design ->
+      design
+      |> Map.put(:vars, %{"unit" => %{type: :text, default: "ms"}})
+      |> Map.put(:labels, [%{anchor: {:axis, "y"}, text: "\#{var(unit)}"}])
+    end)
+    |> update_in([:settings], &Map.put(&1, "title", "Latency"))
+  end
+
+  defp polar do
+    fixture("polar",
+      design: %{
+        meta: %{name: "polar"},
+        slots: %{"shares" => %{fields: ["k", "n"]}},
+        frames: %{
+          "main" => %{
+            kind: "polar",
+            margin: %{top: 10, right: 10, bottom: 10, left: 10},
+            scales: %{
+              "angle" => %{kind: :band, domain: :auto},
+              "r" => %{kind: :linear, domain: [0, :auto]}
+            }
+          }
+        },
+        layers: [%{kind: "rose", data: "shares", channels: %{"angle" => "k", "value" => "n"}}]
+      },
+      slots: %{
+        "shares" =>
+          {%{"k" => %{type: :category}, "n" => %{type: :number}},
+           for({k, n} <- [{"n", 4}, {"e", 2}, {"s", 6}, {"w", 3}], do: %{"k" => k, "n" => n})}
+      }
+    )
+  end
+
+  defp geographic do
+    fixture("geographic",
+      design: %{
+        meta: %{name: "geographic"},
+        slots: %{"sites" => %{fields: ["lon", "lat"]}},
+        frames: %{"main" => %{kind: "geographic", projection: %{type: "mercator"}}},
+        layers: [%{kind: "circle", data: "sites", channels: %{"x" => "lon", "y" => "lat"}}]
+      },
+      slots: %{
+        "sites" =>
+          {%{"lon" => %{type: :number}, "lat" => %{type: :number}},
+           [%{"lon" => -0.1, "lat" => 51.5}, %{"lon" => 2.35, "lat" => 48.86}]}
+      }
+    )
+  end
+
+  defp facet do
+    fixture("facet",
+      design: %{
+        meta: %{name: "facet"},
+        slots: %{"series" => %{fields: ["t", "v", "g"]}},
+        frames: %{
+          "main" => %{
+            kind: "facet",
+            facet: %{by: "g"},
+            scales: %{"x" => %{kind: :time}, "y" => y_zero()}
+          }
+        },
+        layers: [%{kind: "line", data: "series", channels: %{"x" => "t", "y" => "v"}}]
+      },
+      slots: %{
+        "series" =>
+          {%{"t" => %{type: :time}, "v" => %{type: :number}, "g" => %{type: :category}},
+           for(
+             g <- ["a", "b"],
+             i <- 0..5,
+             do: %{"t" => DateTime.add(@t0, i * 600), "v" => i, "g" => g}
+           )}
+      }
+    )
+  end
+
+  # -- building ------------------------------------------------------------------------------
+
+  defp cartesian(scales), do: %{kind: "cartesian", margin: @margin, scales: scales}
+
+  defp y_zero, do: %{kind: :linear, domain: [0, :auto], nice: true}
+
+  defp series_rows(fun),
+    do: for(i <- 0..20, do: %{"t" => DateTime.add(@t0, i * 600), "v" => fun.(i)})
+
+  defp update_design(fixture, fun), do: update_in(fixture, [:settings, "design"], fun)
+
+  # A fixture of a design and its slots, each slot `{schema fields, rows}`: its binding
+  # reads each role by its own name.
+  defp fixture(name, opts) do
+    design = Keyword.fetch!(opts, :design)
+    slots = Keyword.fetch!(opts, :slots)
+
+    schemas = Map.new(slots, fn {slot, {fields, _rows}} -> {slot, Schema.new!(fields)} end)
+
+    deliveries =
+      Map.new(slots, fn {slot, {_fields, rows}} ->
+        {:ok, delivery} = Delivery.new(rows)
+
+        {slot, delivery}
+      end)
+
+    bindings =
+      Map.new(design.slots, fn {slot, %{fields: fields}} ->
+        {slot, Map.new(fields, &{&1, &1})}
+      end)
+
+    %{
+      name: name,
+      settings: %{"design" => design},
+      deliveries: deliveries,
+      bindings: bindings,
+      schemas: schemas,
+      events: Keyword.get(opts, :events, [])
+    }
+  end
+end

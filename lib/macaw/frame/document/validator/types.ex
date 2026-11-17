@@ -79,6 +79,7 @@ defmodule Macaw.Frame.Document.Validator.Types do
 
   def check(:adopted, {:frame, f, s}, _path, _ctx) when is_binary(f) and is_binary(s), do: []
 
+  def check(:budget, nil, _path, _ctx), do: []
   def check(:budget, n, _path, _ctx) when is_integer(n) and n > 0, do: []
   def check(:budget, {:per_px, k}, _path, _ctx) when is_number(k) and k > 0, do: []
 

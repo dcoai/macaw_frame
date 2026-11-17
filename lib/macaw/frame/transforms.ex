@@ -65,7 +65,7 @@ defmodule Macaw.Frame.Transforms do
   def values(%Table{} = table, field) do
     case name_in(Table.names(table), field) do
       nil -> List.duplicate(nil, Table.size(table))
-      name -> Table.column(table, name)
+      name -> Macaw.Frame.Columns.read(table, name)
     end
   end
 
@@ -145,7 +145,7 @@ defmodule Macaw.Frame.Transforms do
   @spec picked(Table.t(), [non_neg_integer() | nil]) :: %{Table.name() => [term()]}
   def picked(%Table{} = table, rows) do
     Map.new(Table.names(table), fn name ->
-      column = table |> Table.column(name) |> List.to_tuple()
+      column = table |> Macaw.Frame.Columns.read(name) |> List.to_tuple()
       {name, Enum.map(rows, &if(is_integer(&1), do: elem(column, &1)))}
     end)
   end

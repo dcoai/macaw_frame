@@ -101,7 +101,13 @@ defmodule Macaw.Frame.Document.Validator.Frames do
           not Enum.any?(Map.keys(frame), &(spell(&1) == key)),
           do: {path ++ [key], :required}
 
-    foreign ++ required ++ module.validate(frame, %{path: path, design: ctx.design})
+    # A model's own faults are marked, so the validator drops one the document's own
+    # checks already report at its path or under it (`Validator.settled/1`).
+    modeled =
+      for {at, reason} <- module.validate(frame, %{path: path, design: ctx.design}),
+          do: {at, {:__model__, reason}}
+
+    foreign ++ required ++ modeled
   end
 
   # -- adopted scales (§4.3) ----------------------------------------------------------------

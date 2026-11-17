@@ -226,7 +226,7 @@ defmodule Macaw.Frame.Coordinates.Geographic do
   defp whole(%Macaw.Data.Table{} = table, field) do
     case Enum.find(Macaw.Data.Table.names(table), &Names.same?(&1, field)) do
       nil -> []
-      name -> Macaw.Data.Table.column(table, name) || []
+      name -> Macaw.Frame.Columns.read(table, name)
     end
   end
 

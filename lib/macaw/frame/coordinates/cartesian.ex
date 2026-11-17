@@ -326,7 +326,7 @@ defmodule Macaw.Frame.Coordinates.Cartesian do
   defp column(%Macaw.Data.Table{} = table, f) when is_binary(f) do
     names = Macaw.Data.Table.names(table)
     name = Enum.find(names, &Names.same?(&1, f))
-    if name, do: Macaw.Data.Table.column(table, name), else: []
+    if name, do: Macaw.Frame.Columns.read(table, name), else: []
   end
 
   defp column(_table, _reading), do: []

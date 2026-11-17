@@ -839,11 +839,27 @@ defmodule Macaw.Frame.Document.Compile do
           put_at(design, path, get_at(rebound, path))
         end)
 
-      with {:ok, derived} <- derive(%{compiled | design: design, values: values}) do
-        size(derived, compiled.size)
+      if Enum.all?(paths, &mark_path?/1) do
+        # A variable only a mark's channels read changes what the layer draws and nothing
+        # its styles, scales or regions were derived from: the layers take the new nodes,
+        # and nothing is derived again (spec/01 §3.5).
+        layers =
+          Enum.map(compiled.layers, fn layer ->
+            node = get_at(design, [:layers, layer.index])
+            %{layer | node: node, channels: Map.get(node, :channels) || %{}}
+          end)
+
+        {:ok, %{compiled | design: design, values: values, layers: layers}}
+      else
+        with {:ok, derived} <- derive(%{compiled | design: design, values: values}) do
+          size(derived, compiled.size)
+        end
       end
     end
   end
+
+  defp mark_path?([:layers, i, :channels, _channel]) when is_integer(i), do: true
+  defp mark_path?(_path), do: false
 
   defp bound_paths(%Compiled{bound: bound}, name) do
     case Map.fetch(bound, name) do

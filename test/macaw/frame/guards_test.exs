@@ -72,11 +72,27 @@ defmodule Macaw.Frame.GuardsTest do
   end
 
   test "pure Elixir: no native toolchain in the lock, no NIF loaded, no native switch" do
-    lock = File.read!("mix.lock")
+    lock = Mix.Dep.Lock.read()
 
-    for native <- ~w(rustler zigler nx exla elixir_make cc_precompiler) do
-      refute lock =~ ~s("#{native}"), "mix.lock names #{native}"
+    for native <- ~w(rustler zigler nx exla)a do
+      refute Map.has_key?(lock, native), "mix.lock names #{native}"
     end
+
+    # The one native toolchain in the lock is the component kit's HTML reader, lazy_html,
+    # a test-only dependency (spec/14 §9's consumer compile cannot load it): nothing else
+    # reaches elixir_make or cc_precompiler.
+    toolchain = [:elixir_make, :cc_precompiler]
+
+    reaching =
+      for {name, entry} <- lock,
+          name not in toolchain,
+          deps = if(is_tuple(entry) and tuple_size(entry) >= 6, do: elem(entry, 5), else: []),
+          Enum.any?(deps, fn dep -> elem(dep, 0) in toolchain end),
+          do: name
+
+    assert reaching in [[], [:lazy_html]]
+
+    assert {:lazy_html, "~> 0.1", only: :test} in Mix.Project.config()[:deps]
 
     for file <- @lib do
       source = File.read!(file)

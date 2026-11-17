@@ -1,0 +1,142 @@
+defmodule Macaw.Frame.Declarations do
+  @moduledoc """
+  The Frame's configured declarations, derived from its compiled frame document (spec/01
+  §2.2), copied from visualize's `Visualize.Observation.declared/2` and
+  `Visualize.Event.declared/1`.
+
+  `of(settings, registry)` reads the `design` setting and the `sync` setting and nothing
+  else that varies: the document is validated and compiled through the Frame module's
+  registry, every bindable parameter and variable at its default, and every declaration
+  of §2.2's table follows from the result:
+
+    * `slots`: one per slot the document declares, each role with its requirement
+      (`type`, `window`, `identity`, `many`, `optional`, spec/05 §1);
+    * `writes`: `selection` and `window` as the coordinate models and the document's
+      `interaction` write them (§5.1);
+    * `local`: the group's keys with their domain types, `%{}` with no `sync` (§5.2);
+    * `events`: the Frame's own (`pick`, `brush`, `zoom`, `reset`, `view`), then each
+      layer's in document order (§5.3);
+    * `announces`: `"point"` with keyboard reach (a data layer), `"selection"` beside it
+      when the Frame writes `selection`;
+    * `observes`: `view` and `dwell`; `focus_item` with keyboard reach; `hover_item` and
+      `activate` when a layer declares an event; `select` when it writes `selection`;
+      `brush` when it brushes; in the vocabulary's order;
+    * `reading`: `:scan` for more than one data layer, a layer with a `series` channel or
+      a facet frame, `:glance` otherwise;
+    * `stylesheets` and `proxy_routes`: the document's generated sheets and its layers'
+      routes; `isolation` `:contained`; `actions`, `shortcuts` `[]`; `words` and `access`
+      `nil`.
+
+  It is pure: equal settings answer equal declarations. A document that does not
+  validate answers its faults, each at `["design" | path]`.
+  """
+
+  alias Macaw.Frame.Document
+  alias Macaw.Frame.Document.Compile
+
+  @observations Macaw.Component.observations()
+
+  @doc """
+  The declarations of a Frame's settings through its module's `registry` (§2.2):
+  `{:ok, keyword}` for `Macaw.Component.Declarations.new/2`, or `{:error, faults}`, each
+  fault at `["design" | path]`.
+  """
+  @spec of(term(), term()) :: {:ok, keyword()} | {:error, [{list(), term()}, ...]}
+  def of(%{"design" => design} = settings, registry)
+      when is_map(design) and not is_struct(design) and is_map(registry) do
+    sync = Map.get(settings, "sync")
+
+    case Document.compile(design, %{sync: sync}, registry: registry) do
+      {:ok, compiled} ->
+        {:ok, derived(compiled, Compile.declarations(compiled, sync))}
+
+      {:error, faults} ->
+        {:error, for({path, reason} <- faults, do: {["design" | path], reason})}
+    end
+  end
+
+  def of(%{"design" => _design}, registry) when is_map(registry),
+    do: {:error, [{["design"], {:type, :document}}]}
+
+  def of(settings, registry) when is_map(settings) and is_map(registry),
+    do: {:error, [{["design"], :required}]}
+
+  def of(settings, _registry) when is_map(settings),
+    do: {:error, [{[:registry], {:type, :registry}}]}
+
+  def of(_settings, _registry), do: {:error, [{[:settings], {:type, :map}}]}
+
+  defp derived(compiled, declared) do
+    design = compiled.design
+    interaction = Map.get(design, :interaction) || %{}
+    writes = Keyword.get(declared, :writes, %{})
+    events = Keyword.get(declared, :events, [])
+    data = Enum.filter(compiled.layers, &data_layer?/1)
+    reach? = data != []
+    selects? = Map.has_key?(writes, "selection")
+    layer_events? = Enum.any?(compiled.layers, &(&1.events != []))
+
+    announces =
+      if(reach?, do: ["point"], else: []) ++ if(selects?, do: ["selection"], else: [])
+
+    observes =
+      Enum.filter(@observations, fn
+        :view -> true
+        :dwell -> true
+        :focus_item -> reach?
+        :hover_item -> layer_events?
+        :activate -> layer_events?
+        :select -> selects?
+        :brush -> Map.get(interaction, :brush) != nil
+        _other -> false
+      end)
+
+    [
+      slots: slots(Keyword.get(declared, :slots, %{})),
+      writes: writes,
+      local: Keyword.get(declared, :local, %{}),
+      events: events,
+      actions: [],
+      announces: announces,
+      observes: observes,
+      shortcuts: [],
+      reading: reading(compiled, data),
+      words: nil,
+      stylesheets: Keyword.get(declared, :stylesheets, []),
+      proxy_routes: Keyword.get(declared, :proxy_routes, []),
+      isolation: :contained,
+      access: nil
+    ]
+  end
+
+  defp data_layer?(%{slot: slot, kind: kind}), do: is_binary(slot) and kind != "tiles"
+  defp data_layer?(_layer), do: false
+
+  # Each slot's roles as macaw_component's requirements (spec/01 §1.3).
+  defp slots(slots) do
+    Map.new(slots, fn {name, %{roles: roles}} ->
+      {name,
+       %{
+         requires:
+           Map.new(roles, fn {role, requirement} ->
+             {role,
+              %{
+                type: requirement.types,
+                window: requirement.window,
+                identity: requirement.identity,
+                many: requirement.many,
+                optional: requirement.optional
+              }}
+           end)
+       }}
+    end)
+  end
+
+  defp reading(compiled, data) do
+    facet? =
+      Enum.any?(compiled.model, fn {_name, %{name: name}} -> to_string(name) == "facet" end)
+
+    series? = Enum.any?(data, &Map.has_key?(&1.channels, "series"))
+    if length(data) > 1 or series? or facet?, do: :scan, else: :glance
+  end
+end

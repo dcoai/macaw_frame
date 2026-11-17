@@ -44,6 +44,7 @@ defmodule Macaw.Frame.Pipeline do
   alias Macaw.Data.Operations.{Cache, Registry, Step}
   alias Macaw.Data.Table
   alias Macaw.Data.Table.Chunk
+  alias Macaw.Draw.Layout.Force, as: Simulation
 
   defstruct registry: nil,
             memo: %{},
@@ -122,6 +123,61 @@ defmodule Macaw.Frame.Pipeline do
   end
 
   def run(_pipeline, _layers, _context), do: {:error, [{[:pipeline], {:type, :pipeline}}]}
+
+  @doc """
+  Whether a prepared layout of the last run is still settling (spec/01 §3.6): a force
+  simulation `Macaw.Draw.Layout.Force.running?/1` holds for.
+  """
+  @spec running?(t()) :: boolean()
+  def running?(%__MODULE__{prepared: prepared}),
+    do: Enum.any?(simulations(prepared), &Simulation.running?/1)
+
+  def running?(_pipeline), do: false
+
+  @doc """
+  One step of every running layout (spec/01 §3.6): each prepared simulation that is still
+  `running?/1` steps once, held as the preparation of its graph, and every step result is
+  let go so the next `run/3` draws from the stepped positions; a settled simulation and
+  every chunk part of the cache are kept. A pipeline with nothing running answers itself.
+  """
+  @spec tick(t()) :: t()
+  def tick(%__MODULE__{prepared: prepared, memo: memo} = pipeline) do
+    if running?(pipeline) do
+      stepped = Map.new(prepared, fn {group, graphs} -> {group, stepped(graphs)} end)
+
+      memo =
+        for {{:prepared, _before, group, _reads} = key, value} <- memo, into: %{} do
+          {key, if(Map.has_key?(stepped, group), do: Map.fetch!(stepped, group), else: value)}
+        end
+
+      %{pipeline | prepared: stepped, memo: memo}
+    else
+      pipeline
+    end
+  end
+
+  def tick(pipeline), do: pipeline
+
+  defp simulations(prepared) do
+    for {_group, %{} = graphs} <- prepared,
+        not is_struct(graphs),
+        {_key, %{simulation: %Simulation{} = sim}} <- graphs,
+        do: sim
+  end
+
+  defp stepped(%{} = graphs) when not is_struct(graphs) do
+    Map.new(graphs, fn
+      {key, %{simulation: %Simulation{} = sim} = layout} ->
+        if Simulation.running?(sim),
+          do: {key, %{layout | simulation: Simulation.step(sim, 1)}},
+          else: {key, layout}
+
+      other ->
+        other
+    end)
+  end
+
+  defp stepped(other), do: other
 
   # -- one layer ---------------------------------------------------------------------------
 
@@ -260,7 +316,7 @@ defmodule Macaw.Frame.Pipeline do
         {context, state}
 
       group ->
-        key = {:prepared, before, group}
+        key = {:prepared, before, group, reads(module, context)}
 
         prepared =
           case held(state, :memo, key) do

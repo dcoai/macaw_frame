@@ -728,7 +728,7 @@ defmodule Macaw.Frame.LayerKit do
 
       columns =
         for name <- names do
-          values = Table.column(table, name)
+          values = Macaw.Frame.Columns.read(table, name)
           {name, Table.column_type(table, name), values |> Stream.cycle() |> Enum.take(n)}
         end
 

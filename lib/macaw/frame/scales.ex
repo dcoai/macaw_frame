@@ -443,7 +443,7 @@ defmodule Macaw.Frame.Scales do
     names = Table.names(table)
     name = if field in names, do: field, else: Enum.find(names, &Names.same?(&1, field))
 
-    case name && Table.column(table, name) do
+    case name && Macaw.Frame.Columns.read(table, name) do
       values when is_list(values) -> Enum.reject(values, &is_nil/1)
       _none -> []
     end

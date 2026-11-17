@@ -1,9 +1,9 @@
 defmodule Macaw.Frame.Test.Kinds do
   @moduledoc """
   The registries the document's tests validate and compile through (spec/02 §4.1, §5.2,
-  §5.3): macaw_frame's own layer kinds (`Macaw.Frame.Layers.document/1`) beside stand-in
-  coordinate models that declare only the keys the validator's tests read, and, for a
-  package's kind, `with_package/0` adding a test package's `"my_charts.candlestick"`.
+  §5.3): macaw_frame's own layer kinds and coordinate models
+  (`Macaw.Frame.Layers.document/1`), and, for a package's kind, `with_package/0` adding a
+  test package's `"my_charts.candlestick"`.
 
   `registry/0` is `%{layers: %{name => module}, models: %{name => module}, operations:
   registry}`, the shape a Frame module's registry hands `Macaw.Frame.Document.check/2` as
@@ -14,61 +14,14 @@ defmodule Macaw.Frame.Test.Kinds do
   @spec registry() :: %{layers: map(), models: map(), operations: term()}
   def registry do
     {:ok, registry} = Macaw.Frame.Layers.document([])
-    %{registry | models: models()}
-  end
-
-  defp models do
-    %{
-      "cartesian" => __MODULE__.Cartesian,
-      "polar" => __MODULE__.Polar,
-      "geographic" => __MODULE__.Geographic,
-      "layout" => __MODULE__.Layout,
-      "facet" => __MODULE__.Facet
-    }
+    registry
   end
 
   @doc "The registry with a package's kind listed beside the first cut's."
   @spec with_package() :: %{layers: map(), models: map(), operations: term()}
   def with_package do
     {:ok, registry} = Macaw.Frame.Layers.document([__MODULE__.MyCharts])
-    %{registry | models: models()}
-  end
-
-  alias Macaw.Data.Operations.Option
-
-  defmodule Cartesian do
-    @moduledoc false
-    def name, do: :cartesian
-    def keys, do: [{"viewport", %Option{type: :term}}]
-    def validate(_frame, _context), do: []
-  end
-
-  defmodule Polar do
-    @moduledoc false
-    def name, do: :polar
-    def keys, do: []
-    def validate(_frame, _context), do: []
-  end
-
-  defmodule Geographic do
-    @moduledoc false
-    def name, do: :geographic
-    def keys, do: [{"projection", %Option{type: :term}}, {"fit", %Option{type: :term}}]
-    def validate(_frame, _context), do: []
-  end
-
-  defmodule Layout do
-    @moduledoc false
-    def name, do: :layout
-    def keys, do: [{"layout", %Option{type: :term, required: true}}]
-    def validate(_frame, _context), do: []
-  end
-
-  defmodule Facet do
-    @moduledoc false
-    def name, do: :facet
-    def keys, do: [{"facet", %Option{type: :term, required: true}}]
-    def validate(_frame, _context), do: []
+    registry
   end
 
   defmodule MyCharts do

@@ -359,7 +359,7 @@ defmodule Macaw.Frame.Coordinates.Layout do
   defp column(%Table{} = table, field) do
     case Enum.find(Table.names(table), &Names.same?(&1, field)) do
       nil -> []
-      name -> Table.column(table, name) || []
+      name -> Macaw.Frame.Columns.read(table, name)
     end
   end
 
