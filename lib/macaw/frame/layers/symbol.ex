@@ -1,0 +1,102 @@
+defmodule Macaw.Frame.Layers.Symbol do
+  @moduledoc """
+  The `symbol` kind (spec/04 §4.7), copied from visualize's `Visualize.Chart.Mark.Shapes`
+  symbol.
+
+  | Channel | Role, family | Types | |
+  |---|---|---|---|
+  | `x` | position, `x` | time, number, category | req |
+  | `y` | position, `y` | number, category | req |
+  | `value` | size (area, pixels²) | number | |
+  | `series` | series | category, text, number | |
+
+  Parts: `fill`, `stroke`, `marker`. Paint: `fill`. One path per row through
+  `Macaw.Draw.Shape.Symbol` in the style's marker `shape` (`circle` by default) and `size`
+  (`64`), or `value`, translated to the row's position. `value` is an area in square
+  pixels, read through the frame's `size` scale when it declares one. In polar it keeps its
+  glyph at the bent point. A dense opaque cartesian layer leaves out covered points; a
+  point at or after the delivery's claim draws provisional. Budget: `w`. Summary: "scatter
+  plot", "bubble chart" with `value`.
+  """
+
+  use Macaw.Frame.Layer
+
+  alias Macaw.Draw.IR.{Element, Transform}
+  alias Macaw.Draw.Shape.Symbol, as: Shape
+  alias Macaw.Frame.Layer.{Channel, Draw, Read, Summary}
+  alias Macaw.Frame.Layers.Points
+
+  @impl true
+  def name, do: :symbol
+
+  @impl true
+  def channels,
+    do: [
+      Channel.new("x", required: true, family: "x", types: [:time, :number, :category]),
+      Channel.new("y", required: true, family: "y", types: [:number, :category]),
+      Channel.new("value", role: :size, family: "size", types: [:number]),
+      Channel.new("series", role: :series)
+    ]
+
+  @impl true
+  def options, do: []
+
+  @impl true
+  def models, do: :any
+
+  @impl true
+  def parts, do: [:fill, :stroke, :marker]
+
+  @impl true
+  def paint, do: :fill
+
+  @impl true
+  def closed?, do: true
+
+  @impl true
+  def extent(_element, _at), do: :none
+
+  @impl true
+  def summary(layer, table, model) do
+    word =
+      if Map.has_key?(layer["channels"] || %{}, "value"), do: "bubble chart", else: "scatter plot"
+
+    word = if model.name == :layout, do: nil, else: word
+    Summary.of(layer, table, model, word, "y", ["x", "y"])
+  end
+
+  @impl true
+  def draw(%{} = layer, %Macaw.Data.Table{} = table, model) do
+    ctx = Draw.context(layer, table, model)
+    read = Read.pixels(layer, table, model)
+    {glyph, size} = marker(ctx.static)
+    mask = Points.mask(layer, table, model)
+    shape = with {:ok, s} <- Shape.type(Shape.new(), glyph), do: s, else: (_ -> Shape.new())
+
+    children =
+      read
+      |> Read.zip(["x", "y", "value", "series"], ["x", "y"])
+      |> Points.kept(ctx, layer, model, fn {_i, _x, _y, v, s} -> {v || size, s} end)
+      |> Enum.map(fn {i, x, y, value, s} ->
+        sized = Shape.size(shape, value || size)
+        path = Shape.generate_path(sized, nil)
+        element = Element.path(path) |> Element.set_transform(Transform.translate(x, y))
+        Points.stated(%{element: element, row: i, series: s, anchor: {x, y}}, ctx, mask)
+      end)
+
+    Draw.group(ctx, children)
+  end
+
+  def draw(_layer, _table, _model), do: {:error, [{[], {:type, :layer}}]}
+
+  # The style's marker: its shape and its area.
+  defp marker(static) do
+    case Map.get(static, :marker) do
+      %{} = marker -> {Map.get(marker, :shape, :circle), number(Map.get(marker, :size), 64)}
+      _none -> {:circle, 64}
+    end
+  end
+
+  defp number(n, _default) when is_number(n), do: n
+  defp number(_n, default), do: default
+end

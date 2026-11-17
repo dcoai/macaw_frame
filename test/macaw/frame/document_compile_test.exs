@@ -162,7 +162,11 @@ defmodule Macaw.Frame.DocumentCompileTest do
     assert declared[:announces] == ["point"]
 
     assert declared[:proxy_routes] == [
-             %{name: "tiles", url: "https://tile.example/{z}/{x}/{y}.png", types: ["image/png"]}
+             %{
+               name: "tiles",
+               url: "https://tile.example/{z}/{x}/{y}.png",
+               types: ["image/png", "image/jpeg", "image/webp"]
+             }
            ]
 
     assert compile!(design, %{sync: "g"}, urls: policy, vars: %{"width" => 5}).declarations ==
@@ -514,7 +518,7 @@ defmodule Macaw.Frame.DocumentCompileTest do
     design = %{
       slots: %{"c" => %{fields: ["cat", "n", "health"]}},
       styles: %{
-        "bar" => %{fill: %{type: :solid, color: {:color, "info"}}, stroke: %{width: 2}},
+        "bar" => %{fill: %{type: :solid, color: {:color, "info"}}, marker: %{size: 10}},
         "sick" => %{fill: %{type: :solid, color: {:color, "bad"}}}
       },
       frames: %{
@@ -534,14 +538,14 @@ defmodule Macaw.Frame.DocumentCompileTest do
     {:ok, explained} = Style.explain(compiled, at: [:layers, 0], datum: %{"health" => "sick"})
 
     assert explained.at == [:layers, 0, :style] and explained.kind == "rect"
-    %{fill: fill, stroke: stroke} = explained.parts
+    %{fill: fill, marker: marker} = explained.parts
     assert Enum.map(fill.chain, & &1.layer) == [:theme, :style, :field]
 
     assert [%{style: nil}, %{style: "bar"}, %{style: "sick", field: "health", reading: "sick"}] =
              fill.chain
 
     assert fill.value.color == {:color, "bad"} and fill.drawn
-    refute stroke.drawn
+    refute marker.drawn
 
     assert Style.explain(compiled, at: [:labels, 9]) ==
              {:error, [{[:at], {:unknown, :site, [:labels, 9]}}]}

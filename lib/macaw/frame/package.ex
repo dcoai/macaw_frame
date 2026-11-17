@@ -23,7 +23,17 @@ defmodule Macaw.Frame.Package do
       Macaw.Frame.Layers.Band,
       Macaw.Frame.Layers.XBand,
       Macaw.Frame.Layers.Rule,
-      Macaw.Frame.Layers.PercentileBand
+      Macaw.Frame.Layers.PercentileBand,
+      Macaw.Frame.Layers.Symbol,
+      Macaw.Frame.Layers.Circle,
+      Macaw.Frame.Layers.Needle,
+      Macaw.Frame.Layers.Arc,
+      Macaw.Frame.Layers.Rose,
+      Macaw.Frame.Layers.Rect,
+      Macaw.Frame.Layers.Path,
+      Macaw.Frame.Layers.Text,
+      Macaw.Frame.Layers.Choose,
+      Macaw.Frame.Layers.Tiles
     ]
   end
 end

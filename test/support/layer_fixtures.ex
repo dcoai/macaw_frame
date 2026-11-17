@@ -192,4 +192,325 @@ defmodule Macaw.Frame.Test.LayerFixtures do
       fixture("polar", %{kind: "percentile_band", channels: channels}, @polar_linear, @series)
     ]
   end
+
+  @geographic %{kind: "geographic", projection: %{type: "mercator"}}
+
+  @points [
+    %{"t" => 1, "v" => 2, "z" => 40, "s" => "a", "w" => "low"},
+    %{"t" => 3, "v" => 7, "z" => 90, "s" => "a", "w" => "high"},
+    %{"t" => 5, "v" => 4, "z" => 20, "s" => "b", "w" => "low"},
+    %{"t" => 8, "v" => 9, "z" => 60, "s" => nil, "w" => "odd"}
+  ]
+
+  @pixels [
+    %{"x" => 20, "y" => 30, "s" => "a"},
+    %{"x" => 80, "y" => 60, "s" => "b"},
+    %{"x" => nil, "y" => 10, "s" => "a"}
+  ]
+
+  @shares [
+    %{"k" => "a", "v" => 3, "a0" => 0.0, "a1" => 1.5, "s" => "a"},
+    %{"k" => "b", "v" => 5, "a0" => 1.5, "a1" => 4.0, "s" => "b"},
+    %{"k" => "c", "v" => 2, "a0" => 4.0, "a1" => 6.0, "s" => "c"}
+  ]
+
+  def of("symbol") do
+    [
+      fixture(
+        "scatter",
+        %{kind: "symbol", channels: %{"x" => "t", "y" => "v", "series" => "s"}},
+        @cartesian,
+        @points
+      ),
+      fixture(
+        "bubbles",
+        %{
+          kind: "symbol",
+          channels: %{"x" => "t", "y" => "v", "value" => "z"},
+          style: %{marker: %{shape: :diamond}},
+          label: %{text: "\#{field(w)}", anchor: :right}
+        },
+        @cartesian,
+        @points
+      ),
+      fixture(
+        "polar",
+        %{kind: "symbol", channels: %{"x" => "c", "y" => "v"}},
+        @polar,
+        @categories
+      ),
+      fixture(
+        "projected",
+        %{kind: "symbol", channels: %{"x" => "x", "y" => "y"}},
+        @geographic,
+        @pixels
+      )
+    ]
+  end
+
+  def of("circle") do
+    [
+      fixture(
+        "scatter",
+        %{kind: "circle", channels: %{"x" => "t", "y" => "v", "series" => "s"}},
+        @cartesian,
+        @points
+      ),
+      fixture(
+        "sized",
+        %{
+          kind: "circle",
+          channels: %{"x" => "t", "y" => "v", "value" => "v"},
+          label: %{text: "\#{field(w)}", anchor: :middle, fit: :truncate}
+        },
+        @cartesian,
+        @points
+      ),
+      fixture(
+        "polar",
+        %{kind: "circle", channels: %{"x" => "c", "y" => "v"}},
+        @polar,
+        @categories
+      ),
+      fixture(
+        "projected",
+        %{kind: "circle", channels: %{"x" => "x", "y" => "y"}},
+        @geographic,
+        @pixels
+      )
+    ]
+  end
+
+  def of("needle") do
+    gauge = %{
+      kind: "polar",
+      margin: %{top: 10, right: 10, bottom: 10, left: 10},
+      scales: %{
+        "angle" => %{kind: :linear, domain: [0, 100]},
+        "r" => %{kind: :linear, domain: [0, 10]}
+      }
+    }
+
+    [
+      fixture("gauge", %{kind: "needle", channels: %{"x" => "v"}}, gauge, [
+        %{"v" => 30},
+        %{"v" => 75}
+      ]),
+      fixture(
+        "labeled",
+        %{
+          kind: "needle",
+          channels: %{"x" => "v", "y" => "r"},
+          options: %{"cap" => :round, "width" => 8},
+          label: %{text: "\#{field(v)}"}
+        },
+        gauge,
+        [%{"v" => 60, "r" => 8}]
+      )
+    ]
+  end
+
+  def of("arc") do
+    [
+      fixture(
+        "pie",
+        %{kind: "arc", channels: %{"value" => "v", "series" => "s"}},
+        @cartesian,
+        @shares
+      ),
+      fixture(
+        "donut",
+        %{
+          kind: "arc",
+          channels: %{"value" => "v"},
+          options: %{"inner_radius" => 20, "pad_angle" => 0.02},
+          label: %{text: "\#{field(k)}", anchor: :middle}
+        },
+        @cartesian,
+        @shares
+      ),
+      fixture(
+        "angled",
+        %{kind: "arc", channels: %{"start" => "a0", "end" => "a1", "series" => "s"}},
+        @polar_linear,
+        @shares
+      )
+    ]
+  end
+
+  def of("rose") do
+    rose = put_in(@polar, [:scales, "angle"], %{kind: :band, domain: ["a", "b", "c"]})
+
+    [
+      fixture(
+        "rose",
+        %{kind: "rose", channels: %{"angle" => "k", "value" => "v", "series" => "s"}},
+        rose,
+        @shares
+      ),
+      fixture("cartesian", %{kind: "rose", channels: %{"angle" => "k"}}, @cartesian, @shares)
+    ]
+  end
+
+  def of("rect") do
+    bars = put_in(@cartesian, [:scales, "x"], %{kind: :band, domain: ["a", "b", "c", "d"]})
+
+    [
+      fixture(
+        "bars",
+        %{
+          kind: "rect",
+          channels: %{"x0" => "c", "x1" => "c", "y0" => 0, "y1" => "v", "series" => "s"}
+        },
+        bars,
+        @categories
+      ),
+      fixture(
+        "labeled",
+        %{
+          kind: "rect",
+          channels: %{"x0" => "c", "x1" => "c", "y0" => 0, "y1" => "v"},
+          options: %{"corner_radius" => 2},
+          label: %{text: "\#{field(v)}", anchor: :y1}
+        },
+        bars,
+        @categories
+      ),
+      fixture(
+        "radial",
+        %{kind: "rect", channels: %{"x0" => "t", "x1" => "v", "y0" => 2, "y1" => 5}},
+        @polar_linear,
+        @points
+      )
+    ]
+  end
+
+  def of("path") do
+    square =
+      Macaw.Draw.IR.Path.from_commands([
+        {:M, 10, 10},
+        {:L, 60, 10},
+        {:L, 60, 60},
+        {:L, 10, 60},
+        :Z
+      ])
+
+    link = Macaw.Draw.IR.Path.from_commands([{:M, 70, 20}, {:C, 90, 20, 90, 80, 110, 80}])
+    rows = [%{"p" => square, "s" => "a"}, %{"p" => link, "s" => "b"}, %{"p" => nil, "s" => "a"}]
+
+    [
+      fixture(
+        "paths",
+        %{kind: "path", channels: %{"path" => "p", "series" => "s"}},
+        @cartesian,
+        rows
+      ),
+      fixture(
+        "links",
+        %{
+          kind: "path",
+          channels: %{"path" => "p"},
+          style: %{fill: :none, stroke: %{color: {:color, "axis"}}}
+        },
+        @cartesian,
+        rows
+      ),
+      fixture("regions", %{kind: "path", channels: %{"path" => "p"}}, @geographic, rows)
+    ]
+  end
+
+  def of("text") do
+    [
+      fixture(
+        "values",
+        %{kind: "text", channels: %{"x" => "t", "y" => "v", "value" => "w", "series" => "s"}},
+        @cartesian,
+        @points
+      ),
+      fixture(
+        "labels",
+        %{
+          kind: "text",
+          channels: %{"x" => "t", "y" => "v"},
+          label: %{text: "\#{field(w)}!", anchor: :start},
+          style: %{stroke: %{color: {:color, "background"}, width: 2}}
+        },
+        @cartesian,
+        @points
+      ),
+      fixture(
+        "polar",
+        %{kind: "text", channels: %{"x" => "c", "y" => "v", "value" => "c"}},
+        @polar,
+        @categories
+      )
+    ]
+  end
+
+  def of("choose") do
+    cases = %{
+      "low" => %{kind: "circle", options: %{"radius" => 4}},
+      "high" => %{kind: "symbol", style: %{marker: %{shape: :star}}}
+    }
+
+    [
+      fixture(
+        "cases",
+        %{kind: "choose", channels: %{"x" => "t", "y" => "v"}, on: "w", cases: cases},
+        @cartesian,
+        @points
+      ),
+      fixture(
+        "else",
+        %{
+          kind: "choose",
+          channels: %{"x" => "t", "y" => "v", "series" => "s"},
+          on: "w",
+          cases: cases,
+          else: %{kind: "text", channels: %{"value" => "w"}}
+        },
+        @cartesian,
+        @points
+      ),
+      fixture(
+        "polar",
+        %{
+          kind: "choose",
+          channels: %{"x" => "c", "y" => "v"},
+          on: "s",
+          cases: %{
+            "p" => %{kind: "rect", channels: %{"x0" => "c", "x1" => "c", "y0" => 0, "y1" => "v"}}
+          }
+        },
+        @polar,
+        @categories
+      )
+    ]
+  end
+
+  def of("tiles") do
+    {:ok, url} =
+      Macaw.Layers.Url.new("https://{s}.tile.example/{z}/{x}/{y}.png",
+        subdomains: ["a", "b", "c"]
+      )
+
+    tiles = %{url: url, attribution: "© Example"}
+
+    [
+      %{
+        fixture("basemap", %{kind: "tiles", tiles: tiles}, @geographic, [], {256, 256})
+        | rows: []
+      },
+      %{
+        fixture(
+          "styled",
+          %{kind: "tiles", tiles: Map.put(tiles, :max_zoom, 3), style: %{opacity: 0.8}},
+          @geographic,
+          [],
+          {300, 200}
+        )
+        | rows: []
+      }
+    ]
+  end
 end

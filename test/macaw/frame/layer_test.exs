@@ -424,4 +424,182 @@ defmodule Macaw.Frame.LayerTest do
              design(reserved)
            )
   end
+
+  # -- spec/02's layer hints, drawn by the kinds ------------------------------------------------
+
+  defp real do
+    {:ok, registry} = Layers.document([])
+    registry
+  end
+
+  defp kind_of(name) do
+    {:ok, registry} = Layers.registry([])
+    {:ok, kind} = Layers.fetch(registry, name)
+    kind
+  end
+
+  # document-layer-keys
+  @tag verifies: ["spec/02-document.md#document-layer-keys"]
+  test "a layer with only a kind and data validates; scales: %{\"x\" => \"count\"} reads x through count, and naming an undeclared scale is {:undeclared, :scale, \"count\"}; render: :canvas on a kind that draws text alone still draws SVG",
+    do: document_layer_keys()
+
+  defp document_layer_keys do
+    assert Document.validate(%{layer: %{kind: "line", data: "s"}}, :layer) == :ok
+
+    frame = %{
+      kind: "cartesian",
+      margin: %{top: 0, right: 0, bottom: 0, left: 0},
+      scales: %{
+        "x" => %{kind: :linear, domain: [0, 10]},
+        "count" => %{kind: :linear, domain: [0, 100], range: [0, 100]},
+        "y" => %{kind: :linear, domain: [0, 10]}
+      }
+    }
+
+    {:ok, table} = Table.from([%{"t" => 50, "v" => 5}])
+    node = %{kind: "circle", channels: %{"x" => "t", "y" => "v"}, scales: %{"x" => "count"}}
+    model = realized(frame, node, table, {100, 100})
+    circle = kind_of("circle")
+    {:ok, layer} = Layer.checked(node, kind: circle)
+    assert circle.scales(layer, model)["x"] == "count"
+    assert Read.get(Read.pixels(layer, table, model), "x") == [50.0]
+
+    undeclared = %{
+      kind: "circle",
+      data: "s",
+      channels: %{"x" => "t", "y" => "v"},
+      scales: %{"x" => "count"}
+    }
+
+    {:error, faults} = Document.check(design(undeclared), registry: real())
+    assert {[:layers, 0, :scales, "x"], {:undeclared, :scale, "count"}} in faults
+
+    text = %{kind: "text", data: "s", channels: %{"x" => "t", "y" => "v"}, render: :canvas}
+    {:ok, compiled} = Document.compile(design(text), %{}, registry: real())
+    [region] = for %{region: {:layer, 0}} = r <- compiled.regions, do: r
+    assert region.render == :canvas and region.targets == [:svg]
+  end
+
+  # document-layer-label
+  @tag verifies: ["spec/02-document.md#document-layer-label"]
+  test "a field hole reads the datum, a contrast fill inks dark on a pale element and light on a dark one, fit: :hide draws no label on an element narrower than its text, and a label's style never inherits its layer's stroke",
+    do: document_layer_label()
+
+  defp document_layer_label do
+    frame = %{
+      kind: "cartesian",
+      margin: %{top: 0, right: 0, bottom: 0, left: 0},
+      scales: %{
+        "x" => %{kind: :linear, domain: [0, 10]},
+        "y" => %{kind: :linear, domain: [0, 10]}
+      }
+    }
+
+    rows = [
+      %{"a" => 0, "b" => 5, "c" => "#f8f8f8", "name" => "pale"},
+      %{"a" => 5, "b" => 10, "c" => "#101010", "name" => "dark"}
+    ]
+
+    {:ok, table} = Table.from(rows)
+
+    node = %{
+      kind: "rect",
+      channels: %{"x0" => "a", "x1" => "b", "y0" => 0, "y1" => 10},
+      style: %{fill: {:field, "c"}, stroke: %{width: 3}},
+      label: %{text: "\#{field(name)}", anchor: :middle, style: %{fill: {:contrast, :under}}}
+    }
+
+    rect = kind_of("rect")
+    {:ok, layer} = Layer.checked(node, kind: rect)
+
+    {:ok, group} =
+      rect.draw(Map.put(layer, "frame", "main"), table, realized(frame, node, table, {100, 100}))
+
+    [_elements, %{children: [pale, dark]}] = group.children
+    assert {pale.content, dark.content} == {"pale", "dark"}
+    assert pale.style.fill =~ "var(--mw-text"
+    assert dark.style.fill =~ "var(--mw-background"
+    refute Map.has_key?(pale.style, :stroke_width)
+
+    narrow =
+      put_in(node, [:label, :fit], :hide)
+      |> put_in([:channels, "x1"], 0.5)
+      |> put_in([:channels, "x0"], 0)
+
+    {:ok, layer} = Layer.checked(narrow, kind: rect)
+
+    {:ok, group} =
+      rect.draw(
+        Map.put(layer, "frame", "main"),
+        table,
+        realized(frame, narrow, table, {100, 100})
+      )
+
+    [_elements, labels] = group.children
+    assert labels.children == []
+  end
+
+  # document-style-defaults
+  @tag verifies: ["spec/02-document.md#document-style-defaults"]
+  test "a design default stroke width reaches every stroked layer, a \"line\" kind entry reaches line layers only, a frame default is nearer than the design's, a style beats every default, and a design with no defaults draws byte for byte as one without the key",
+    do: document_style_defaults()
+
+  defp document_style_defaults do
+    layers = [
+      %{kind: "line", data: "s", channels: %{"x" => "t", "y" => "v"}},
+      %{kind: "rule", data: "s", channels: %{"y" => "v"}},
+      %{
+        kind: "line",
+        data: "s",
+        channels: %{"x" => "t", "y" => "v"},
+        style: %{stroke: %{width: 9}}
+      }
+    ]
+
+    resolved = fn design ->
+      {:ok, compiled} = Document.compile(design, %{}, registry: real())
+
+      for i <- 0..2 do
+        {:ok, style} = compiled.styles.sites[[:layers, i, :style]].resolved
+        style
+      end
+    end
+
+    base = %{design(nil) | layers: layers}
+
+    [line, rule, own] =
+      resolved.(
+        Map.put(base, :defaults, %{"line" => %{stroke: %{cap: :round}}, stroke: %{width: 2}})
+      )
+
+    assert {line.stroke_width, rule.stroke_width, own.stroke_width} == {2, 2, 9}
+    assert line.stroke_linecap == :round and not Map.has_key?(rule, :stroke_linecap)
+
+    framed =
+      put_in(base, [:frames, "main", :defaults], %{stroke: %{width: 4}})
+      |> Map.put(:defaults, %{stroke: %{width: 2}})
+
+    [line, rule, own] = resolved.(framed)
+    assert {line.stroke_width, rule.stroke_width, own.stroke_width} == {4, 4, 9}
+
+    # No defaults draws as no key: the same resolved styles, so the same bytes.
+    assert resolved.(Map.put(base, :defaults, %{})) == resolved.(base)
+
+    {:ok, table} = Table.from([%{"t" => 1, "v" => 1}, %{"t" => 2, "v" => 3}])
+    frame = base.frames["main"]
+
+    svg = fn style ->
+      node = hd(layers)
+      {:ok, layer} = Layer.checked(node, kind: kind_of("line"), style: style)
+
+      {:ok, group} =
+        kind_of("line").draw(Map.put(layer, "frame", "main"), table, realized(frame, node, table))
+
+      svg(group)
+    end
+
+    [with_empty | _] = resolved.(Map.put(base, :defaults, %{}))
+    [without | _] = resolved.(base)
+    assert svg.(with_empty) == svg.(without)
+  end
 end

@@ -176,23 +176,42 @@ defmodule Macaw.Frame.Layer.Device do
     context = Map.get(layer, "context", %{})
     claim = context |> Map.get(:served, %{}) |> Map.get(:complete_until)
 
+    channels = Map.get(layer, "channels", %{})
+    {axis, field} = axis(channels)
+
     with true <- claim != nil,
-         {:field, field} <- layer |> Map.get("channels", %{}) |> Map.get("x"),
+         true <- field != nil,
          true <- window?(Map.get(context, :schema), field),
          true <- keeps_x?(layer),
-         scale when scale != nil <- x_scale(layer, model),
+         scale when scale != nil <- x_scale(layer, model, axis),
          px when is_number(px) <- Scale.apply(scale, claim) do
       [r0, r1] = range(scale)
       claimed = measure(claim)
+      at_or_after = fn v -> measure(v) != nil and measure(v) >= claimed end
 
-      %{
-        x: px * 1.0,
-        sign: if(r1 >= r0, do: 1, else: -1),
-        mask:
-          table |> Read.field(field) |> Enum.map(&(measure(&1) != nil and measure(&1) >= claimed))
-      }
+      mask =
+        case {axis, Map.get(channels, "x1")} do
+          {"x0", {:field, end_field}} ->
+            Enum.zip_with(Read.field(table, field), Read.field(table, end_field), fn x0, x1 ->
+              at_or_after.(x0) or (measure(x1) != nil and measure(x1) > claimed)
+            end)
+
+          _one ->
+            table |> Read.field(field) |> Enum.map(at_or_after)
+        end
+
+      %{x: px * 1.0, sign: if(r1 >= r0, do: 1, else: -1), mask: mask}
     else
       _none -> nil
+    end
+  end
+
+  # The channel a layer's `x` is read by: `x`, else a bar's `x0` (§1.12).
+  defp axis(channels) do
+    case {Map.get(channels, "x"), Map.get(channels, "x0")} do
+      {{:field, f}, _} -> {"x", f}
+      {_, {:field, f}} -> {"x0", f}
+      _none -> {"x", nil}
     end
   end
 
@@ -215,8 +234,8 @@ defmodule Macaw.Frame.Layer.Device do
     end
   end
 
-  defp x_scale(layer, %Model{scales: scales} = model) do
-    case layer["kind"].scales(layer, model) |> Map.get("x") do
+  defp x_scale(layer, %Model{scales: scales} = model, axis) do
+    case layer["kind"].scales(layer, model) |> Map.get(axis) do
       name when is_binary(name) -> Map.get(scales, name)
       _pixels -> nil
     end

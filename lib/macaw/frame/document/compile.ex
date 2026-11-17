@@ -6,9 +6,8 @@ defmodule Macaw.Frame.Document.Compile do
   # Steps 1–5 run once per document change (`run/3`); steps 6–9 (`derive/1`) run again for
   # what a transition reaches (`bound/3`, `schema/3`); `size/2` is the size-dependent part.
   #
-  # Layer kinds are the registry's `layers` entry: until macaw_frame's own kinds land with
-  # proposal #10, a registry that lists none compiles every layer with `module: nil`, and
-  # the tests compile through stand-ins (`test/support/kinds.ex`).
+  # Layer kinds are the registry's `layers` entry, macaw_frame's own sixteen
+  # (`Macaw.Frame.Layers`, spec/04) when the registry lists none.
 
   alias Macaw.Data.Parameter
   alias Macaw.Draw.Render.Motion
@@ -135,10 +134,18 @@ defmodule Macaw.Frame.Document.Compile do
 
   defp schemas?(_schemas), do: false
 
-  # The registry a Frame module fixes: its layer kinds (none here until #10), its models
-  # (macaw_frame's own when it lists none), operations and the step context.
+  # The registry a Frame module fixes: its layer kinds and its models (macaw_frame's own
+  # when it lists none), operations and the step context.
   defp registry(opts) do
     registry = Keyword.get(opts, :registry, %{})
+
+    registry =
+      if is_map(registry) and not Map.has_key?(registry, :layers) do
+        {:ok, layers} = Macaw.Frame.Layers.registry([])
+        Map.put(registry, :layers, layers.kinds)
+      else
+        registry
+      end
 
     case Map.get(registry, :models) do
       nil ->
@@ -698,7 +705,7 @@ defmodule Macaw.Frame.Document.Compile do
       announces: ["point"],
       stylesheets:
         if(compiled.styles.motion.css == "", do: [], else: [compiled.styles.motion.css]),
-      proxy_routes: Enum.flat_map(layers, &routes/1),
+      proxy_routes: layers |> Enum.flat_map(&routes/1) |> numbered(),
       isolation: :contained
     ]
   end
@@ -777,6 +784,29 @@ defmodule Macaw.Frame.Document.Compile do
   end
 
   defp routes(_layer), do: []
+
+  # Routes of one name and different templates numbered in document order: `"tiles"`,
+  # `"tiles-2"`, … (04-layer-kinds §4.16); one template declares one route.
+  defp numbered(routes) do
+    {named, _seen} =
+      Enum.map_reduce(routes, %{}, fn %{name: name} = route, seen ->
+        templates = Map.get(seen, name, [])
+
+        cond do
+          route.url in templates ->
+            {nil, seen}
+
+          templates == [] ->
+            {route, Map.put(seen, name, [route.url])}
+
+          true ->
+            {%{route | name: "#{name}-#{length(templates) + 1}"},
+             Map.put(seen, name, templates ++ [route.url])}
+        end
+      end)
+
+    Enum.reject(named, &is_nil/1)
+  end
 
   @doc false
   # `Macaw.Frame.Document.declarations/2`: the design compiled with every bindable variable

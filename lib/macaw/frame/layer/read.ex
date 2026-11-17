@@ -228,8 +228,10 @@ defmodule Macaw.Frame.Layer.Read do
     served = layer |> Map.get("context", %{}) |> Map.get(:served, %{})
     offset = offset(layer, channel, table, model)
 
-    case {reading, scale} do
-      {{:scale, _at}, nil} -> List.duplicate(nil, count)
+    case {reading, scale, channel.role} do
+      {{:scale, _at}, nil, _role} -> List.duplicate(nil, count)
+      {_reading, nil, :color} -> values(reading, table, count)
+      {_reading, scale, :color} -> reading |> values(table, count) |> Enum.map(&color(scale, &1))
       _other -> column(channel, reading, table, scale, served: served, offset: offset)
     end
   end
@@ -288,6 +290,17 @@ defmodule Macaw.Frame.Layer.Read do
   end
 
   defp finite?(n), do: is_number(n) and n == n and abs(n) < 1.0e300
+
+  # A color channel keeps its scale's output: a color, the scale's `unknown` outside its
+  # domain, `nil` for no reading.
+  defp color(_scale, nil), do: nil
+
+  defp color(scale, value) do
+    case Scale.apply(scale, category(value)) do
+      {:error, _faults} -> nil
+      color -> color
+    end
+  end
 
   # Where in a band a channel lands: the center for a position, the start or end for an edge.
   defp share(%Channel{role: :edge, name: name}) do

@@ -301,8 +301,8 @@ defmodule Macaw.Frame.DocumentValidationTest do
     }
 
     assert faults(tiles) == [
-             {[:layers, 0, "tiles", :attribution], :required},
-             {[:layers, 0, "tiles", :url], {:type, :url}}
+             {[:layers, 0, :tiles, :attribution], :required},
+             {[:layers, 0, :tiles, :url], {:type, :url}}
            ]
 
     needle =

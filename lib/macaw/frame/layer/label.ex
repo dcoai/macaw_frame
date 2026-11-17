@@ -177,7 +177,7 @@ defmodule Macaw.Frame.Layer.Label do
           |> Map.put(:class, "mw-layer-label")
           |> inked(node, child, ctx)
 
-        text = Element.new(:text, attrs: attrs, style: style, content: content)
+        text = Element.new(:text, attrs: attrs, style: style, content: content) |> cued(node)
 
         text =
           if is_number(rotation) and rotation != 0,
@@ -336,6 +336,18 @@ defmodule Macaw.Frame.Layer.Label do
     end)
   end
 
+  # A contrast ink neither of the theme's text nor its background reaches 4.5:1 with is
+  # black or white, written as a literal that carries its cue.
+  defp cued(%Element{style: style} = text, node) do
+    literal? =
+      Enum.any?([:fill, :stroke], fn key ->
+        contrast?(Map.get(node, key)) and is_binary(Map.get(style, key)) and
+          not String.starts_with?(Map.get(style, key), "var(")
+      end)
+
+    if literal?, do: Element.put_attr(text, "data-mw-cue", "contrast"), else: text
+  end
+
   defp contrast?(%{type: :solid, color: color}), do: color in @contrast
   defp contrast?(value), do: value in @contrast
 
@@ -350,13 +362,14 @@ defmodule Macaw.Frame.Layer.Label do
 
     role =
       cond do
+        same?(ink, theme.text) -> :text
         same?(ink, theme.background) -> :background
-        true -> :text
+        true -> nil
       end
 
-    case Theme.resolve(theme, role, mode) do
+    case role && Theme.resolve(theme, role, mode) do
       {:ok, color} -> color
-      {:error, _faults} -> ink
+      _neither -> Color.to_hex(ink)
     end
   end
 

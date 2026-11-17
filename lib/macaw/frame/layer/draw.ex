@@ -297,7 +297,9 @@ defmodule Macaw.Frame.Layer.Draw do
     case Scale.apply(scale, Names.category(value)) do
       %Color{} = color -> written(color, ctx)
       color when is_binary(color) -> color
-      _unplaced -> series_role(ctx.theme, position(ctx, value), ctx.mode)
+      nil -> series_role(ctx.theme, position(ctx, value), ctx.mode)
+      {:error, _faults} -> series_role(ctx.theme, position(ctx, value), ctx.mode)
+      term -> resolved(term, ctx)
     end
   end
 
@@ -309,6 +311,15 @@ defmodule Macaw.Frame.Layer.Draw do
   end
 
   defp written(color, _ctx), do: color
+
+  # A theme color term a scale answers, written in the layer's mode.
+  defp resolved(term, ctx) do
+    case Color.resolve(term, ctx.theme, ctx.mode) do
+      {:ok, %Color{} = color} -> Color.to_css(color)
+      {:ok, written} -> written
+      {:error, _faults} -> series_role(ctx.theme, 1, ctx.mode)
+    end
+  end
 
   defp position(%{series: series}, value), do: Map.get(series || %{}, value, 1)
 

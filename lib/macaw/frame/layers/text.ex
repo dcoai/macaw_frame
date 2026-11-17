@@ -1,0 +1,116 @@
+defmodule Macaw.Frame.Layers.Text do
+  @moduledoc """
+  The `text` kind (spec/04 §4.14), copied from visualize's `Visualize.Chart.Mark.Generic`
+  text.
+
+  | Channel | Role, family | Types | |
+  |---|---|---|---|
+  | `x` | position, `x` | time, number, category | req |
+  | `y` | position, `y` | number, category | req |
+  | `value` | text | any | |
+  | `series` | series | category, text, number | |
+
+  Targets: `[:svg]`. Parts: `fill`, `stroke` (halo), `font`, `text`. One text per row at its
+  position: its content the layer's `label` text read from the row, else `value` as a
+  string, anchored by the label's `anchor`, in the layer's own style (a text layer is its
+  label). A constant position feeds its scale's domain and is reported as `{:feeds_domain,
+  scale, n}`: a text that should stand at an edge reads `{:scale, :min}` or
+  `{:scale, :max}` (`warnings/2`). Budget: `w`. Auxiliary.
+  """
+
+  use Macaw.Frame.Layer
+
+  alias Macaw.Frame.Layer.{Channel, Draw, Label, Read, Summary}
+
+  @impl true
+  def name, do: :text
+
+  @impl true
+  def channels,
+    do: [
+      Channel.new("x", required: true, family: "x", types: [:time, :number, :category]),
+      Channel.new("y", required: true, family: "y", types: [:number, :category]),
+      Channel.new("value", role: :text),
+      Channel.new("series", role: :series)
+    ]
+
+  @impl true
+  def options, do: []
+
+  @impl true
+  def models, do: :any
+
+  @impl true
+  def parts, do: [:fill, :stroke, :font, :text]
+
+  @impl true
+  def paint, do: :fill
+
+  @impl true
+  def targets, do: [:svg]
+
+  @impl true
+  def extent(_element, _at), do: :none
+
+  @doc """
+  The warnings of a text layer node at `path` (§4.14): a constant position feeds its
+  scale's domain and is reported as `{:feeds_domain, family, n}` at its channel, a warning
+  the Frame carries, never a refusal.
+  """
+  @spec warnings(map(), list()) :: [Macaw.Layers.Fault.t()]
+  def warnings(layer, path) when is_map(layer) do
+    channels = Map.get(layer, :channels) || Map.get(layer, "channels") || %{}
+
+    for {name, n} <- channels,
+        to_string(name) in ["x", "y"],
+        is_number(n),
+        do: {path ++ [:channels, to_string(name)], {:feeds_domain, to_string(name), n}}
+  end
+
+  @impl true
+  def summary(layer, table, model),
+    do: Summary.of(layer, table, model, nil, nil, ["x", "y"], auxiliary: true)
+
+  @impl true
+  def draw(%{} = layer, %Macaw.Data.Table{} = table, model) do
+    ctx = Draw.context(layer, table, model)
+    read = Read.pixels(layer, table, model)
+    points = Read.zip(read, ["x", "y", "value", "series"], ["x", "y"])
+    label = Map.get(layer, "label") || %{}
+    own = Map.merge(label, %{"style" => layer["style"] || %{}, "node" => %{}})
+    rows = rows(label, table, Enum.map(points, &elem(&1, 0)))
+    ctx = %{ctx | label: Map.put_new(own, "anchor", :middle)}
+
+    children =
+      for {i, x, y, value, s} <- points,
+          content = content(label, Map.get(rows, i, %{}), value),
+          element = Label.element(ctx, %{element: nil}, {x, y}, content),
+          element != nil do
+        %{
+          element: %{element | style: Map.put(element.style, :class, "mw-layer-text")},
+          row: i,
+          series: s,
+          anchor: nil
+        }
+      end
+
+    Draw.group(%{ctx | label: nil}, children)
+  end
+
+  def draw(_layer, _table, _model), do: {:error, [{[], {:type, :layer}}]}
+
+  defp content(%{"text" => text}, row, _value) when text != nil, do: Label.text(text, row)
+  defp content(_label, _row, nil), do: ""
+  defp content(_label, _row, value), do: to_string(value)
+
+  defp rows(label, table, indices) do
+    case Label.fields(label) do
+      [] ->
+        %{}
+
+      fields ->
+        columns = for f <- fields, do: {f, table |> Read.field(f) |> List.to_tuple()}
+        Map.new(indices, fn i -> {i, Map.new(columns, fn {f, c} -> {f, elem(c, i)} end)} end)
+    end
+  end
+end

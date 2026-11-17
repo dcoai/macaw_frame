@@ -109,7 +109,7 @@ defmodule Macaw.Frame.Layers.PercentileBand do
               anchor: if(style.class == "median", do: anchor)
             }
 
-            cut_parts(base, path, style, cut, tail)
+            cut_parts(base, layer, path, style, cut, tail)
           end)
 
         Draw.group(ctx, children)
@@ -121,11 +121,22 @@ defmodule Macaw.Frame.Layers.PercentileBand do
 
   def draw(_layer, _table, _model), do: {:error, [{[], {:type, :layer}}]}
 
-  defp cut_parts(base, path, style, nil, _tail),
-    do: [%{base | element: Element.path(path, style)}]
+  defp cut_parts(base, _layer, path, style, nil, _tail),
+    do: [%{base | element: Element.path(drawn(path), style)}]
 
-  defp cut_parts(base, path, style, at, tail) do
-    {settled, rest} = Device.cut(path, at)
+  defp cut_parts(base, _layer, path, style, at, tail) do
+    {settled, rest} =
+      case path do
+        {:band, pairs, shape} ->
+          case Area.parts(shape, pairs, &Device.cut_run(&1, at)) do
+            {settled, rest} -> {settled, rest}
+            _refused -> {drawn(path), nil}
+          end
+
+        line ->
+          Device.cut(line, at)
+      end
+
     tail_style = Map.merge(style, Map.take(tail, [:stroke_dasharray]))
 
     tail_style =
@@ -157,6 +168,10 @@ defmodule Macaw.Frame.Layers.PercentileBand do
         Enum.map(run, &{{elem(&1, 1), elem(&1, lo + 1)}, {elem(&1, 1), elem(&1, lo)}})
       end)
 
-    Area.runs_path(Paths.area(layer), pairs)
+    {:band, pairs, Paths.area(layer)}
   end
+
+  # A band's ring, or the median's path.
+  defp drawn({:band, pairs, shape}), do: Area.runs_path(shape, pairs)
+  defp drawn(path), do: path
 end

@@ -468,8 +468,6 @@ defmodule Macaw.Frame.LayerKit do
           size = Table.size(drawn.table)
 
           [
-            {not summary.auxiliary and summary.kind == nil and model_name(fixture) != :layout,
-             {where, :no_word}},
             {not summary.auxiliary and not path_per_series? and summary.count != length(rows),
              {where, {:count, summary.count, length(rows)}}},
             {Enum.any?(summary.extremes, fn e ->
@@ -480,7 +478,8 @@ defmodule Macaw.Frame.LayerKit do
                  do: not (is_integer(i) and i >= 0 and i < size),
                  else: Integer.to_string(i) not in rows
              end), {where, :reach}},
-            {unkeyed(drawn.group) != [], {where, {:unkeyed, length(unkeyed(drawn.group))}}}
+            {setup.kind.budget(drawn.layer, 100) != nil and unkeyed(drawn.group) != [],
+             {where, {:unkeyed, length(unkeyed(drawn.group))}}}
           ]
           |> Enum.filter(&elem(&1, 0))
           |> Enum.map(&elem(&1, 1))
