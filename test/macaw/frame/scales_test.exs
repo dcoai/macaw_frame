@@ -302,7 +302,9 @@ defmodule Macaw.Frame.ScalesTest do
       Coordinates.realize_all(
         registry,
         %{frames: %{"a" => design.frames["a"]}},
-        %{"a" => inputs["a"]}, size: {400, 400})
+        %{"a" => inputs["a"]},
+        size: {400, 400}
+      )
 
     assert alone["a"].scales["lane"].domain == [1, 2]
   end

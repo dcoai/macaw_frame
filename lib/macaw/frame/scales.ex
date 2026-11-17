@@ -26,7 +26,6 @@ defmodule Macaw.Frame.Scales do
   alias Macaw.Layers.{Fault, Names, Theme}
 
   @color_kinds [:sequential, :diverging]
-  @continuous [:linear, :log, :power, :sqrt, :symlog, :radial, :quantize, :threshold]
   @clamped [:linear, :log, :power, :sqrt, :symlog, :time, :radial] ++ @color_kinds
   @epoch ~U[1970-01-01 00:00:00Z]
   @kinds Macaw.Frame.Document.Schema.Frame.scale_kinds()
@@ -533,7 +532,8 @@ defmodule Macaw.Frame.Scales do
     domain = given || domain(node, parts)
     domain = if kind == :diverging and match?([_, _], domain), do: diverge(domain), else: domain
 
-    with {:ok, {domain, range}} <-
+    with :ok <- listed(domain, path),
+         {:ok, {domain, range}} <-
            range(name, kind, node, domain, reads, inputs, scales, ctx, path) do
       opts = options(kind, name, node, domain, range, ctx)
 
@@ -543,6 +543,10 @@ defmodule Macaw.Frame.Scales do
       end
     end
   end
+
+  # A domain is a list (an extent, categories, samples or thresholds).
+  defp listed(domain, _path) when is_list(domain), do: :ok
+  defp listed(_domain, path), do: {:error, [{path ++ [:domain], {:type, :extent}}]}
 
   defp finish(scale, node) do
     scale = if Map.get(node, :nice) == true, do: nice(scale), else: scale
@@ -838,16 +842,4 @@ defmodule Macaw.Frame.Scales do
 
   defp check_node(kind, []) when kind != :ordinal, do: [:empty]
   defp check_node(_kind, _range), do: []
-
-  @doc "The kinds whose scales are continuous for inversion and hover (§4.3)."
-  @spec continuous() :: [atom()]
-  def continuous, do: [:linear, :time, :log, :power, :sqrt, :symlog]
-
-  @doc false
-  @spec discrete_kinds() :: [atom()]
-  def discrete_kinds, do: [:ordinal, :band]
-
-  @doc false
-  @spec continuous_kinds() :: [atom()]
-  def continuous_kinds, do: @continuous
 end
