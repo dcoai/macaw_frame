@@ -47,6 +47,7 @@ defmodule Macaw.Frame.Coordinates.Model do
             system: :as_posted,
             zone: nil,
             node: %{},
+            scale_nodes: nil,
             reads: [],
             realized: [],
             layers: [],

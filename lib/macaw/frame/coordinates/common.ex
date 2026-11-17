@@ -66,7 +66,7 @@ defmodule Macaw.Frame.Coordinates.Common do
           do: Names.name(name)
 
     with [_ | _] <- following,
-         {:ok, nodes} <- Scales.nodes(base.frame, Map.get(inputs, :design), base.path) do
+         {:ok, nodes} <- Scales.resolved(base.frame, inputs, base.path) do
       layers = inputs |> Map.get(:layers, []) |> List.wrap() |> Enum.filter(&is_map/1)
       slots = inputs |> Map.get(:slots, %{}) |> then(&if(is_map(&1), do: &1, else: %{}))
       reads = Scales.reads(base.module, base.frame, layers, nodes)
@@ -135,6 +135,7 @@ defmodule Macaw.Frame.Coordinates.Common do
         system: base.system,
         zone: Keyword.get(base.opts, :zone),
         node: base.frame,
+        scale_nodes: realized.nodes,
         reads:
           Enum.uniq(reads(base.module, base.frame, inputs, layers) ++ Map.get(extras, :reads, [])),
         realized: realized.built,
@@ -154,7 +155,7 @@ defmodule Macaw.Frame.Coordinates.Common do
   # The slots a delivery to which realizes the model again (§1.2): those an inferring
   # scale reads through a layer.
   defp reads(module, frame, inputs, layers) do
-    case Scales.nodes(frame, Map.get(inputs, :design)) do
+    case Scales.resolved(frame, inputs, []) do
       {:ok, nodes} ->
         for {scale, layer, _channel, _reading} <- Scales.reads(module, frame, layers, nodes),
             Scales.infers?(nodes |> Map.fetch!(scale) |> Map.get(:domain, :auto)),
@@ -234,7 +235,7 @@ defmodule Macaw.Frame.Coordinates.Common do
   # A constant on a text layer's position feeds a domain (§2.3, visualize D-124): a
   # warning the model carries.
   defp warnings(module, frame, inputs, layers, _path) do
-    case Scales.nodes(frame, Map.get(inputs, :design)) do
+    case Scales.resolved(frame, inputs, []) do
       {:ok, nodes} ->
         for {scale, %{kind: kind} = layer, channel, n} <-
               Scales.reads(module, frame, layers, nodes),

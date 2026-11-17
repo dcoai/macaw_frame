@@ -8,7 +8,7 @@ defmodule Macaw.Frame.A11yKeyboardTest do
   alias Macaw.Frame.{Events, Keyboard, Placements, Reach}
   alias Macaw.Frame.Layer.Read
   alias Macaw.Frame.Summary.Points
-  alias Macaw.Frame.Test.{A11y, Calls, Work}
+  alias Macaw.Frame.Test.{A11y, Trace, Work}
 
   defp long_line(n) do
     {:ok, table} =
@@ -161,9 +161,9 @@ defmodule Macaw.Frame.A11yKeyboardTest do
     value = long_line(50_000)
     placements = Placements.new(value)
 
-    {calls, reach} = Calls.count(fn -> Reach.new(value, placements) end, [{Points, :build, 2}])
+    {calls, reach} = Trace.count(fn -> Reach.new(value, placements) end, [{Points, :build, 2}])
     assert calls[{Points, :build, 2}] == 0
-    {calls, _point} = Calls.count(fn -> Reach.point(reach, {0, 7}) end, [{Points, :build, 2}])
+    {calls, _point} = Trace.count(fn -> Reach.point(reach, {0, 7}) end, [{Points, :build, 2}])
     assert calls[{Points, :build, 2}] == 1
 
     one_by_one =
@@ -293,7 +293,7 @@ defmodule Macaw.Frame.A11yKeyboardTest do
       })
 
     {calls, {value, answer}} =
-      Calls.count(
+      Trace.count(
         fn ->
           value = A11y.value(design, %{"cells" => rows}, schemas: %{"cells" => schema})
           {_armed, armed} = Macaw.Frame.request(value, {"arm", nil})

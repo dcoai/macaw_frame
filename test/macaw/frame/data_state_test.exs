@@ -11,7 +11,7 @@ defmodule Macaw.Frame.DataStateTest do
   alias Macaw.Component.Conformance
   alias Macaw.Data.{Delivery, Schema, Table}
   alias Macaw.Frame.{Contract, Events, Fixtures, Selection, Value}
-  alias Macaw.Frame.Test.{Calls, Page, Surface, Work}
+  alias Macaw.Frame.Test.{Trace, Page, Surface, Work}
 
   @t0 ~U[2026-01-01 00:00:00Z]
   @margin %{top: 10, right: 20, bottom: 30, left: 50}
@@ -103,7 +103,7 @@ defmodule Macaw.Frame.DataStateTest do
     table = value.slots["p"].table
 
     {calls, column} =
-      Calls.count(fn -> Selection.column(table, [%{fields: ["host"], value: "h2"}]) end, [
+      Trace.count(fn -> Selection.column(table, [%{fields: ["host"], value: "h2"}]) end, [
         {Table, :get, 2}
       ])
 
@@ -111,7 +111,7 @@ defmodule Macaw.Frame.DataStateTest do
     assert calls[{Table, :get, 2}] == 0
 
     {calls, _value} =
-      Calls.count(fn -> Value.bound(value, "selection", [%{fields: ["host"], value: "h3"}]) end, [
+      Trace.count(fn -> Value.bound(value, "selection", [%{fields: ["host"], value: "h3"}]) end, [
         {Table, :get, 2}
       ])
 
@@ -254,7 +254,7 @@ defmodule Macaw.Frame.DataStateTest do
     {last, _first, _count} = List.last(chunks)
 
     {calls, _value} =
-      Calls.count(fn -> Value.delivery(start, "s", Delivery.new!(long)) end, [
+      Trace.count(fn -> Value.delivery(start, "s", Delivery.new!(long)) end, [
         {Macaw.Data.Table.Chunk, :instants, 4}
       ])
 
@@ -319,7 +319,7 @@ defmodule Macaw.Frame.DataStateTest do
       value = value(fixture)
       {:ok, rows} = Delivery.rows(delivery)
       again = Delivery.new!(Enum.reverse(rows))
-      {calls, _value} = Calls.count(fn -> Value.delivery(value, slot, again) end, compiles)
+      {calls, _value} = Trace.count(fn -> Value.delivery(value, slot, again) end, compiles)
       assert Enum.all?(calls, fn {_mfa, n} -> n == 0 end), "#{fixture.name}: #{inspect(calls)}"
     end
 
@@ -345,16 +345,15 @@ defmodule Macaw.Frame.DataStateTest do
     assert first.faults == []
     move = Delivery.new!(grid({10, 20}))
 
-    # spec/12 §5.1 holds the move to visualize's 3,350,000 reductions (≤ 100 ms), the
-    # gate macaw_frame#61 builds with the parity project. Measured 2026-11-17: 4,173,711
-    # reductions on SVG, most of it the identities and fields each of the 2,500 pickable
-    # items carries into the drawing (`Macaw.Frame.Events.write/3`, spec/01 §5.3); pinned
-    # 10 % above as a regression bound until #61 brings it under the gate. About 290 ms
-    # on the measuring host, over the 100 ms the gate stands for.
+    # spec/12 §5.1 holds the move to visualize's 3,350,000 reductions (≤ 100 ms); its
+    # gate over the board of visualize's ChartCostTest is Macaw.Frame.PerfGridTest's.
+    # Measured 2026-11-17 (macaw_frame#61): 2,738,483 on SVG, the rows packed in the
+    # count, down from 4,173,711 once each item's identity and fields are written by
+    # column (`Macaw.Frame.Events.write/3`).
     {work, moved} = Work.reductions(fn -> Value.delivery(first, "g", move) end)
 
-    assert work <= 4_600_000,
-           "the move spent #{work} reductions (measured 4,173,711, about 290 ms)"
+    assert work <= 3_350_000,
+           "the move spent #{work} reductions, over 3,350,000 (measured 2,738,483)"
 
     bytes = changed(first.drawing.svg, moved.drawing.svg)
     assert bytes <= 200_000

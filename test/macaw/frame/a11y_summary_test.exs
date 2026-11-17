@@ -5,7 +5,7 @@ defmodule Macaw.Frame.A11ySummaryTest do
 
   alias Macaw.Data.{Schema, Table}
   alias Macaw.Frame.{LayerKit, Summary}
-  alias Macaw.Frame.Test.{A11y, Calls, LayerFixtures}
+  alias Macaw.Frame.Test.{A11y, Trace, LayerFixtures}
 
   defp tree(html), do: LazyHTML.from_fragment(html)
   defp all(html, selector), do: html |> tree() |> LazyHTML.query(selector) |> Enum.to_list()
@@ -444,7 +444,7 @@ defmodule Macaw.Frame.A11ySummaryTest do
     big = A11y.value(A11y.line_design(), %{"s" => many})
 
     {calls, {:ok, table}} =
-      Calls.count(fn -> Summary.table(big) end, [
+      Trace.count(fn -> Summary.table(big) end, [
         {Table, :get, 2},
         {Table, :row, 2},
         {Table, :rows, 1}

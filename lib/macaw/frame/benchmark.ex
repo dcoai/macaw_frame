@@ -9,8 +9,8 @@ defmodule Macaw.Frame.Benchmark do
 
   | Option | Default | Meaning |
   |---|---|---|
-  | `:fixture` | `"line"` | a fixture's name (`"line"`, `"scatter"`), or a function `(rows, {w, h}, frame) -> scene` |
-  | `:rows` | `500` | rows per render |
+  | `:fixture` | `"line"` | a fixture's name, a frame document with its deliveries, or a function `(rows, {w, h}, frame) -> scene` |
+  | `:rows` | `500` | rows per render, drawn from the fixture's generator |
   | `:iterations` | `100` | timed renders per target |
   | `:size` | `{800, 600}` | the frame's size |
   | `:targets` | the registered ones of `[:svg, :canvas, :binary, :incremental]` | the targets measured |
@@ -21,7 +21,16 @@ defmodule Macaw.Frame.Benchmark do
   `comparison`: each target's time as a ratio of SVG's (of the first target's when SVG is
   not measured) rounded to two places, the fastest and the smallest per frame. Only the
   targets `Macaw.Draw.Render.targets/0` registers can be measured; the canvas targets join
-  with the Frame's live mode, and the catalog fixtures with the catalogs.
+  with the Frame's live mode.
+
+  **The fixtures** (spec/12 §1.3) are the Frame's own, by name (`Macaw.Frame.Fixtures.frame/0`:
+  `"line"`, `"bar"`, `"scatter"`, …; the catalogs' fixtures join them with the catalogs),
+  or a frame document with its deliveries: a map of `settings` (`%{"design" => document}`),
+  `deliveries`, `bindings` and `schemas`, as a fixture holds them. Either is drawn by the
+  Frame (`Macaw.Frame.Value.init/3` and a delivery per slot, in `:socketless` at `:size`), and the
+  scene it draws is what each target writes. **Its generator** makes `:rows` rows per slot
+  from the slot's delivered rows taken in turn, each pass's times moved on by the rows'
+  span, so the time fields keep rising; a stream's frame `n` moves them `n` steps on.
 
   `stream/1` renders frames for `:duration_ms` (`5000`) per target and answers per target
   `%{frames, fps, rows_per_second, total_bytes, actual_ms}`, `fps = frames /
@@ -33,7 +42,9 @@ defmodule Macaw.Frame.Benchmark do
   option is a fault by its key, never a raise.
   """
 
-  alias Macaw.Draw.IR.{Element, Path}
+  alias Macaw.Component.Context
+  alias Macaw.Data.Delivery
+  alias Macaw.Draw.IR.Element
   alias Macaw.Draw.Render
 
   @typedoc "One target's timed renders."
@@ -69,7 +80,7 @@ defmodule Macaw.Frame.Benchmark do
 
   @warmup 10
   @all_targets [:svg, :canvas, :binary, :incremental]
-  @fixtures ["line", "scatter"]
+  @t0 ~U[2026-01-01 00:00:00Z]
   @run_keys [:fixture, :rows, :iterations, :size, :targets, :clock]
   @stream_keys [:fixture, :rows, :duration_ms, :size, :targets, :clock]
 
@@ -282,7 +293,15 @@ defmodule Macaw.Frame.Benchmark do
   defp key_of(other), do: other
 
   defp fault(:fixture, f) when is_function(f, 3), do: []
-  defp fault(:fixture, f) when is_binary(f) and f in @fixtures, do: []
+
+  defp fault(:fixture, f) when is_binary(f) do
+    case Macaw.Frame.Fixtures.fixture(f) do
+      {:ok, _fixture} -> []
+      :error -> [{[:fixture], {:unknown, :fixture, inspect(f)}}]
+    end
+  end
+
+  defp fault(:fixture, %{settings: %{}, deliveries: %{}, bindings: %{}, schemas: %{}}), do: []
 
   defp fault(:fixture, f) when is_atom(f) and f not in [nil, true, false],
     do: fault(:fixture, Atom.to_string(f))
@@ -310,41 +329,90 @@ defmodule Macaw.Frame.Benchmark do
 
   defp name(f) when is_function(f), do: "custom"
   defp name(f) when is_atom(f), do: Atom.to_string(f)
+  defp name(%{name: name}) when is_binary(name), do: name
+  defp name(%{}), do: "document"
   defp name(f), do: f
 
   defp fixture(f) when is_function(f, 3), do: f
   defp fixture(f) when is_atom(f), do: fixture(Atom.to_string(f))
-  defp fixture("line"), do: &line/3
-  defp fixture("scatter"), do: &scatter/3
 
-  # The line fixture: a stroked path through the rows, a sine moving with the frame.
-  defp line(rows, {w, h}, frame) do
-    commands =
-      for i <- 0..(rows - 1) do
-        x = i * w / max(rows - 1, 1)
-        y = h / 2 + :math.sin((i + frame) / 20) * h / 3
-        if i == 0, do: {:M, x, y}, else: {:L, x, y}
-      end
-
-    path =
-      Element.path(Path.from_commands(commands), %{
-        stroke: "#3b6fa8",
-        fill: :none,
-        stroke_width: 1.5
-      })
-
-    Element.root(w, h, children: [path])
+  defp fixture(f) when is_binary(f) do
+    {:ok, fixture} = Macaw.Frame.Fixtures.fixture(f)
+    fixture(fixture)
   end
 
-  # The scatter fixture: one circle per row.
-  defp scatter(rows, {w, h}, frame) do
-    circles =
-      for i <- 0..(rows - 1),
-          do:
-            Element.circle(rem(i * 37 + frame, round(w)), rem(i * 91, round(h)), 3, %{
-              fill: "#3b6fa8"
-            })
+  defp fixture(%{} = fixture), do: fn rows, size, frame -> scene(fixture, rows, size, frame) end
 
-    Element.root(w, h, children: circles)
+  # A fixture drawn by the Frame over its generator's rows: the scene its value holds, an
+  # empty root where it draws nothing.
+  defp scene(fixture, rows, {w, h} = size, frame) do
+    {:ok, context} =
+      Context.new(
+        mode: :socketless,
+        instance: "benchmark",
+        size: size,
+        now: @t0,
+        bindings: fixture.bindings,
+        schemas: fixture.schemas
+      )
+
+    value =
+      fixture.deliveries
+      |> Enum.sort()
+      |> Enum.reduce(Macaw.Frame.init(fixture.settings, context), fn {slot, delivery}, value ->
+        Macaw.Frame.Value.delivery(value, slot, generated(delivery, rows, frame))
+      end)
+
+    case value.drawing do
+      %{scene: %Element{} = scene} -> Element.root(w, h, children: [scene])
+      _none -> Element.root(w, h, children: [])
+    end
+  end
+
+  # `rows` rows from a delivery's own, taken in turn: each pass's times moved on by the
+  # rows' span and one step, and frame `frame` moved on by `frame` steps.
+  defp generated(%Delivery{} = delivery, rows, frame) do
+    case Delivery.rows(delivery) do
+      {:ok, [_ | _] = held} ->
+        {span, step} = period(held)
+        n = length(held)
+
+        for i <- 0..(rows - 1)//1 do
+          shift = div(i, n) * (span + step) + frame * step
+
+          case Enum.at(held, rem(i, n)) do
+            %{} = row ->
+              Map.new(row, fn
+                {k, %DateTime{} = t} -> {k, DateTime.add(t, shift, :microsecond)}
+                other -> other
+              end)
+
+            row ->
+              row
+          end
+        end
+        |> Delivery.new!()
+
+      _empty ->
+        delivery
+    end
+  end
+
+  # The span of the rows' times and the step between them, in microseconds.
+  defp period(rows) do
+    times =
+      for row <- rows,
+          is_map(row),
+          {_k, %DateTime{} = t} <- row,
+          do: DateTime.to_unix(t, :microsecond)
+
+    case times do
+      [] ->
+        {0, 0}
+
+      times ->
+        {lo, hi} = Enum.min_max(times)
+        {hi - lo, if(length(times) > 1, do: max(div(hi - lo, length(times) - 1), 1), else: 1)}
+    end
   end
 end

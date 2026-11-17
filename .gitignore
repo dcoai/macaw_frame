@@ -7,3 +7,5 @@ erl_crash.dump
 macaw_frame-*.tar
 /tmp/
 /.resvg/
+/parity/_build/
+/parity/deps/

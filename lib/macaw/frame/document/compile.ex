@@ -624,11 +624,18 @@ defmodule Macaw.Frame.Document.Compile do
          %{table: table, schema: Map.get(schemas, slot), served: Map.get(served, slot, %{})}}
       end)
 
+    frames = compiled.design |> Map.get(:frames, %{}) |> Macaw.Layers.Names.keys()
+
     compiled.layers
     |> Enum.group_by(& &1.frame)
     |> Map.new(fn {frame, layers} ->
       {frame,
        %{
+         # The frame's scale nodes as compiled (step 8), so a realization resolves none.
+         scale_nodes: %{
+           frame: Map.get(frames, frame),
+           nodes: Map.new(Map.get(compiled.scales, frame, %{}), fn {s, %{node: n}} -> {s, n} end)
+         },
          layers:
            layers
            |> Enum.with_index()

@@ -6,4 +6,19 @@
 #   %{test_code: "lib/x/conformance.ex", reason: "..."}
 #
 # More or fewer sites than `count` fail the check, so the list shrinks as uses go.
-[]
+[
+  %{
+    file: "test/macaw/frame/perf_grid_test.exs",
+    call: ":timer.tc",
+    count: 1,
+    reason:
+      "the :benchmark test of spec/12 §5.1 (perf-grid-ms) reports the milliseconds a move stands for; excluded from the default suite, whose gates count reductions"
+  },
+  %{
+    file: "test/macaw/frame/perf_live_test.exs",
+    call: ":timer.tc",
+    count: 1,
+    reason:
+      "the :benchmark test of spec/12 §5.5 (perf-live-frame-ms) reports a frame's median and p95 milliseconds; excluded from the default suite, whose gates count reductions"
+  }
+]

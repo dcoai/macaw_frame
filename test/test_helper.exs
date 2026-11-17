@@ -17,4 +17,9 @@ exclude =
       System.halt(1)
   end
 
-ExUnit.start(exclude: exclude, formatters: [ExUnit.CLIFormatter, Surfex.ExUnitFormatter])
+# A time is a :benchmark test, run on demand (`mix test --only benchmark`), never a gate:
+# the default suite counts reductions alone (spec/12 §1.1).
+ExUnit.start(
+  exclude: [:benchmark | exclude],
+  formatters: [ExUnit.CLIFormatter, Surfex.ExUnitFormatter]
+)

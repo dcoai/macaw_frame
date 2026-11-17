@@ -325,7 +325,38 @@ defmodule Macaw.Draw.Render.SVG do
 
   # The faults of a node's own fields: its required attributes, its numbers, its path's
   # commands and its transform's operations.
-  defp shape_faults(%Element{} = node, path, {required, numbers}) do
+  # A well-formed node, the common case, is told by one walk of its required attributes;
+  # only a node that fails it has its faults listed (spec/12 §5.1).
+  defp shape_faults(%Element{} = node, path, {required, numbers} = shape) do
+    if well_formed?(node, shape), do: [], else: listed_faults(node, path, required, numbers)
+  end
+
+  defp well_formed?(
+         %Element{attrs: attrs, style: style, children: children, content: content} = node,
+         {required, numbers}
+       )
+       when is_map(attrs) and is_map(style) and is_list(children) and
+              (is_nil(content) or is_binary(content)) do
+    required?(attrs, required) and numbers?(attrs, numbers) and node.type != :path and
+      node.type not in [:polyline, :polygon] and
+      (node.transform == nil or match?(%Transform{operations: []}, node.transform))
+  end
+
+  defp well_formed?(_node, _shape), do: false
+
+  defp required?(_attrs, []), do: true
+  defp required?(attrs, [key | rest]), do: Map.get(attrs, key) != nil and required?(attrs, rest)
+
+  defp numbers?(_attrs, []), do: true
+
+  defp numbers?(attrs, [key | rest]) do
+    case attrs do
+      %{^key => value} when not is_number(value) and value != nil -> false
+      _number_or_absent -> numbers?(attrs, rest)
+    end
+  end
+
+  defp listed_faults(%Element{} = node, path, required, numbers) do
     faults =
       field_faults(node) ++
         attr_faults(node, required, numbers) ++ path_faults(node) ++ transform_faults(node)
@@ -394,10 +425,16 @@ defmodule Macaw.Draw.Render.SVG do
     below = if moved == [], do: below, else: Map.put(below, :moving, moved)
 
     {children, faults} =
-      node.children
-      |> Enum.with_index()
-      |> Enum.map(fn {child, i} -> tree(child, path ++ [i], within, below) end)
-      |> Enum.unzip()
+      case node.children do
+        [] ->
+          {[], []}
+
+        children ->
+          children
+          |> Enum.with_index()
+          |> Enum.map(fn {child, i} -> tree(child, path ++ [i], within, below) end)
+          |> Enum.unzip()
+      end
 
     tag = %Tag{
       tag: Map.get(@tags, type, type),

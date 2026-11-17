@@ -15,7 +15,7 @@ defmodule Macaw.Frame.Value.Draw do
   alias Macaw.Frame.{Selection, Slots, Summary}
   alias Macaw.Frame.Document.Compile
   alias Macaw.Frame.Coordinates.{Facet, Model}
-  alias Macaw.Frame.Layer.{Budget, Read}
+  alias Macaw.Frame.Layer.Budget
   alias Macaw.Frame.Value
 
   @empty Table.new!([])
@@ -221,7 +221,7 @@ defmodule Macaw.Frame.Value.Draw do
          checked = checked |> Map.put("frame", layer.frame) |> proxied(value, layer),
          {table, capped?} = Budget.capped(checked, table),
          checked = placed(checked, table, model),
-         {:ok, group} <- group(layer, checked, table, model, picked(value, layer)) do
+         {:ok, group} <- group(layer, checked, table, model, picked(value, layer), value.cache) do
       {:ok,
        %{
          index: layer.index,
@@ -352,16 +352,14 @@ defmodule Macaw.Frame.Value.Draw do
   defp written(group, _table, nil), do: group
   defp written(group, table, about), do: Events.write(group, table, about)
 
-  defp group(layer, checked, table, %Model{module: Facet} = model, picked) do
+  # Each panel's rows are the table's rows holding its value, kept by the `filter` step
+  # over the packed columns (spec/12 §3), never gathered as rows and packed again.
+  defp group(layer, checked, table, %Model{module: Facet} = model, picked, pipeline) do
     by = model.node |> Map.get(:facet, %{}) |> Map.get(:by)
-    values = Read.field(table, by)
 
     Enum.reduce_while(Facet.panels(model), {:ok, {:panels, %{}}}, fn %{value: value},
                                                                      {:ok, {:panels, acc}} ->
-      indices = for {v, i} <- Enum.with_index(values), v == value, do: i
-      rows = Read.rows_at(table, indices)
-
-      with {:ok, subset} <- Table.from(rows),
+      with {:ok, subset} <- panel(pipeline, table, by, value),
            {:ok, group} <- layer.module.draw(checked, subset, model.panel_model) do
         group = written(group, subset, picked)
         {:cont, {:ok, {:panels, Map.put(acc, value, [group])}}}
@@ -371,12 +369,21 @@ defmodule Macaw.Frame.Value.Draw do
     end)
   end
 
-  defp group(layer, checked, table, model, picked) do
+  defp group(layer, checked, table, model, picked, _pipeline) do
     with {:ok, group} <- layer.module.draw(checked, table, model) do
       case Clip.layer(model, written(group, table, picked)) do
         %Element{} = clipped -> {:ok, clipped}
         {:error, faults} -> {:error, faults}
       end
+    end
+  end
+
+  defp panel(%Pipeline{registry: registry}, table, by, value) do
+    node = %{"op" => "filter", "field" => to_string(by), "test" => :eq, "value" => value}
+
+    case Macaw.Data.Operations.apply(registry, [node], table, %{}) do
+      {:ok, subset} -> {:ok, subset}
+      {:error, faults} -> {:error, for({path, reason} <- faults, do: {[:facet | path], reason})}
     end
   end
 

@@ -1,7 +1,8 @@
-defmodule Macaw.Frame.Test.Calls do
+defmodule Macaw.Frame.Test.Trace do
   @moduledoc """
-  Calls counted: how many times a run of a function calls each of some functions
-  (spec/04 §1.3, §1.12: a layer reads packed columns, never rows through `Table.get/2`).
+  Call counts of named functions during a run, for the structural gates (spec/12 §2–§4):
+  how many times a run of a function calls each of some functions (spec/04 §1.3, §1.12:
+  a layer reads packed columns, never rows through `Table.get/2`).
 
   The run is in a process of its own, traced by a trace session of its own, so it never
   disturbs another tracer and other tests may run beside it.
@@ -23,6 +24,9 @@ defmodule Macaw.Frame.Test.Calls do
       end)
 
     :trace.process(session, pid, true, [:call])
+    # A pattern set on a module not yet loaded matches nothing, and a gate counting zero
+    # calls would pass by not counting: every module counted is loaded first.
+    for {module, _f, _a} <- mfas, do: Code.ensure_loaded(module)
     for mfa <- mfas, do: :trace.function(session, mfa, true, [:local])
     send(pid, :go)
 

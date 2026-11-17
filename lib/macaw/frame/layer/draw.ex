@@ -138,7 +138,12 @@ defmodule Macaw.Frame.Layer.Draw do
       schema: Map.get(ctx, :schema),
       label: Map.get(layer, "label"),
       tooltip: Map.get(layer, "tooltip"),
-      position: Map.get(ctx, :position, 1)
+      position: Map.get(ctx, :position, 1),
+      identity: identity_fields(Map.get(ctx, :schema)),
+      # What each element's row writes, settled once per layer (spec/12 §5.1): the
+      # tooltip's datum attributes and the moving identity's prefix.
+      datum: Tooltip.writer(Map.get(layer, "tooltip"), Map.get(ctx, :schema)),
+      id_prefix: "#{frame_name(Map.get(layer, "frame"))}.#{Map.get(layer, "index", 0)}."
     }
   end
 
@@ -187,7 +192,7 @@ defmodule Macaw.Frame.Layer.Draw do
           |> cued(ctx)
           |> stamp(Map.get(child, :series))
           |> keyed(row)
-          |> Tooltip.element(datum, ctx.tooltip, ctx.schema)
+          |> Tooltip.write(datum, ctx.datum)
           |> identified(moves?, ctx, datum, ordinal, child)
 
         {%{child | element: element}, ordinal + 1}
@@ -471,25 +476,37 @@ defmodule Macaw.Frame.Layer.Draw do
   defp identified(element, false, _ctx, _datum, _ordinal, _child), do: element
 
   defp identified(element, true, ctx, datum, ordinal, child) do
-    fields = identity_fields(ctx)
+    fields = ctx.identity
 
     text =
-      case for(f <- fields, Map.has_key?(datum, f), do: {f, Map.get(datum, f)}) do
-        [] -> "##{Map.get(child, :row) || ordinal}"
-        pairs -> Enum.map_join(pairs, "&", fn {f, v} -> "#{f}=#{string(v)}" end)
+      case identity_pairs(fields, datum) do
+        [] -> ["#", Integer.to_string(Map.get(child, :row) || ordinal)]
+        pairs -> pairs
       end
 
     tail = if Map.get(child, :tail), do: "~provisional", else: ""
-    frame = ctx.layer |> Map.get("frame") |> frame_name()
-
-    Element.put_attr(
-      element,
-      "data-mw-id",
-      "#{frame}.#{Map.get(ctx.layer, "index", 0)}.#{text}#{tail}"
-    )
+    id = IO.iodata_to_binary([ctx.id_prefix, text, tail])
+    %{element | attrs: Map.put(element.attrs, "data-mw-id", id)}
   end
 
-  defp identity_fields(%{schema: %Macaw.Data.Schema{} = schema}),
+  # The identity's `field=value` pairs a row holds, joined by `&`, as iodata.
+  defp identity_pairs([], _datum), do: []
+
+  defp identity_pairs([f | rest], datum) do
+    case datum do
+      %{^f => v} ->
+        case identity_pairs(rest, datum) do
+          [] -> [string(f), "=", string(v)]
+          more -> [string(f), "=", string(v), "&" | more]
+        end
+
+      _absent ->
+        identity_pairs(rest, datum)
+    end
+  end
+
+  # The schema's identity fields, sorted: read once per layer, in its context.
+  defp identity_fields(%Macaw.Data.Schema{} = schema),
     do: schema |> Macaw.Data.Schema.identity() |> Enum.sort()
 
   defp identity_fields(_ctx), do: []
@@ -503,8 +520,9 @@ defmodule Macaw.Frame.Layer.Draw do
   # -- what names a row (§1.12) -----------------------------------------------------------
 
   # The rows the children's edges name, by index, read at once: whole where the tooltip
-  # writes every column or has an event, else only the fields the bindings, the label's
-  # holes, the tooltip's fields and the identity read.
+  # writes every column, else only the fields the bindings, the label's holes, the
+  # tooltip's fields and the identity read. A declared event reads no row here: its
+  # identity and value are written by column (`Macaw.Frame.Events.write/3`).
   defp rows(ctx, children) do
     indices = for %{row: row} <- children, is_integer(row), uniq: true, do: row
 
@@ -513,14 +531,14 @@ defmodule Macaw.Frame.Layer.Draw do
         for({_key, {:field, f}} <- ctx.bound, do: f) ++
           Label.fields(ctx.label) ++
           tooltip_fields(ctx.tooltip) ++
-          if(moves?(ctx), do: identity_fields(ctx), else: [])
+          if(moves?(ctx), do: ctx.identity, else: [])
       )
 
     cond do
       indices == [] ->
         %{}
 
-      Tooltip.whole_row?(ctx.tooltip) ->
+      Tooltip.every_column?(ctx.tooltip) ->
         indices |> Enum.zip(Read.rows_at(ctx.table, indices)) |> Map.new()
 
       fields == [] ->
@@ -549,6 +567,9 @@ defmodule Macaw.Frame.Layer.Draw do
   defp picked([], _at, [_ | rest], acc), do: picked([], 0, rest, [nil | acc])
 
   # -- stroke placement (§1.7.4) ------------------------------------------------------------
+
+  defp strokes(element, %{static: static}) when not is_map_key(static, :placement),
+    do: [element]
 
   defp strokes(element, %{static: static, kind: kind} = ctx) do
     width = stroke_width(static)

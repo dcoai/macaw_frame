@@ -123,6 +123,7 @@ defmodule Macaw.Draw.Render.RasterConformanceTest do
 
   # perf-raster-probe
   @tag :resvg
+  @tag verifies: ["spec/12-performance.md#perf-raster-probe"]
   test "a raster render traced opens two ports, the version probe and the render, and writes neither :persistent_term nor the application environment; a second render opens two again",
     do: perf_raster_probe()
 

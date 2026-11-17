@@ -8,7 +8,7 @@ defmodule Macaw.Frame.LayerTest do
   alias Macaw.Draw.Render
   alias Macaw.Frame.{Coordinates, Document, Layer, Layers}
   alias Macaw.Frame.Layer.{Channel, Read, Tooltip}
-  alias Macaw.Frame.Test.{Calls, LayerKinds}
+  alias Macaw.Frame.Test.{Trace, LayerKinds}
   alias Macaw.Frame.Test.LayerKinds.Dot
 
   defp registry do
@@ -250,7 +250,7 @@ defmodule Macaw.Frame.LayerTest do
 
     # No row read; one column read per channel.
     {counts, _read} =
-      Calls.count(fn -> Read.pixels(layer, table, model) end, [
+      Trace.count(fn -> Read.pixels(layer, table, model) end, [
         {Table, :get, 2},
         {Table, :row, 2},
         {Table, :rows, 1},

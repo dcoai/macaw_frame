@@ -99,6 +99,17 @@ defmodule Macaw.Frame.Layer.Tooltip do
     events?(tooltip) or (get(tooltip, "fields") in [nil, []] and get(tooltip, "show") != false)
   end
 
+  @doc """
+  Whether a tooltip node writes every column of an element's row (§1.9): it names no
+  fields and shows them. A declared event alone reads no row where the layer draws: the
+  item's identity and value are written by column (`Macaw.Frame.Events.write/3`).
+  """
+  @spec every_column?(map() | nil) :: boolean()
+  def every_column?(nil), do: false
+
+  def every_column?(tooltip),
+    do: get(tooltip, "fields") in [nil, []] and get(tooltip, "show") != false
+
   @doc "Whether the tooltip declares a click or a context event."
   @spec events?(map() | nil) :: boolean()
   def events?(nil), do: false
@@ -132,6 +143,84 @@ defmodule Macaw.Frame.Layer.Tooltip do
   end
 
   def element(element, _row, _tooltip, _schema), do: element
+
+  @typedoc "What `writer/2` settles of a tooltip node, for `write/3` to apply per row."
+  @type writer :: nil | :every | {:fields, String.t(), [tuple()]}
+
+  @doc """
+  A tooltip node's datum attributes settled for a whole layer (§1.9): the attribute
+  names, the listing and each field's declared names, read once, so `write/3` writes a
+  row's attributes from its values alone. `nil` for no tooltip or none to write, `:every`
+  for a node that writes every column. `write(element, row, writer(tooltip, schema))`
+  is `element(element, row, tooltip, schema)`.
+  """
+  @spec writer(map() | nil, Schema.t() | nil) :: writer()
+  def writer(nil, _schema), do: nil
+
+  def writer(%{} = tooltip, schema) do
+    case {get(tooltip, "fields") || [], get(tooltip, "show")} do
+      {[], false} ->
+        nil
+
+      {[], _show} ->
+        {:every, tooltip, schema}
+
+      {fields, _show} ->
+        listed = Enum.map_join(fields, " ", &Element.field_name/1)
+
+        hyphenated = fn field ->
+          :binary.replace(Element.field_name(field), "_", "-", [:global])
+        end
+
+        {:fields, listed,
+         for field <- fields do
+           {field, "data-mw-datum-" <> hyphenated.(field), "data-mw-named-" <> hyphenated.(field),
+            value_names(schema, field)}
+         end}
+    end
+  end
+
+  def writer(_tooltip, _schema), do: nil
+
+  defp value_names(%Schema{} = schema, field), do: Schema.value_names(schema, field)
+  defp value_names(_schema, _field), do: nil
+
+  @doc "An element with its row's datum attributes, as `writer/2` settled them (§1.9)."
+  @spec write(Element.t(), map(), writer() | tuple()) :: Element.t()
+  def write(%Element{} = element, _row, nil), do: element
+
+  def write(%Element{} = element, row, {:every, tooltip, schema}),
+    do: element(element, row, tooltip, schema)
+
+  def write(%Element{attrs: attrs} = element, row, {:fields, listed, fields}) when is_map(row) do
+    %{element | attrs: datum(fields, row, Map.put(attrs, "data-mw-datum", listed))}
+  end
+
+  def write(element, _row, _writer), do: element
+
+  defp datum([], _row, attrs), do: attrs
+
+  defp datum([{field, key, named, names} | rest], row, attrs) do
+    case Map.get(row, field) do
+      nil ->
+        datum(rest, row, attrs)
+
+      value ->
+        if Element.text?(value) do
+          attrs = Map.put(attrs, key, to_string(value))
+
+          attrs =
+            case names && Names.fetch(names, value) do
+              {:ok, name} when is_binary(name) -> Map.put(attrs, named, name)
+              _none -> attrs
+            end
+
+          datum(rest, row, attrs)
+        else
+          datum(rest, row, attrs)
+        end
+    end
+  end
 
   @doc """
   The event a click on an element of a layer emits (§1.9): `%{name, identity, value}`,

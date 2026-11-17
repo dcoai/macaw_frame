@@ -34,8 +34,16 @@ defmodule Macaw.Frame.Scales do
   @typedoc "A read: the scale, the layer's input, the channel (or `:color`, `:offset`) and its reading."
   @type read :: {String.t(), map(), String.t() | atom(), term()}
 
-  @typedoc "A realization: the scales by name, those built anew, and the extents given."
-  @type realized :: %{scales: %{String.t() => struct()}, built: [String.t()], domains: map()}
+  @typedoc """
+  A realization: the scales by name, those built anew, the extents given, and the scale
+  nodes it realized from.
+  """
+  @type realized :: %{
+          scales: %{String.t() => struct()},
+          built: [String.t()],
+          domains: map(),
+          nodes: %{String.t() => map()}
+        }
 
   # -- nodes and adoption (§2.5) -----------------------------------------------------------
 
@@ -68,6 +76,45 @@ defmodule Macaw.Frame.Scales do
   end
 
   def nodes(_frame, _design, _path), do: {:error, [{[:frame], {:type, :map}}]}
+
+  @doc """
+  The frame's scale nodes as compiled (spec/12 §2): the nodes the compilation resolved
+  for this frame, which a model's inputs hold as `scale_nodes: %{frame: frame, nodes:
+  nodes}`, else `nodes/3` of the frame in the inputs' design. A realization reads its
+  nodes so, and so constructs no scale setup from the frame's declarations per delivery.
+  """
+  @spec resolved(term(), term(), list()) :: {:ok, %{String.t() => map()}} | {:error, list()}
+  def resolved(frame, %{scale_nodes: %{frame: frame, nodes: nodes}}, _path) when is_map(nodes),
+    do: {:ok, nodes}
+
+  def resolved(frame, inputs, path) when is_map(inputs),
+    do: nodes(frame, Map.get(inputs, :design), path)
+
+  def resolved(frame, _inputs, path), do: nodes(frame, nil, path)
+
+  @doc """
+  The inputs with their compiled scale nodes held for `frame` (`resolved/3`), where the
+  frame they were compiled for declares the same scales: a model realizing a frame it
+  derives from its own (a facet's inner frame) reads the nodes compiled for it.
+  """
+  @spec carried(map(), map()) :: map()
+  def carried(%{scale_nodes: %{frame: held} = scale_nodes} = inputs, frame)
+      when is_map(held) and is_map(frame) do
+    if Map.get(held, :scales) == Map.get(frame, :scales),
+      do: %{inputs | scale_nodes: %{scale_nodes | frame: frame}},
+      else: inputs
+  end
+
+  def carried(inputs, _frame), do: inputs
+
+  @doc """
+  A realized model's scale nodes: those it realized from, else `nodes/3` of its frame
+  node with no design.
+  """
+  @spec model_nodes(term()) :: {:ok, %{String.t() => map()}} | {:error, list()}
+  def model_nodes(%{scale_nodes: %{} = nodes}), do: {:ok, nodes}
+  def model_nodes(%{node: node}), do: nodes(node, nil)
+  def model_nodes(_model), do: {:error, [{[:model], {:type, :model}}]}
 
   defp resolve({:frame, owner, scale} = at, frames, seen, depth) do
     cond do
@@ -293,7 +340,7 @@ defmodule Macaw.Frame.Scales do
     given = opts |> Keyword.get(:domains, %{}) |> map_or_empty() |> Names.keys()
     layers = inputs |> Map.get(:layers, []) |> List.wrap() |> Enum.filter(&is_map/1)
 
-    with {:ok, nodes} <- nodes(frame, Map.get(inputs, :design), path),
+    with {:ok, nodes} <- resolved(frame, inputs, path),
          [] <- renames(module, frame, layers, nodes) do
       reads = reads(module, frame, layers, nodes)
 
@@ -333,7 +380,7 @@ defmodule Macaw.Frame.Scales do
         end)
 
       if faults == [],
-        do: {:ok, %{scales: scales, built: Enum.sort(built), domains: given}},
+        do: {:ok, %{scales: scales, built: Enum.sort(built), domains: given, nodes: nodes}},
         else: {:error, Fault.sort(Enum.uniq(faults))}
     else
       {:error, faults} -> {:error, faults}

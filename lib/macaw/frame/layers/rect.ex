@@ -146,6 +146,7 @@ defmodule Macaw.Frame.Layers.Rect do
            do: %{c | mask: List.to_tuple(mask)}
 
     look = if claim, do: Draw.provisional(ctx)
+    fills = fills(ctx, Read.get(read, "value"))
 
     children =
       for {i, x0, x1, y0, y1, value, s} <-
@@ -154,7 +155,7 @@ defmodule Macaw.Frame.Layers.Rect do
         y = min(y0, y1)
         w = abs(x1 - x0)
         h = abs(y1 - y0)
-        fill = value_fill(ctx, value)
+        fill = Map.get(fills, value, %{})
         element = Element.rect(x, y, w, h, fill) |> cue(fill, layer)
 
         element =
@@ -188,6 +189,13 @@ defmodule Macaw.Frame.Layers.Rect do
       {:field, f} -> Element.put_attr(element, "data-mw-cue", f)
       _constant -> Element.put_attr(element, "data-mw-cue", "value")
     end
+  end
+
+  # Each distinct `value` reading's fill, resolved once (spec/12 §5.1).
+  defp fills(ctx, values) do
+    values
+    |> Enum.uniq()
+    |> Map.new(&{&1, value_fill(ctx, &1)})
   end
 
   # A `value` reading is the element's own fill: the color scale's color for it.

@@ -273,7 +273,7 @@ defmodule Macaw.Frame.Legend do
 
     maps =
       with true <- map_size(schemas) > 0,
-           {:ok, nodes} <- Scales.nodes(model.node, nil) do
+           {:ok, nodes} <- Scales.model_nodes(model) do
         for {^scale, layer, _channel, reading} <-
               Scales.reads(model.module, model.node, model.layers, nodes),
             field = field(reading),

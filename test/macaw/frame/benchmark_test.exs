@@ -16,6 +16,7 @@ defmodule Macaw.Frame.BenchmarkTest do
   end
 
   # perf-benchmark-run
+  @tag verifies: ["spec/12-performance.md#perf-benchmark-run"]
   test "run/1 on a fake clock answers every key for every target, ratios from the clock's readings alone, and a bad option as a fault",
     do: perf_benchmark_run()
 
@@ -70,10 +71,28 @@ defmodule Macaw.Frame.BenchmarkTest do
     assert {:error, [{[:fixture], {:unknown, :fixture, ~s("bars")}}]} =
              Benchmark.run(fixture: "bars")
 
+    # The Frame's fixtures by name, and a frame document with its deliveries, drawn by
+    # the Frame over the generator's rows (spec/12 §1.3, §6).
+    for name <- Enum.map(Macaw.Frame.Fixtures.frame(), & &1.name) do
+      assert {:ok, %{config: %{fixture: ^name, rows: 40}, svg: %{avg_bytes: bytes}}} =
+               Benchmark.run(fixture: name, rows: 40, iterations: 1, clock: fake_clock(1))
+
+      assert bytes > 0, name
+    end
+
+    {:ok, bar} = Macaw.Frame.Fixtures.fixture("bar")
+    document = Map.take(bar, [:settings, :deliveries, :bindings, :schemas])
+
+    assert {:ok, %{config: %{fixture: "document"}, svg: %{avg_bytes: bytes}}} =
+             Benchmark.run(fixture: document, rows: 9, iterations: 1, clock: fake_clock(1))
+
+    assert bytes > 0
+
     assert Benchmark.format(result) =~ "fastest             svg"
   end
 
   # perf-benchmark-stream
+  @tag verifies: ["spec/12-performance.md#perf-benchmark-stream"]
   test "stream/1 on a fake clock renders while the reading is under the duration and computes fps from readings alone",
     do: perf_benchmark_stream()
 

@@ -57,12 +57,27 @@ defmodule Macaw.Frame.Test.Host do
     end)
   end
 
-  @doc "The markup of `value` rendered as `module` under `drawn`, in the value's context's mode or `mode`."
+  @doc """
+  What a host holds for a fixture's placement between renders, `%{settings,
+  declarations}`: validated and derived when the settings change, never per render
+  (spec/01 §2), so a count of a render passes them as `prepared:`.
+  """
+  def prepared(fixture, module \\ Macaw.Frame) do
+    {:ok, declarations} = Component.declarations(module, fixture.settings)
+    %{settings: settings(fixture, module), declarations: declarations}
+  end
+
+  @doc """
+  The markup of `value` rendered as `module` under `drawn`, in the value's context's mode
+  or `mode`; `prepared:` the host's settings and declarations (`prepared/2`), else derived
+  here.
+  """
   def render(value, fixture, opts \\ []) do
     module = Keyword.get(opts, :module, Macaw.Frame)
     context = %{value.context | mode: Keyword.get(opts, :mode, value.context.mode)}
-    settings = settings(fixture, module)
-    {:ok, declarations} = Component.declarations(module, fixture.settings)
+
+    %{settings: settings, declarations: declarations} =
+      Keyword.get_lazy(opts, :prepared, fn -> prepared(fixture, module) end)
 
     {:ok, assigns} =
       Assigns.new(

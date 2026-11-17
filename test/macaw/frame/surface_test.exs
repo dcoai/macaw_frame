@@ -218,6 +218,51 @@ defmodule Macaw.Frame.SurfaceTest do
     assert Events.items(value(fixture("line")).drawing) == []
   end
 
+  # -- §5.4 ---------------------------------------------------------------------------------
+
+  # components-variables-rule
+  @tag verifies: ["spec/01-components.md#components-variables-rule"]
+  test "variables/1 answers each declared variable of a fixture as a bindable parameter with its type and default; a cell binding vars.threshold to a :number state validates and binding it to a :text state is {:state_type, …}; a variable with no default bound to state is :bindable_without_default; a :term variable bound to state is {:not_bindable, \"vars.<name>\"}; a change of the state reaches the value through bound/3",
+    do: components_variables_rule()
+
+  defp components_variables_rule do
+    fixture = fixture("variable")
+
+    design =
+      put_in(fixture.settings["design"], [:vars, "threshold"], %{type: :number, default: 5})
+
+    assert {:ok, %{"vars.unit" => %{type: :text, default: "ms"}}} =
+             Macaw.Frame.variables(fixture.settings)
+
+    assert {:ok, parameters} = Macaw.Frame.variables(%{"design" => design})
+    assert parameters["vars.threshold"] == %{type: :number, default: 5}
+    assert map_size(parameters) == 2
+
+    bind = fn design, name, type ->
+      settings = %{"design" => design, "vars.#{name}" => {:state, "s"}}
+      Component.bind(Macaw.Frame, settings, %{"s" => %{type: type}})
+    end
+
+    assert {:ok, %{"vars.threshold" => "s"}} = bind.(design, "threshold", :number)
+    assert {:error, faults} = bind.(design, "threshold", :text)
+    assert Enum.any?(faults, &match?({["vars.threshold"], {:state_type, "s", _, _}}, &1))
+
+    no_default = put_in(design, [:vars, "limit"], %{type: :number})
+
+    assert {:error, [{["vars.limit"], :bindable_without_default}]} =
+             bind.(no_default, "limit", :number)
+
+    term = put_in(design, [:vars, "blob"], %{type: :term, default: 1})
+    assert {:error, faults} = bind.(term, "blob", :number)
+    assert Enum.any?(faults, &match?({["vars.blob"], {:not_bindable, "vars.blob"}}, &1))
+
+    value = value(fixture)
+    changed = Macaw.Frame.Value.bound(value, "vars.unit", "s")
+    assert changed.drawing.svg =~ ">s</text>"
+    refute changed.drawing.svg == value.drawing.svg
+    assert changed.slots == value.slots
+  end
+
   # -- §5.5 ---------------------------------------------------------------------------------
 
   # The modules that measure or check other code in a process of their own, by design:

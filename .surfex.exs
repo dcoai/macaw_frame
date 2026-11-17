@@ -14,23 +14,23 @@
     "spec/10-rendering.md",
     "spec/03-coordinates.md",
     "spec/02-document.md",
-    "spec/04-layer-kinds.md"
+    "spec/04-layer-kinds.md",
+    "spec/01-components.md",
+    "spec/05-data-and-state.md",
+    "spec/11-accessibility.md",
+    "spec/12-performance.md"
   ],
   heading_ids: ~r/\{#(?<id>[a-z0-9-]+)\}\s*$/,
-  tests: ["test/**/*_test.exs"],
+  tests: ["test/**/*_test.exs", "parity/test/**/*_test.exs"],
   require: [code: [:implements, :excuses], test_hint: [:verifies]],
   adoption: :trust,
   classes: [
     {"type", "types document the functions' contracts, which carry the relation"},
-    {"index", "a namespace's root module: documentation that maps the library, no behavior"},
-    {"benchmark",
-     "the benchmark harness core of spec/12 §6, deferred to the first scene by #16; traced when spec/12 joins the sources"}
+    {"index", "a namespace's root module: documentation that maps the library, no behavior"}
   ],
   rules: [
     %{class: "type", kinds: [:type]},
-    %{class: "index", kinds: [:module], name: ~r/\AMacaw\.(Draw|Frame)\z/},
-    %{class: "benchmark", kinds: [:module], name: ~r/\AMacaw\.Frame\.Benchmark\z/},
-    %{class: "benchmark", kinds: [:function], parent: ~r/\AMacaw\.Frame\.Benchmark\z/}
+    %{class: "index", kinds: [:module], name: ~r/\AMacaw\.Draw\z/}
   ],
   issues: [
     command: ["glab", "issue", "view", "{n}", "--repo", "{project}", "-F", "json"],

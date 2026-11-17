@@ -46,6 +46,11 @@ defmodule Macaw.Frame.Columns do
   defp column(%Table{} = table, name), do: Table.column(table, name) || []
   defp column(_table, _name), do: []
 
+  @doc "A table's column names, in its order, `[]` for a value that is no table; reads no value."
+  @spec names(term()) :: [String.t()]
+  def names(%Table{} = table), do: Table.names(table)
+  def names(_table), do: []
+
   @doc "A column's type, `nil` for a name the table lacks; reads no value."
   @spec type(term(), term()) :: Table.type() | nil
   def type(%Table{} = table, name), do: Table.column_type(table, name)

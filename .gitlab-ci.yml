@@ -114,6 +114,26 @@ test:
     # Spec, tests and code aligned: the status reads this job's run as evidence.
     - mix surfex.status
 
+# The parity gate (spec/12 §7): parity/, a project of its own depending on macaw_frame by
+# path and on visualize at the commit parity/mix.exs pins (its lock beside it), both
+# test-only, so the package never depends on visualize. Each pair draws the same picture
+# on the pinned resvg before anything is counted; then compile, still render, tick, the
+# grid's move, its wire bytes and the live frame count at most visualize's plus 0.5 %.
+# visualize is fetched over the job's token, which needs the visualize project's job
+# token allowlist to name this project. The job reports without blocking the pipeline
+# until every count meets visualize's, which today's do not all do (the job's output
+# names each); then the allow_failure line goes, and the gate blocks like every other.
+verify:parity:
+  extends: [.elixir, .resvg]
+  stage: test
+  allow_failure: true
+  script:
+    - !reference [.resvg, script]
+    - git config --global url."https://gitlab-ci-token:${CI_JOB_TOKEN}@gitlab.conet.yarina.org/".insteadOf "git@gitlab.conet.yarina.org:"
+    - cd parity
+    - mix deps.get
+    - mix test
+
 # A flake shows itself (ci/stress.exs, dco-tek/macaw/macaw#280): the weekly schedule whose
 # variable STRESS is true runs the suite repeatedly, each run with its own seed.
 stress:

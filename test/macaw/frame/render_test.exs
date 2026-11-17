@@ -11,7 +11,7 @@ defmodule Macaw.Frame.RenderTest do
   alias Macaw.Data.{Delivery, Schema, Table}
   alias Macaw.Frame.{Document, Fixtures, Furniture, Pipeline, Sparkline, Value}
   alias Macaw.Frame.Document.Compile
-  alias Macaw.Frame.Test.Calls
+  alias Macaw.Frame.Test.Trace
 
   @t0 ~U[2026-01-01 00:00:00Z]
   @modes [:live, :socketless, :neutral, :print]
@@ -266,7 +266,7 @@ defmodule Macaw.Frame.RenderTest do
         {Compile, :size, 2}
       ]
 
-      {counts, _html} = Calls.count(markup, watched)
+      {counts, _html} = Trace.count(markup, watched)
       assert Enum.all?(counts, fn {_mfa, n} -> n == 0 end), "#{fixture.name}: #{inspect(counts)}"
     end
   end

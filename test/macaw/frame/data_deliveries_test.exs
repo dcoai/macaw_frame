@@ -1,7 +1,7 @@
 defmodule Macaw.Frame.DataDeliveriesTest do
   # Deliveries (spec/05 §4): one slot at a time, held as packed columns, read through
   # Macaw.Frame.Read, the served facts that change the picture, and gap breaking.
-  # Counts calls, so it runs alone (Macaw.Frame.Test.Calls).
+  # Counts calls, so it runs alone (Macaw.Frame.Test.Trace).
   use ExUnit.Case, async: false
   use ExUnitProperties
 
@@ -9,7 +9,7 @@ defmodule Macaw.Frame.DataDeliveriesTest do
 
   alias Macaw.Data.{Delivery, Schema, Table}
   alias Macaw.Frame.Value
-  alias Macaw.Frame.Test.{Calls, Work}
+  alias Macaw.Frame.Test.{Trace, Work}
 
   @t0 ~U[2026-01-01 00:00:00Z]
   @margin %{top: 10, right: 20, bottom: 10, left: 40}
@@ -132,7 +132,7 @@ defmodule Macaw.Frame.DataDeliveriesTest do
     delivery = Delivery.new!(table)
 
     {calls, delivered} =
-      Calls.count(fn -> Value.delivery(value, "s", delivery) end, [
+      Trace.count(fn -> Value.delivery(value, "s", delivery) end, [
         {Table, :get, 2},
         {Table, :rows, 1},
         {Delivery, :named_rows, 1}

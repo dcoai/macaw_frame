@@ -11,7 +11,7 @@ defmodule Macaw.Frame.DataOperationsTest do
   alias Macaw.Data.Operations.Cache
   alias Macaw.Data.Table.Chunk
   alias Macaw.Frame.{Columns, Layers, Pipeline, Value}
-  alias Macaw.Frame.Test.{Calls, Page}
+  alias Macaw.Frame.Test.{Trace, Page}
 
   @t0 ~U[2026-01-01 00:00:00Z]
   @context %{frame: %{width: 200, height: 100, center: [100, 50]}, now: ~U[2026-01-01 12:00:00Z]}
@@ -147,12 +147,12 @@ defmodule Macaw.Frame.DataOperationsTest do
     design = series_design([%{op: "m4", width: "plot", fields: ["t", "v"]}])
 
     {init_calls, value} =
-      Calls.count(fn -> start(design) end, [{Operations, :validate, 3}])
+      Trace.count(fn -> start(design) end, [{Operations, :validate, 3}])
 
     assert init_calls[{Operations, :validate, 3}] >= 1
 
     {calls, delivered} =
-      Calls.count(fn -> Value.delivery(value, "s", Delivery.new!(rows)) end, [
+      Trace.count(fn -> Value.delivery(value, "s", Delivery.new!(rows)) end, [
         {Operations, :validate, 3}
       ])
 

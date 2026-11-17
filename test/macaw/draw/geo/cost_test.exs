@@ -122,7 +122,8 @@ defmodule Macaw.Draw.Geo.CostTest do
   @tag timeout: 300_000
   @tag verifies: [
          "spec/09-draw-geo.md#geo-delaunay-bound-rule",
-         "spec/09-draw-geo.md#geo-delaunay-bound"
+         "spec/09-draw-geo.md#geo-delaunay-bound",
+         "spec/12-performance.md#perf-draw-delaunay-pin"
        ]
   test "the cost gate pins Delaunay.new reductions at 1,000 points and at the triangulating steps' budget-hint cap, with ms beside, and fails over 10%; the cap's construction fits one frame's render budget; any replacement construction passes geo-delaunay-guarantees and geo-delaunay-queries unchanged and grows no faster than n log n (four times the points stays under 5 times the reductions)",
     do: delaunay_pin_case()

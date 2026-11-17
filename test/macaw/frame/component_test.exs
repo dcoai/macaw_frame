@@ -12,7 +12,7 @@ defmodule Macaw.Frame.ComponentTest do
   alias Macaw.Data.{Delivery, Schema, Table}
   alias Macaw.Frame.{Document, Fixtures, Pipeline, Sparkline, Value}
   alias Macaw.Frame.Document.{Apply, Compile}
-  alias Macaw.Frame.Test.{Calls, Work}
+  alias Macaw.Frame.Test.{Trace, Work}
 
   defmodule TestFrame do
     @moduledoc false
@@ -346,7 +346,7 @@ defmodule Macaw.Frame.ComponentTest do
       assert run.(fixture) == run.(fixture)
 
       # The one send is the counting harness's own, handing the run's result back.
-      {counts, _value} = Calls.count(fn -> run.(fixture) end, @clocks)
+      {counts, _value} = Trace.count(fn -> run.(fixture) end, @clocks)
       {sends, counts} = Map.pop(counts, {:erlang, :send, 2})
       assert sends == 1
       assert Enum.all?(counts, fn {_mfa, n} -> n == 0 end), "#{fixture.name}: #{inspect(counts)}"
@@ -370,7 +370,7 @@ defmodule Macaw.Frame.ComponentTest do
     end
 
     {counts, _value} =
-      Calls.count(
+      Trace.count(
         fn -> Macaw.Frame.init(settings(fixture("line")), context(fixture("line"))) end,
         [{Compile, :run, 3}]
       )
@@ -396,7 +396,7 @@ defmodule Macaw.Frame.ComponentTest do
       delivery([%{"at" => DateTime.add(@t0, 6_000), "sha" => "def"}])
 
     {counts, again} =
-      Calls.count(fn -> Value.delivery(value, "events", moved) end, [{Compile, :run, 3}])
+      Trace.count(fn -> Value.delivery(value, "events", moved) end, [{Compile, :run, 3}])
 
     assert counts[{Compile, :run, 3}] == 0
     [series2, events2] = again.drawing.layers
@@ -467,7 +467,7 @@ defmodule Macaw.Frame.ComponentTest do
     value = value(fixture)
 
     {counts, sized} =
-      Calls.count(fn -> Value.size(value, {800, 300}) end, [
+      Trace.count(fn -> Value.size(value, {800, 300}) end, [
         {Compile, :run, 3},
         {Compile, :size, 2}
       ])
@@ -497,7 +497,7 @@ defmodule Macaw.Frame.ComponentTest do
     assert render(titled, fixture) =~ ~s(aria-label="Latency")
 
     {counts, unit} =
-      Calls.count(fn -> Value.bound(value, "vars.unit", "s") end, [
+      Trace.count(fn -> Value.bound(value, "vars.unit", "s") end, [
         {Compile, :derive, 1},
         {Compile, :run, 3}
       ])
@@ -507,7 +507,7 @@ defmodule Macaw.Frame.ComponentTest do
     assert unit.cache.registry == value.cache.registry
 
     {counts, moved} =
-      Calls.count(fn -> Value.bound(value, "vars.threshold", 20) end, [
+      Trace.count(fn -> Value.bound(value, "vars.threshold", 20) end, [
         {Compile, :derive, 1},
         {Compile, :run, 3}
       ])
@@ -516,7 +516,7 @@ defmodule Macaw.Frame.ComponentTest do
     refute moved.drawing.svg == value.drawing.svg
 
     {counts, selected} =
-      Calls.count(fn -> Value.bound(value, "selection", %{"t" => @t0}) end, [
+      Trace.count(fn -> Value.bound(value, "selection", %{"t" => @t0}) end, [
         {Compile, :derive, 1},
         {Compile, :run, 3}
       ])
@@ -691,7 +691,7 @@ defmodule Macaw.Frame.ComponentTest do
       Enum.reduce(1..1_000, value, &Value.tick(&2, &1 * 16))
     end
 
-    {counts, _value} = Calls.count(run, steps)
+    {counts, _value} = Trace.count(run, steps)
     assert Enum.all?(steps, &(counts[&1] == 1)), inspect(counts)
 
     styled = fn n ->

@@ -197,21 +197,46 @@ defmodule Macaw.Frame.Events do
   element carrying `data-row` gains `data-mw-item` (`<frame>.<layer>.<row>`),
   `data-mw-value` and, where the slot declares one, `data-mw-identity`, read from the row
   of `table` (the rows it was drawn from) at that index. `about` holds `frame`, `layer`
-  (the layer's index), `schema` and `bindings` (the slot's). The rows named are gathered
-  in one read.
+  (the layer's index), `schema` and `bindings` (the slot's).
+
+  **It is written by column** (spec/12 §5.1): each declared field's column is read once
+  (`Macaw.Frame.Columns.read/3`), each distinct value of it spelled for the wire once, and
+  a row's two texts are put together from those spellings, so the cost per item is a
+  join, never a row map, a sort of its fields and an encoding of each of them. The
+  texts are those `fields/2`, `identity/2` and `json/1` give the row, byte for byte.
   """
   @spec write(Element.t(), Macaw.Data.Table.t(), map()) :: Element.t()
   def write(%Element{} = group, table, %{frame: frame, layer: index} = about) do
     rows = group |> row_indices([]) |> Enum.uniq()
     schema = Map.get(about, :schema)
     bindings = Map.get(about, :bindings) || %{}
+    prefix = "#{frame}.#{index}."
+
+    # Each source field the table holds a column for, by the column's name.
+    columns =
+      Map.new(Columns.names(table), fn name ->
+        case Map.get(bindings, name) do
+          field when is_binary(field) -> {field, name}
+          _unbound -> {name, name}
+        end
+      end)
+
+    values = spelled_fields(table, schema, columns, rows)
+    identities = spelled_identity(table, schema, columns, rows)
 
     written =
       rows
-      |> Enum.zip(Columns.rows_at(table, rows))
-      |> Map.new(fn {i, row} ->
-        row = source(row, bindings)
-        {i, attrs("#{frame}.#{index}.#{i}", identity(row, schema), fields(row, schema))}
+      |> Enum.with_index()
+      |> Map.new(fn {i, at} ->
+        base = %{
+          "data-mw-item" => prefix <> Integer.to_string(i),
+          "data-mw-value" => joined(values, at, "[", "]")
+        }
+
+        case identity_text(identities, at) do
+          nil -> {i, base}
+          text -> {i, Map.put(base, "data-mw-identity", text)}
+        end
       end)
 
     stamp(group, written)
@@ -219,9 +244,89 @@ defmodule Macaw.Frame.Events do
 
   def write(group, _table, _about), do: group
 
-  defp attrs(item, identity, value) do
-    base = %{"data-mw-item" => item, "data-mw-value" => json(value)}
-    if identity == nil, do: base, else: Map.put(base, "data-mw-identity", json(identity))
+  # The declared fields' columns at the rows written, each `{prefix, spellings}`: the
+  # pair's opening (`["field",`) and each row's value as the wire spells it, a tuple by the
+  # row's place in `rows`. `fields/2`'s order: the schema's fields by name, those held.
+  defp spelled_fields(table, %Schema{fields: fields}, columns, rows) when is_map(fields) do
+    for field <- fields |> Map.keys() |> Enum.map(&to_string/1) |> Enum.sort(),
+        name = Map.get(columns, field),
+        name != nil,
+        do: {["[", json(field), ","], spelled(table, name, rows)}
+  end
+
+  defp spelled_fields(_table, _schema, _columns, _rows), do: []
+
+  # The declared identity's columns at the rows written, `identity/2`'s fields as a map
+  # keyed by name, JSON's order; `nil` where the schema declares none.
+  defp spelled_identity(table, %Schema{} = schema, columns, rows) do
+    case Schema.identity(schema) do
+      [] ->
+        nil
+
+      fields ->
+        fields
+        |> Enum.map(&to_string/1)
+        |> Enum.uniq()
+        |> Enum.sort()
+        |> Enum.map(fn field ->
+          case Map.get(columns, field) do
+            nil -> {[json(field), ":"], nil}
+            name -> {[json(field), ":"], spelled(table, name, rows)}
+          end
+        end)
+    end
+  end
+
+  defp spelled_identity(_table, _schema, _columns, _rows), do: nil
+
+  # A column's values at `rows`, each spelled once per distinct value: a tuple by place,
+  # `nil` standing for a `nil` value.
+  defp spelled(table, name, rows) do
+    column = table |> Columns.read(name) |> List.to_tuple()
+    size = tuple_size(column)
+
+    {spellings, _memo} =
+      Enum.map_reduce(rows, %{}, fn row, memo ->
+        value = if row < size, do: elem(column, row), else: nil
+
+        case memo do
+          %{^value => text} ->
+            {{value, text}, memo}
+
+          _new ->
+            text = json(value)
+            {{value, text}, Map.put(memo, value, text)}
+        end
+      end)
+
+    List.to_tuple(spellings)
+  end
+
+  defp joined(columns, at, open, close) do
+    pairs = for {prefix, spellings} <- columns, do: [prefix, elem(elem(spellings, at), 1), "]"]
+    IO.iodata_to_binary([open, Enum.intersperse(pairs, ","), close])
+  end
+
+  # The identity's text at a row, `nil` where a field is missing or `nil` (`identity/2`).
+  defp identity_text(nil, _at), do: nil
+
+  defp identity_text(fields, at) do
+    pairs =
+      Enum.reduce_while(fields, [], fn
+        {_prefix, nil}, _acc ->
+          {:halt, nil}
+
+        {prefix, spellings}, acc ->
+          case elem(spellings, at) do
+            {nil, _text} -> {:halt, nil}
+            {_value, text} -> {:cont, [[prefix, text] | acc]}
+          end
+      end)
+
+    case pairs do
+      nil -> nil
+      pairs -> IO.iodata_to_binary(["{", pairs |> Enum.reverse() |> Enum.intersperse(","), "}"])
+    end
   end
 
   defp row_indices(%Element{attrs: attrs, children: children}, acc) do

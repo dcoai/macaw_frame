@@ -177,7 +177,11 @@ defmodule Macaw.Draw.IR.Element do
   def rect(x, y, width, height, style)
       when is_number(x) and is_number(y) and is_number(width) and is_number(height) and
              is_map(style),
-      do: new(:rect, attrs: %{x: x, y: y, width: width, height: height}, style: style)
+      do: %__MODULE__{
+        type: :rect,
+        attrs: %{x: x, y: y, width: width, height: height},
+        style: style
+      }
 
   def rect(x, y, width, height, style),
     do: numbers_then([x, y, width, height], [{style, :map}])
@@ -188,7 +192,7 @@ defmodule Macaw.Draw.IR.Element do
 
   def circle(cx, cy, r, style)
       when is_number(cx) and is_number(cy) and is_number(r) and is_map(style),
-      do: new(:circle, attrs: %{cx: cx, cy: cy, r: r}, style: style)
+      do: %__MODULE__{type: :circle, attrs: %{cx: cx, cy: cy, r: r}, style: style}
 
   def circle(cx, cy, r, style), do: numbers_then([cx, cy, r], [{style, :map}])
 
@@ -649,9 +653,12 @@ defmodule Macaw.Draw.IR.Element do
     if Enum.all?(fields, &match?({_, _}, &1)), do: {:ok, fields}, else: :error
   end
 
-  defp field_name(field) when is_binary(field), do: field
-  defp field_name(field) when is_atom(field), do: Atom.to_string(field)
-  defp field_name(field), do: inspect(field)
+  @doc false
+  # A datum field's name as its attributes spell it.
+  @spec field_name(term()) :: String.t()
+  def field_name(field) when is_binary(field), do: field
+  def field_name(field) when is_atom(field), do: Atom.to_string(field)
+  def field_name(field), do: inspect(field)
 
   defp named(names, field) do
     case Map.get(names, field) || Map.get(names, field_name(field)) do

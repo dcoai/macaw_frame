@@ -131,7 +131,7 @@ defmodule Macaw.Frame.Coordinates.Cartesian do
     name = Names.name(scale)
     layers = ctx.inputs |> Map.get(:layers, []) |> List.wrap() |> Enum.filter(&is_map/1)
 
-    with {:ok, nodes} <- Scales.nodes(frame, Map.get(ctx.inputs, :design), ctx.path) do
+    with {:ok, nodes} <- Scales.resolved(frame, ctx.inputs, ctx.path) do
       reads =
         for {^name, _l, _c, _r} = read <- Scales.reads(__MODULE__, frame, layers, nodes), do: read
 

@@ -213,7 +213,7 @@ defmodule Macaw.Frame.Furniture do
 
     measures =
       with true <- is_map(schemas) and map_size(schemas) > 0,
-           {:ok, nodes} <- Scales.nodes(model.node, nil) do
+           {:ok, nodes} <- Scales.model_nodes(model) do
         for {^scale, layer, _channel, reading} <-
               Scales.reads(model.module, model.node, model.layers, nodes),
             role = read_field(reading),

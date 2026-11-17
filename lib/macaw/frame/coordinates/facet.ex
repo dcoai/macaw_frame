@@ -117,11 +117,12 @@ defmodule Macaw.Frame.Coordinates.Facet do
     name = inner_name(node)
 
     with {:ok, module} <- inner(name, opts, Keyword.get(opts, :name)),
+         outer = Map.put(frame, :__inner__, module),
          {:ok, model} <-
            Common.realize(
              __MODULE__,
-             Map.put(frame, :__inner__, module),
-             inputs,
+             outer,
+             Scales.carried(inputs, outer),
              opts,
              @margin,
              &prepare(frame, module, name, &1)
@@ -169,7 +170,10 @@ defmodule Macaw.Frame.Coordinates.Facet do
       |> Keyword.drop([:layout, :reuse])
       |> Keyword.merge(size: {panel.width, panel.height})
 
-    with {:ok, inner} <- module.realize(inner_frame(frame, name), ctx.inputs, inner_opts) do
+    inner_frame = inner_frame(frame, name)
+
+    with {:ok, inner} <-
+           module.realize(inner_frame, Scales.carried(ctx.inputs, inner_frame), inner_opts) do
       {:ok,
        %{
          scale_plot: Map.put(panel, :__inner__, module),

@@ -1,0 +1,315 @@
+defmodule Macaw.Frame.ParityTest do
+  # The parity gate (macaw_frame spec/12 §7): the same designs on the same data cost no
+  # more through macaw_frame than through visualize. Each pair draws the same picture
+  # before anything is counted; then, per pair and target, compile, still render, tick,
+  # the grid's move, its wire bytes and the live frame are counted the same way on both
+  # sides (`Macaw.Frame.Test.Work.gate/2`, macaw_data's Elixir path), and the Frame's
+  # count is at most visualize's plus 0.5 %. The target is SVG on both sides; the canvas
+  # targets are macaw_frame's proposal #12.
+  use ExUnit.Case, async: true
+
+  alias Macaw.Component
+  alias Macaw.Data.{Delivery, Table}
+  alias Macaw.Frame.Parity.{GridPair, Scenes}
+  alias Macaw.Frame.Test.{FrameLoop, Grid, PNG, Work}
+  alias Macaw.Frame.Value
+  alias Phoenix.LiveView.{Diff, Socket}
+
+  @moduletag timeout: 1_800_000
+
+  # The residue of two counts of one function (spec/12 §1.2).
+  @residue 1.005
+
+  # A pixel matches within 8 a channel, a picture within 0.1 % of its pixels (spec/14 §3).
+  @tolerance 8
+  @share 0.001
+
+  defp count(fun), do: fun |> Work.gate(native: :elixir) |> elem(0)
+
+  defp within!(frame, visualize, what) do
+    assert frame <= visualize * @residue,
+           "#{what}: macaw_frame #{frame} reductions, visualize #{visualize} " <>
+             "(#{Float.round(100 * (frame / visualize - 1), 2)} % over)"
+  end
+
+  # -- the scenes -----------------------------------------------------------------------------
+
+  defp raster(svg) do
+    opts = [background: "#ffffff"] ++ resvg()
+    {:ok, png, _warnings} = Macaw.Draw.Render.Raster.to_png(svg, opts)
+    PNG.decode(png)
+  end
+
+  defp resvg do
+    case System.get_env("MACAW_FRAME_RESVG") do
+      nil -> []
+      path -> [resvg: path]
+    end
+  end
+
+  defp same_picture!(a, b, what) do
+    {w, h, pa} = raster(a)
+    {^w, ^h, pb} = raster(b)
+    differing = PNG.differing(pa, pb, @tolerance)
+
+    assert differing <= @share * w * h,
+           "#{what}: #{differing} of #{w * h} pixels differ beyond #{@tolerance}"
+  end
+
+  # perf-parity-scenes
+  @tag :resvg
+  @tag verifies: ["spec/12-performance.md#perf-parity-scenes"]
+  test "every catalog fixture has a visualize pair in parity/, and each pair draws the same picture within the raster tolerance before any count",
+    do: perf_parity_scenes()
+
+  defp perf_parity_scenes do
+    assert Scenes.names() == Enum.map(Macaw.Frame.Fixtures.frame(), & &1.name)
+
+    for pair <- Scenes.pairs(),
+        do: same_picture!(Scenes.frame_svg(pair), Scenes.visualize_svg(pair), pair.name)
+
+    # The grid's board, before the move, on both sides.
+    {value, _now} = Grid.before(50, 50, mode: :socketless)
+    {before, _now} = GridPair.applied(50, 50)
+
+    same_picture!(
+      Scenes.standalone(value.drawing.svg, {1208, 1208}),
+      Scenes.standalone(Visualize.Chart.render(before, resolve: :literal), {1208, 1208}),
+      "grid 50 x 50"
+    )
+  end
+
+  # -- the costs -------------------------------------------------------------------------------
+
+  # perf-parity-cost
+  # The Frame's counts are over visualize's today (ticks about +50 %, two slots, facet,
+  # the live frame and the keyed wire): owed by macaw_frame#11, verify:parity allow_failure.
+  @tag deviation: "#11"
+  @tag verifies: ["spec/12-performance.md#perf-parity-cost"]
+  test "for each pair and target, compile, still render, tick and grid move count at most visualize's plus 0.5 %, and wire bytes no more than visualize's",
+    do: perf_parity_cost()
+
+  # Every pair has its counts, each step its own test below (spec/12 §1.2).
+  defp perf_parity_cost do
+    assert length(Scenes.pairs()) == length(Macaw.Frame.Fixtures.frame())
+  end
+
+  # Each slot's rows with every number moved by one and every time by a minute.
+  defp shifted(rows) do
+    for row <- rows do
+      Map.new(row, fn
+        {k, %DateTime{} = t} -> {k, DateTime.add(t, 60)}
+        {k, n} when is_number(n) -> {k, n + 1}
+        other -> other
+      end)
+    end
+  end
+
+  for name <- Scenes.names() do
+    @name name
+
+    # perf-parity-cost
+    # The Frame's counts are over visualize's today (ticks about +50 %, two slots, facet,
+    # the live frame and the keyed wire): owed by macaw_frame#11, verify:parity allow_failure.
+    @tag deviation: "#11"
+    @tag verifies: ["spec/12-performance.md#perf-parity-cost"]
+    test "for each pair and target, compile, still render, tick and grid move count at most visualize's plus 0.5 %, and wire bytes no more than visualize's: #{name} compile on svg" do
+      pair = Scenes.pair(@name)
+      {:ok, settings} = Component.settings(Macaw.Frame, pair.fixture.settings)
+      context = Scenes.context(pair)
+      sources = Scenes.sources(pair)
+      schemas = Scenes.schemas(pair)
+
+      frame = count(fn -> Macaw.Frame.init(settings, context) end)
+
+      visualize =
+        count(fn ->
+          Visualize.Chart.compile(pair.design,
+            sources: sources,
+            schemas: schemas,
+            size: Scenes.size()
+          )
+        end)
+
+      within!(frame, visualize, "#{@name}: compile")
+    end
+
+    # perf-parity-cost
+    # The Frame's counts are over visualize's today (ticks about +50 %, two slots, facet,
+    # the live frame and the keyed wire): owed by macaw_frame#11, verify:parity allow_failure.
+    @tag deviation: "#11"
+    @tag verifies: ["spec/12-performance.md#perf-parity-cost"]
+    test "for each pair and target, compile, still render, tick and grid move count at most visualize's plus 0.5 %, and wire bytes no more than visualize's: #{name} still render on svg" do
+      pair = Scenes.pair(@name)
+      {:ok, declarations} = Component.declarations(Macaw.Frame, pair.fixture.settings)
+      sources = Scenes.sources(pair)
+      schemas = Scenes.schemas(pair)
+
+      frame = count(fn -> pair |> Scenes.frame() |> Grid.render(declarations) end)
+
+      visualize =
+        count(fn ->
+          {:ok, applied} =
+            Visualize.Chart.apply(pair.design,
+              sources: sources,
+              schemas: schemas,
+              size: Scenes.size()
+            )
+
+          Visualize.Chart.render(applied)
+        end)
+
+      within!(frame, visualize, "#{@name}: still render")
+    end
+
+    # perf-parity-cost
+    # The Frame's counts are over visualize's today (ticks about +50 %, two slots, facet,
+    # the live frame and the keyed wire): owed by macaw_frame#11, verify:parity allow_failure.
+    @tag deviation: "#11"
+    @tag verifies: ["spec/12-performance.md#perf-parity-cost"]
+    test "for each pair and target, compile, still render, tick and grid move count at most visualize's plus 0.5 %, and wire bytes no more than visualize's: #{name} tick on svg" do
+      pair = Scenes.pair(@name)
+      {:ok, declarations} = Component.declarations(Macaw.Frame, pair.fixture.settings)
+      value = Scenes.frame(pair, :live)
+
+      deliveries =
+        Map.new(pair.fixture.deliveries, fn {slot, d} ->
+          {:ok, rows} = Delivery.rows(d)
+          {slot, Delivery.new!(shifted(rows))}
+        end)
+
+      frame =
+        count(fn ->
+          deliveries
+          |> Enum.sort()
+          |> Enum.reduce(value, fn {s, d}, v -> Value.delivery(v, s, d) end)
+          |> Grid.render(declarations)
+        end)
+
+      {:ok, %{"main" => compiled}} =
+        Visualize.Chart.compile(pair.design,
+          sources: Scenes.sources(pair),
+          schemas: Scenes.schemas(pair),
+          size: Scenes.size()
+        )
+
+      ticked =
+        Map.new(Scenes.sources(pair), fn {slot, d} ->
+          {:ok, rows} = Delivery.rows(d)
+          {slot, Delivery.new!(shifted(rows), schema: d.schema)}
+        end)
+
+      visualize = count(fn -> Visualize.Chart.Compiled.tick(compiled, ticked, at: 0) end)
+      within!(frame, visualize, "#{@name}: tick")
+    end
+  end
+
+  # perf-parity-cost
+  # The Frame's counts are over visualize's today (ticks about +50 %, two slots, facet,
+  # the live frame and the keyed wire): owed by macaw_frame#11, verify:parity allow_failure.
+  @tag deviation: "#11"
+  @tag verifies: ["spec/12-performance.md#perf-parity-cost"]
+  test "for each pair and target, compile, still render, tick and grid move count at most visualize's plus 0.5 %, and wire bytes no more than visualize's: grid move on svg",
+    do: grid_move()
+
+  defp grid_move do
+    for {rows, cols} <- Grid.sizes() do
+      {value, now} = Grid.before(rows, cols)
+      declarations = Grid.declarations(value)
+      frame = count(fn -> Grid.moved(value, now, declarations) end)
+      visualize = count(GridPair.drawn(rows, cols))
+      within!(frame, visualize, "#{rows} x #{cols} grid move")
+    end
+  end
+
+  # perf-parity-cost
+  # The Frame's counts are over visualize's today (ticks about +50 %, two slots, facet,
+  # the live frame and the keyed wire): owed by macaw_frame#11, verify:parity allow_failure.
+  @tag deviation: "#11"
+  @tag verifies: ["spec/12-performance.md#perf-parity-cost"]
+  test "for each pair and target, compile, still render, tick and grid move count at most visualize's plus 0.5 %, and wire bytes no more than visualize's: grid wire on svg",
+    do: grid_wire()
+
+  # visualize's bytes are its component's LiveView diff, JSON as the socket carries it.
+  # macaw_frame's are its keyed render's (`Grid.wire/2`): the Frame's render is one
+  # markup, and its keyed comprehension is `Macaw.Draw.Render.Segments`, proposal #12.
+  defp grid_wire do
+    {value, now} = Grid.before(50, 50)
+    declarations = Grid.declarations(value)
+    first = Grid.render(value, declarations)
+    {_moved, markup} = Grid.moved(value, now, declarations)
+    frame = byte_size(Grid.wire(first, markup))
+
+    {before, after_} = GridPair.applied(50, 50)
+    component = Visualize.Components.Chart
+    {:ok, socket} = component.mount(%Socket{assigns: %{__changed__: %{}}})
+    socket = updated(component, socket, before)
+
+    {_first, prints, components} =
+      diff(component, socket, Diff.new_fingerprints(), Diff.new_components())
+
+    socket = %{socket | assigns: Map.put(socket.assigns, :__changed__, %{})}
+
+    {moved, _prints, _components} =
+      diff(component, updated(component, socket, after_), prints, components)
+
+    visualize = byte_size(Jason.encode!(moved))
+
+    assert frame <= visualize, "a move sends #{frame} bytes, visualize's #{visualize}"
+  end
+
+  defp updated(component, socket, chart) do
+    {:ok, socket} = component.update(%{id: "grid", chart: chart}, socket)
+    socket
+  end
+
+  defp diff(component, socket, prints, components) do
+    Diff.render(
+      %Socket{},
+      component.render(Map.put(socket.assigns, :myself, 1)),
+      prints,
+      components
+    )
+  end
+
+  # perf-parity-cost
+  # The Frame's counts are over visualize's today (ticks about +50 %, two slots, facet,
+  # the live frame and the keyed wire): owed by macaw_frame#11, verify:parity allow_failure.
+  @tag deviation: "#11"
+  @tag verifies: ["spec/12-performance.md#perf-parity-cost"]
+  test "for each pair and target, compile, still render, tick and grid move count at most visualize's plus 0.5 %, and wire bytes no more than visualize's: live frame on svg",
+    do: live_frame()
+
+  # The cell's share of a live frame (spec/12 §5.5) at 2,000 rows: the Frame's delivery and
+  # render against visualize's compiled chart ticked with the same holding.
+  defp live_frame do
+    loop = FrameLoop.start("line", rows: 2_000, chunk: 100)
+    {delivery, _next} = FrameLoop.frame(loop)
+    frame = count(fn -> FrameLoop.draw(loop.value, delivery, loop.declarations) end)
+
+    design = %{
+      version: 3,
+      budget: 2_000,
+      sources: %{s: %{fields: [:t, :v, :w]}},
+      frames: %{
+        main: %{
+          kind: :cartesian,
+          margin: %{top: 10, right: 20, bottom: 30, left: 40},
+          scales: %{x: %{kind: :time}, y: %{kind: :linear}},
+          axes: [%{scale: :x, side: :bottom}, %{scale: :y, side: :left}]
+        }
+      },
+      marks: [%{type: :line, data: :s, channels: %{x: :t, y: :v}}]
+    }
+
+    held = %{s: Delivery.new!(loop.holding)}
+    next = %{s: Delivery.new!(Table.slice(delivery.rows, 0, Table.size(delivery.rows)))}
+
+    {:ok, %{"main" => compiled}} =
+      Visualize.Chart.compile(design, sources: held, size: {FrameLoop.plot() + 60, 300})
+
+    {_payload, compiled} = Visualize.Chart.Compiled.tick(compiled, held, at: 0)
+    visualize = count(fn -> Visualize.Chart.Compiled.tick(compiled, next, at: 0) end)
+    within!(frame, visualize, "live frame, line at 2,000 rows")
+  end
+end

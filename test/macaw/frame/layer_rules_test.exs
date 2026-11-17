@@ -11,7 +11,7 @@ defmodule Macaw.Frame.LayerRulesTest do
   alias Macaw.Draw.IR.Element
   alias Macaw.Frame.{Layer, LayerKit, Layers}
   alias Macaw.Frame.Layer.{Budget, Summary}
-  alias Macaw.Frame.Test.{Calls, LayerFixtures, LayerKinds, Total}
+  alias Macaw.Frame.Test.{Trace, LayerFixtures, LayerKinds, Total}
   alias Macaw.Layers.{Color, Theme}
 
   @frame %{
@@ -201,7 +201,7 @@ defmodule Macaw.Frame.LayerRulesTest do
     model = model(@frame, node, table)
 
     {counts, summary} =
-      Calls.count(fn -> kind("line").summary(layer, table, model) end, [
+      Trace.count(fn -> kind("line").summary(layer, table, model) end, [
         {Table, :get, 2},
         {Table, :row, 2},
         {Table, :rows, 1}
@@ -700,7 +700,7 @@ defmodule Macaw.Frame.LayerRulesTest do
     node = %{kind: "circle", channels: %{"x" => "t", "y" => "v"}, tooltip: %{fields: []}}
 
     {counts, _} =
-      Calls.count(fn -> draw(node, rows, @frame) end, [
+      Trace.count(fn -> draw(node, rows, @frame) end, [
         {Table, :rows_at, 2},
         {Table, :get, 2},
         {Table, :row, 2}
