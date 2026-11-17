@@ -11,11 +11,13 @@ defmodule Macaw.Frame.Value.Draw do
   alias Macaw.Data.Table
   alias Macaw.Draw.IR.{Element, Transform}
   alias Macaw.Draw.Render
-  alias Macaw.Frame.{Clip, Columns, Events, Furniture, Layer, Pipeline}
+  alias Macaw.Frame.{Clip, Columns, Events, Furniture, Layer, Pipeline, Selection, Slots}
   alias Macaw.Frame.Document.Compile
   alias Macaw.Frame.Coordinates.{Facet, Model}
   alias Macaw.Frame.Layer.{Budget, Read}
   alias Macaw.Frame.Value
+
+  @empty Table.new!([])
 
   @doc false
   @spec draw(Value.t()) :: Value.t()
@@ -31,9 +33,12 @@ defmodule Macaw.Frame.Value.Draw do
 
     kept = Enum.reject(value.faults, fn {path, _} -> match?(["design" | _], path) end)
 
-    case Compile.realize(compiled, tables, context.size) do
+    served = Map.new(value.slots, fn {slot, %{delivery: delivery}} -> {slot, delivery.served} end)
+
+    case Compile.realize(compiled, tables, context.size, served) do
       {:ok, models} ->
         {layers, pipeline, faults} = layers(value, models, tables)
+        layers = selected(layers, compiled)
         {frames, more} = frames(value, models, layers)
         root = Element.group(frames, attrs: %{class: "mw-frame-scene"})
 
@@ -55,10 +60,18 @@ defmodule Macaw.Frame.Value.Draw do
 
         all = faults ++ more ++ unrendered
 
+        # A step refusing its input is a fault the value holds, drawn invalid over the
+        # drawing it held (spec/05 §5.2): the held drawing and token stay; with none held
+        # the layers that could draw are drawn.
+        {drawing, token} =
+          if faults != [] and value.drawing != nil,
+            do: {value.drawing, value.token},
+            else: {drawing, token(value, pipeline.prepared)}
+
         %{
           value
           | drawing: drawing,
-            token: token(value, pipeline.prepared),
+            token: token,
             cache: pipeline,
             layouts: pipeline.prepared,
             faults: kept ++ for({path, reason} <- all, do: {["design" | path], reason})
@@ -70,19 +83,67 @@ defmodule Macaw.Frame.Value.Draw do
   end
 
   # Each delivered layer's steps run, in its frame's context, then drawn.
+  @doc false
+  # The value's pipeline with every layer's steps checked in the context a delivery runs
+  # them in (spec/05 §5.2): done when the value is made, so a delivery checks nothing.
+  @spec checked(Value.t()) :: Pipeline.t()
+  def checked(%Value{
+        compiled: %{models: models} = compiled,
+        context: context,
+        cache: %Pipeline{} = pipeline
+      }) do
+    layers =
+      for layer <- compiled.layers,
+          model = Map.get(models || %{}, layer.frame),
+          model != nil,
+          do: %{steps: layer.steps, context: run_context(model, context, layer)}
+
+    # The context's keys are a delivery's (`layers/3`): what a check is held under.
+    Pipeline.check(pipeline, layers, %{now: context.now, sources: %{}})
+  end
+
+  def checked(%Value{cache: pipeline}), do: pipeline
+
+  # A frame with a viewport over a `:time` scale (spec/05 §8.2) reads only the rows of its
+  # span: a layer whose `x` reads that scale over a field of its slot's rows takes them
+  # through `window`, as of the newest reading the viewport found, so its cost follows the
+  # chunks the span touches (a binary search over a table sorted by the field), never the
+  # rows held.
+  defp viewport(layer, %Model{node: %{viewport: %{scale: scale, span: span}}} = model, table)
+       when is_number(span) do
+    name = to_string(scale)
+
+    with ^name <- Map.get(layer.scales || %{}, "x"),
+         field when is_binary(field) <- Layer.Channel.field(Map.get(layer.channels, "x")),
+         true <- field in Table.names(table),
+         [_lo, %DateTime{} = hi] <- Map.get(model.domains || %{}, name) do
+      {[%{"op" => "window", "field" => field, "from" => [span, :second]}], %{now: hi}}
+    else
+      _other -> {[], %{}}
+    end
+  end
+
+  defp viewport(_layer, _model, _table), do: {[], %{}}
+
+  defp run_context(model, context, layer),
+    do: model.module.context(model) |> Map.put(:schema, Map.get(context.schemas, layer.slot))
+
   defp layers(%Value{compiled: compiled, context: context} = value, models, tables) do
-    delivered = Enum.filter(compiled.layers, &Map.has_key?(tables, &1.slot))
+    # A layer reading no slot (a basemap's tiles, assets never data, spec/05 §6.4) draws
+    # beside the delivered ones over no rows.
+    delivered = Enum.filter(compiled.layers, &(Map.has_key?(tables, &1.slot) or &1.slot == nil))
+    tables = Map.put_new(tables, nil, @empty)
 
     runs =
       for layer <- delivered do
         model = Map.fetch!(models, layer.frame)
+        table = Map.fetch!(tables, layer.slot)
+        {windowed, now} = viewport(layer, model, table)
 
         %{
-          steps: layer.steps,
-          table: Map.fetch!(tables, layer.slot),
-          context:
-            model.module.context(model)
-            |> Map.put(:schema, Map.get(context.schemas, layer.slot))
+          steps: windowed ++ layer.steps,
+          table: table,
+          context: Map.merge(run_context(model, context, layer), now)
         }
       end
 
@@ -141,7 +202,7 @@ defmodule Macaw.Frame.Value.Draw do
     ]
 
     with {:ok, checked} <- Layer.checked(layer.node, opts),
-         checked = Map.put(checked, "frame", layer.frame),
+         checked = checked |> Map.put("frame", layer.frame) |> proxied(value, layer),
          {table, capped?} = Budget.capped(checked, table),
          {:ok, group} <- group(layer, checked, table, model, picked(value, layer)) do
       {:ok,
@@ -154,24 +215,104 @@ defmodule Macaw.Frame.Value.Draw do
          table: table,
          group: group,
          order: layer.module.order(),
-         capped: capped?
+         capped: capped?,
+         selected: Selection.column(table, value.selection)
        }}
     else
       {:error, faults} -> {:error, for({path, reason} <- faults, do: {at(layer, path), reason})}
     end
   end
 
+  # A layer drawing media through a proxy route writes the Frame's same-origin path for it
+  # (spec/09 §7.5, spec/10): `Macaw.Component.Proxy.path/3` under the Frame's name and the
+  # route as the Frame declares it, so the page, a standalone SVG and a print all keep the
+  # proxy path, never the provider's URL or an inlined image.
+  defp proxied(checked, %Value{compiled: compiled, component: component}, layer) do
+    routes = Keyword.get(compiled.declarations || [], :proxy_routes, [])
+
+    own =
+      if function_exported?(layer.module, :assets, 1),
+        do: layer.module.assets(layer.node),
+        else: %{}
+
+    with [%{url: url} | _] <- Map.get(own, :proxy_routes, []),
+         %{name: name} = route <- Enum.find(routes, &(&1.url == url)) do
+      proxy = fn _name, values ->
+        case Macaw.Component.Proxy.path(component, route, values) do
+          {:ok, path} -> path
+          {:error, _reason} -> ""
+        end
+      end
+
+      update_in(checked, ["context"], &Map.merge(&1, %{route: name, proxy: proxy}))
+    else
+      _none -> checked
+    end
+  end
+
+  # The selection drawn (spec/05 §7.1): when a row of any layer holds it, every data
+  # layer's keyed elements take the view state of their row, `"selected"` or `"muted"`,
+  # resolved through the design's styles and the theme's palette; a layer whose rows name
+  # none of its fields is muted throughout. With no row holding it, nothing changes.
+  defp selected(layers, compiled) do
+    if Enum.any?(layers, &Selection.shown?(&1.selected)) do
+      styles = Map.get(compiled.design, :styles) || %{}
+      looks = Map.new(["selected", "muted"], &{&1, look(styles, &1, compiled.theme)})
+
+      Enum.map(layers, fn
+        %{group: %Element{} = group, selected: column} = layer ->
+          states = column |> Selection.states() |> List.to_tuple()
+          %{layer | group: stated(group, states, looks)}
+
+        layer ->
+          layer
+      end)
+    else
+      layers
+    end
+  end
+
+  defp look(styles, name, theme) do
+    case Macaw.Frame.Style.resolve(Macaw.Frame.Style.lookup(styles, name, theme), theme, :css) do
+      {:ok, style} -> style
+      {:error, _faults} -> %{}
+    end
+  end
+
+  defp stated(%Element{attrs: %{"data-row" => row}} = element, states, looks) do
+    state =
+      case Integer.parse(row) do
+        {i, ""} when i < tuple_size(states) -> elem(states, i)
+        _other -> "muted"
+      end
+
+    element
+    |> Element.set_style(Map.fetch!(looks, state))
+    |> Element.put_attr("data-mw-state", state)
+    |> Map.update!(:children, fn children -> Enum.map(children, &stated(&1, states, looks)) end)
+  end
+
+  defp stated(%Element{children: children} = element, states, looks),
+    do: %{element | children: Enum.map(children, &stated(&1, states, looks))}
+
+  defp stated(other, _states, _looks), do: other
+
   # A layer's group in its model: in a facet, one group per panel over the panel's rows,
   # drawn in the inner model (spec/03 §10.2), by panel value.
   # What a pickable layer's items carry into the drawing (spec/01 §5.3), `nil` for a layer
   # nothing picks.
+  # A layer whose graph step answers its nodes names them by the nodes slot's declared
+  # identity, so a pick on a node and on a table row of that source write one selection
+  # (spec/05 §1.4).
   defp picked(%Value{compiled: compiled, context: context, slots: slots}, layer) do
     if Events.pickable?(compiled, layer) do
+      named = Slots.identity_slot(layer)
+
       %{
         frame: layer.frame,
         layer: layer.index,
-        schema: with(%{schema: schema} <- Map.get(slots, layer.slot), do: schema),
-        bindings: Map.get(context.bindings, layer.slot, %{})
+        schema: with(%{schema: schema} <- Map.get(slots, named), do: schema),
+        bindings: Map.get(context.bindings, named, %{})
       }
     end
   end
@@ -260,7 +401,11 @@ defmodule Macaw.Frame.Value.Draw do
   # variables, the selection and the warm layouts a tick moves.
   defp token(%Value{} = value, layouts) do
     of = %{
-      "tables" => Map.new(value.slots, fn {slot, %{table: t}} -> {slot, Table.digest(t)} end),
+      # A table's canonical term: equal exactly when its content is, and of whole
+      # canonical chunks read from the digests they keep, so a long holding costs its
+      # chunks, not its rows (spec/05 §8.2).
+      "tables" =>
+        Map.new(value.slots, fn {slot, %{table: t}} -> {slot, hashed(Table.canonical(t))} end),
       "size" => Tuple.to_list(value.context.size),
       "document" => value.compiled_for.digest,
       "variables" => hashed(value.compiled.values),

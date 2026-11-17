@@ -17,7 +17,9 @@ defmodule Macaw.Frame.Component do
 
   The module defined is a `:contained` component of kind `:content` (`use
   Macaw.Component`), and its callbacks are the Frame's: `parameters/0` (§2.1),
-  `declarations/1` (§2.2), `variables/1` (§5.4), `budget/3` and `budget/4` (spec/05 §2),
+  `declarations/1` (§2.2), `variables/1` (§5.4), `budget/3` and `budget/4` (spec/05 §2,
+  `Macaw.Frame.Budget`), `order/2`, `reducer/3` and `reducer/4` (spec/05 §3,
+  `Macaw.Frame.Requests`),
   the contained value's transitions `init/2`, `init/3`, `delivery/3`, `size/2`, `bound/3`,
   `tick_interval/1` and `tick/2` (§3, `Macaw.Frame.Value`), and `render/2` (§3.7, §4).
   `__registry__/0` answers its registry.
@@ -81,12 +83,37 @@ defmodule Macaw.Frame.Component do
         do: Macaw.Frame.Budget.budget(slot, settings, size, @macaw_frame_registry)
 
       @impl Macaw.Component
+      def budget(slot, settings, size, context),
+        do: Macaw.Frame.Budget.budget(slot, settings, size, context, @macaw_frame_registry)
+
+      @impl Macaw.Component
+      def order(slot, settings),
+        do: Macaw.Frame.Requests.order(slot, settings, @macaw_frame_registry)
+
+      @impl Macaw.Component
+      def reducer(slot, settings, size),
+        do: Macaw.Frame.Requests.reducer(slot, settings, size, @macaw_frame_registry)
+
+      @impl Macaw.Component
+      def reducer(slot, settings, size, context),
+        do: Macaw.Frame.Requests.reducer(slot, settings, size, context, @macaw_frame_registry)
+
+      @impl Macaw.Component
       def init(settings, context),
-        do: Macaw.Frame.Value.init(settings, context, registry: @macaw_frame_registry)
+        do:
+          Macaw.Frame.Value.init(settings, context,
+            registry: @macaw_frame_registry,
+            component: unquote(name)
+          )
 
       @impl Macaw.Component
       def init(settings, context, from),
-        do: Macaw.Frame.Value.init(settings, context, registry: @macaw_frame_registry, from: from)
+        do:
+          Macaw.Frame.Value.init(settings, context,
+            registry: @macaw_frame_registry,
+            component: unquote(name),
+            from: from
+          )
 
       @impl Macaw.Component
       def delivery(value, slot, delivery), do: Macaw.Frame.Value.delivery(value, slot, delivery)

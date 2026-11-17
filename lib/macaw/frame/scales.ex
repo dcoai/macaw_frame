@@ -387,7 +387,9 @@ defmodule Macaw.Frame.Scales do
   end
 
   @doc """
-  Whether a domain is inferred: `:auto`, or an extent with `:auto` at an end (§2.3).
+  Whether a domain is inferred: `:auto`, `:window` (a domain following the slot's served
+  window, inferred where no delivery gives one, spec/05 §3.2), or an extent with `:auto`
+  at an end (§2.3).
 
       iex> Macaw.Frame.Scales.infers?([0, :auto])
       true
@@ -396,6 +398,7 @@ defmodule Macaw.Frame.Scales do
   """
   @spec infers?(term()) :: boolean()
   def infers?(:auto), do: true
+  def infers?(:window), do: true
   def infers?([lo, hi]), do: lo == :auto or hi == :auto
   def infers?(_domain), do: false
 
@@ -470,7 +473,9 @@ defmodule Macaw.Frame.Scales do
     inferred = infer(kind, parts)
 
     case written do
-      :auto ->
+      # A domain following the window that no delivery's served window gave infers from
+      # the rows (spec/05 §3.2).
+      written when written in [:auto, :window] ->
         inferred
 
       [lo, hi] when lo == :auto or hi == :auto ->

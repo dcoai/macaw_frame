@@ -189,7 +189,9 @@ defmodule Macaw.Frame.Layer.Channel do
   kind's declarations, `given` the layer's channel readings (`%{name => reading}`, a
   reading a field's name, `{:field, f}`, a number or a scale end), and `steps` the
   layer's step nodes. Options: `operations:` the operations registry (macaw_data's by
-  default), `window:` the channels read as a time axis (a gap-breaking kind's `["x"]`).
+  default), `context:` the step context a spatial step's outputs are judged in (the
+  Frame registry's `step_context`, a frame), `window:` the channels read as a time axis
+  (a gap-breaking kind's `["x"]`).
 
   A role's `type` is the intersection of the types of the channels that read it (every
   type for a field only a step reads); `window: true` where a window channel reads it;
@@ -211,7 +213,7 @@ defmodule Macaw.Frame.Layer.Channel do
       when is_list(channels) and is_map(given) and is_list(steps) and is_list(opts) do
     registry = Keyword.get(opts, :operations) || Operations.registry()
     windows = Keyword.get(opts, :window, [])
-    {step_reads, derived} = step_reads(registry, steps)
+    {step_reads, derived} = step_reads(registry, steps, Keyword.get(opts, :context, %{}))
     declared = Map.new(channels, &{&1.name, &1})
 
     channel_reads =
@@ -246,7 +248,7 @@ defmodule Macaw.Frame.Layer.Channel do
 
   # The fields each step's field options read that no earlier step derived, with whether the
   # option is a list, and the columns the steps derive.
-  defp step_reads(registry, steps) do
+  defp step_reads(registry, steps, context) do
     {reads, derived, _known} =
       Enum.reduce(steps, {[], MapSet.new(), nil}, fn step, {reads, derived, _} ->
         case Map.fetch(registry.transforms, spell(op(step))) do
@@ -263,7 +265,7 @@ defmodule Macaw.Frame.Layer.Channel do
             input = for {field, _many} <- Enum.uniq(mine), do: {field, :number}
 
             outputs =
-              case Operations.outputs(registry, [stringed(step)], input, %{}) do
+              case Operations.outputs(registry, [stringed(step)], input, context) do
                 {:ok, columns} ->
                   for {name, _type} <- columns, {name, :number} not in input, do: name
 

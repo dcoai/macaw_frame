@@ -50,7 +50,18 @@ defmodule Macaw.Frame.Document.Words do
                   Schema.kinds() ++
                   (Macaw.Layers.Theme.Words.atoms() |> Map.values()) ++
                   Macaw.Layers.Color.Typed.ops() ++
-                  [:auto, :none, :under, :min, :max, :boundary, :per_px, :term, :duration]
+                  [
+                    :auto,
+                    :window,
+                    :none,
+                    :under,
+                    :min,
+                    :max,
+                    :boundary,
+                    :per_px,
+                    :term,
+                    :duration
+                  ]
               )
 
   @keys Vocabulary.table(@key_names)

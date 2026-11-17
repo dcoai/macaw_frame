@@ -594,7 +594,7 @@ defmodule Macaw.Frame.Document.Compile do
   # fixed samples from; a Frame's realization is #11's.
   @spec realize(Compiled.t(), map(), {number(), number()}) ::
           {:ok, %{String.t() => Coordinates.Model.t()}} | {:error, [Fault.t(), ...]}
-  def realize(%Compiled{} = compiled, tables, size) do
+  def realize(%Compiled{} = compiled, tables, size, served \\ %{}) do
     registry =
       Map.new(compiled.model, fn {_name, %{name: kind, module: module}} -> {kind, module} end)
 
@@ -609,16 +609,19 @@ defmodule Macaw.Frame.Document.Compile do
     ]
 
     opts = Enum.reject(opts, fn {_key, value} -> is_nil(value) end)
-    Coordinates.realize_all(registry, compiled.design, inputs(compiled, tables), opts)
+    Coordinates.realize_all(registry, compiled.design, inputs(compiled, tables, served), opts)
   end
 
-  # What a model realizes from: each frame's layers, each with its slot's table if given.
-  defp inputs(%Compiled{} = compiled, tables) do
+  # What a model realizes from: each frame's layers, each with its slot's table if given,
+  # and each slot's served facts (a scale following the window reads its served window,
+  # spec/05 §3.2).
+  defp inputs(%Compiled{} = compiled, tables, served) do
     schemas = compiled.context |> Map.get(:schemas, %{})
 
     slots =
       Map.new(tables, fn {slot, table} ->
-        {slot, %{table: table, schema: Map.get(schemas, slot)}}
+        {slot,
+         %{table: table, schema: Map.get(schemas, slot), served: Map.get(served, slot, %{})}}
       end)
 
     compiled.layers

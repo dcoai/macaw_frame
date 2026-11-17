@@ -68,6 +68,24 @@ defmodule Macaw.Frame.Layer.Device do
 
   def at(_layer, _model), do: nil
 
+  @doc """
+  Whether a layer's rows are already reduced by M4 at its device pixel columns (spec/05
+  §4.3): its delivery's `served.reduced_with` is `{"m4", n}` with `n` at least
+  `ceil(width × resolution)`, so it draws them without reducing again.
+  """
+  @spec reduced?(map(), Model.t()) :: boolean()
+  def reduced?(layer, %Model{plot: %{width: width}}) do
+    case layer |> Map.get("context", %{}) |> Map.get(:served, %{}) |> Map.get(:reduced_with) do
+      {name, n} when is_integer(n) ->
+        to_string(name) == "m4" and n >= ceil(width * resolution(layer))
+
+      _other ->
+        false
+    end
+  end
+
+  def reduced?(_layer, _model), do: false
+
   # -- M4 ----------------------------------------------------------------------------------
 
   @doc """

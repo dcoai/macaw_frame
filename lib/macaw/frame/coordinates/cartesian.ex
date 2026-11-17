@@ -12,8 +12,9 @@ defmodule Macaw.Frame.Coordinates.Cartesian do
     its domain `[hi − n, hi]` on each delivery, `hi` the newest reading of the channels
     naming it, given through `domains` so nothing infers it (a time span in seconds).
   - **Brush, zoom and pan** (§6.4): a brush and a zoom over a `linear` or `time` `x`; a
-    moving brush travels only as `<group>.brush`; a finished one emits `"brush"`; a zoom or
-    pan emits `"zoom"` only when it needs more detail; a double-click `"reset"`.
+    moving brush travels only as `<group>.brush`; a finished one emits `"brush"`, a band
+    under five pixels nothing and one under a pixel a pick (spec/05 §6.1); a zoom or pan
+    emits `"zoom"` only when it needs more detail; a double-click `"reset"`.
   - **Hit-testing and summary** (§6.5): items by the hit index, the crosshair's nearest
     datum per series by `x` (`nearest/2` over `series/2`), and the summary "chart" with
     each axis's title, kind and extent.
@@ -167,13 +168,25 @@ defmodule Macaw.Frame.Coordinates.Cartesian do
         []
 
       name ->
-        table
-        |> Table.chunks()
-        |> Enum.flat_map(&chunk_greatest(&1, name, Table.column_type(table, name)))
+        type = Table.column_type(table, name)
+
+        # A table sorted by the field holds its newest reading last (spec/05 §8.2): the
+        # last chunk with a reading answers, and no other is read.
+        if Table.sorted(table) == name do
+          table
+          |> Table.chunks()
+          |> Enum.reverse()
+          |> Enum.find_value([], fn view -> nonempty(chunk_greatest(view, name, type)) end)
+        else
+          table |> Table.chunks() |> Enum.flat_map(&chunk_greatest(&1, name, type))
+        end
     end
   end
 
   defp greatest(_reading, _table), do: []
+
+  defp nonempty([]), do: nil
+  defp nonempty(found), do: found
 
   defp chunk_greatest({chunk, first, count}, name, :time) do
     case chunk |> Chunk.instants(name, first, count) |> top(0, nil) do
@@ -370,6 +383,9 @@ defmodule Macaw.Frame.Coordinates.Cartesian do
     end
   end
 
+  # The narrowest band a finished brush keeps, in pixels (spec/05 §6.1).
+  @kept 5
+
   @impl true
   def gesture(%Model{} = model, %{kind: kind} = gesture)
       when kind in [:brush, :zoom, :pan, :reset, :pick] do
@@ -379,7 +395,10 @@ defmodule Macaw.Frame.Coordinates.Cartesian do
     cond do
       kind == :pick -> Writes.pick(model, gesture)
       kind == :reset and inverts? -> Writes.reset(model, gesture)
-      kind == :brush and inverts? and sub_pixel?(x, gesture) -> Writes.pick(model, gesture)
+      kind == :brush and inverts? and narrower?(x, gesture, 1) -> Writes.pick(model, gesture)
+      # A band too small to keep is a click on the plot: it must not throw away a window
+      # a person chose (spec/05 §6.1).
+      kind == :brush and inverts? and narrower?(x, gesture, @kept) -> :none
       kind == :brush and inverts? -> Writes.brush(model, gesture)
       kind in [:zoom, :pan] and inverts? -> Writes.zoom(model, gesture)
       true -> :none
@@ -388,14 +407,14 @@ defmodule Macaw.Frame.Coordinates.Cartesian do
 
   def gesture(_model, _gesture), do: :none
 
-  defp sub_pixel?(x, %{from: from, to: to}) do
+  defp narrower?(x, %{from: from, to: to}, px) do
     case {Scale.apply(x, from), Scale.apply(x, to)} do
-      {a, b} when is_number(a) and is_number(b) -> abs(b - a) < 1
+      {a, b} when is_number(a) and is_number(b) -> abs(b - a) < px
       _unplaced -> true
     end
   end
 
-  defp sub_pixel?(_x, _gesture), do: true
+  defp narrower?(_x, _gesture, _px), do: true
 
   @impl true
   def summary(%Model{} = model) do

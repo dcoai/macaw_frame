@@ -237,7 +237,7 @@ defmodule Macaw.Frame.Document.Schema do
   defp shape?(:color_map, v), do: is_map(v) and not is_struct(v)
   defp shape?({:list, _}, v), do: is_list(v)
   defp shape?(:range, v), do: is_list(v)
-  defp shape?(:extent, v), do: v == :auto or is_list(v)
+  defp shape?(:extent, v), do: v in [:auto, :window] or is_list(v)
   defp shape?(:integer, v), do: is_integer(v)
   defp shape?(:number, v), do: is_number(v)
   defp shape?(:boolean, v), do: is_boolean(v)

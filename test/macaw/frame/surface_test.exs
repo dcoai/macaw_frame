@@ -247,7 +247,8 @@ defmodule Macaw.Frame.SurfaceTest do
     end
 
     # The Frame's inputs: its settings and context (init), its deliveries, its size, a
-    # bound input and the page's ticks; everything else it exports is a declaration.
+    # bound input and the page's ticks; everything else it exports is a declaration or
+    # what a slot asks of its request (spec/05 §2, §3).
     {:ok, info} = Component.info(Macaw.Frame)
     assert info.kinds == [:content]
 
@@ -260,6 +261,10 @@ defmodule Macaw.Frame.SurfaceTest do
                declarations: 1,
                variables: 1,
                budget: 3,
+               budget: 4,
+               order: 2,
+               reducer: 3,
+               reducer: 4,
                init: 2,
                init: 3,
                delivery: 3,

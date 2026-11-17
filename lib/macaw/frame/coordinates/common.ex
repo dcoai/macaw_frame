@@ -57,6 +57,42 @@ defmodule Macaw.Frame.Coordinates.Common do
   def realize(_module, frame, inputs, opts, _margin, _prepare),
     do: Coordinates.types([{frame, :map, :frame}, {inputs, :map, :inputs}, {opts, :list, :opts}])
 
+  # Each scale whose domain follows the window (`domain: :window`, spec/05 §3.2), given
+  # the served window of a slot its layers read, so an axis spans the window asked even
+  # where the rows inside it are sparse; one with no served window infers as `:auto`.
+  defp windowed(base, inputs) do
+    following =
+      for {name, %{domain: :window}} <- Map.get(base.frame, :scales) || %{},
+          do: Names.name(name)
+
+    with [_ | _] <- following,
+         {:ok, nodes} <- Scales.nodes(base.frame, Map.get(inputs, :design), base.path) do
+      layers = inputs |> Map.get(:layers, []) |> List.wrap() |> Enum.filter(&is_map/1)
+      slots = inputs |> Map.get(:slots, %{}) |> then(&if(is_map(&1), do: &1, else: %{}))
+      reads = Scales.reads(base.module, base.frame, layers, nodes)
+
+      for name <- following,
+          window = served_window(reads, name, slots),
+          window != nil,
+          into: %{},
+          do: {name, window}
+    else
+      _none -> %{}
+    end
+  end
+
+  defp served_window(reads, name, slots) do
+    Enum.find_value(reads, fn {scale, layer, _channel, _reading} ->
+      with ^name <- scale,
+           %{served: %{window: [from, to]}} when from != nil and to != nil <-
+             Map.get(slots, Map.get(layer, :slot)) do
+        [from, to]
+      else
+        _other -> nil
+      end
+    end)
+  end
+
   # The model over one margin: its plot, what the model prepares, its scales.
   defp over(base, margin) do
     {bw, bh} = base.size
@@ -76,7 +112,10 @@ defmodule Macaw.Frame.Coordinates.Common do
              path: base.path,
              theme: theme(base.opts),
              domains:
-               Map.merge(Keyword.get(base.opts, :domains, %{}), Map.get(extras, :domains, %{})),
+               base.opts
+               |> Keyword.get(:domains, %{})
+               |> Map.merge(windowed(base, inputs))
+               |> Map.merge(Map.get(extras, :domains, %{})),
              reuse: reuse(Keyword.get(base.opts, :reuse)),
              zone: Keyword.get(base.opts, :zone)
            ) do

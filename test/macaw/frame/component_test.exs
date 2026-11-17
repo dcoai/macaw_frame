@@ -437,7 +437,7 @@ defmodule Macaw.Frame.ComponentTest do
     unreadable = %Delivery{rows: [1, 2, 3], served: fixture.deliveries["series"].served}
     held = Value.delivery(value, "series", unreadable)
     assert {held.drawing, held.token} == {value.drawing, value.token}
-    assert [{["sources", "series"], {:unreadable, _}}] = held.faults
+    assert [{["sources", "series"], {:rows, _}}] = held.faults
     html = render(held, fixture)
     assert html =~ ~s(data-mw-drawn="invalid")
     assert html =~ "<svg"

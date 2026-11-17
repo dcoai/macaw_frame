@@ -125,6 +125,32 @@ defmodule Macaw.Frame.Pipeline do
   def run(_pipeline, _layers, _context), do: {:error, [{[:pipeline], {:type, :pipeline}}]}
 
   @doc """
+  The pipeline with every layer's steps checked in `context` and held (spec/05 §5.2): what
+  `run/3` would check first, done once when the value is made, so a delivery under the
+  same context runs no check. Each layer is `%{steps, context}`; a table is not read.
+  """
+  @spec check(t(), [map()], map()) :: t()
+  def check(%__MODULE__{} = pipeline, layers, context) when is_list(layers) and is_map(context) do
+    state = %{pipeline: pipeline, checked: %{}}
+
+    state =
+      Enum.reduce(layers, state, fn
+        %{steps: steps} = layer, state when is_list(steps) ->
+          {_checked, state} =
+            checked(steps, Map.merge(context, Map.get(layer, :context) || %{}), state)
+
+          state
+
+        _layer, state ->
+          state
+      end)
+
+    %{pipeline | checked: Map.merge(pipeline.checked, state.checked)}
+  end
+
+  def check(pipeline, _layers, _context), do: pipeline
+
+  @doc """
   Whether a prepared layout of the last run is still settling (spec/01 §3.6): a force
   simulation `Macaw.Draw.Layout.Force.running?/1` holds for.
   """

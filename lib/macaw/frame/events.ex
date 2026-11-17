@@ -342,6 +342,58 @@ defmodule Macaw.Frame.Events do
     end
   end
 
+  @doc """
+  What a finished gesture on `frame` of `value`'s drawing emits (spec/05 §6), as its hook
+  decides it on the client: `{:ok, event}` or `:none`. The gesture is the frame model's
+  (`Macaw.Frame.Writes`): `kind` (`:brush`, `:zoom`, `:pan`, `:reset`, `:pick`, `:view`)
+  and its domain values (`from`, `to`) or a view's projection (`scale`, `translate`); the
+  context's instance and now, and the served window of the frame's slot (`served`, what
+  a zoom compares with), are given here. A frame the drawing does not hold is `:none`.
+
+  - a brush under five pixels emits nothing, so a click on the plot keeps the window
+    (§6.1); a zoom within the served window at half its span or more emits nothing, the
+    client's transform of what is drawn (§6.3); a pan or zoom of a geographic frame emits
+    `"view"` with its box (§6.4).
+  """
+  @spec gesture(map(), String.t(), map()) :: {:ok, Event.t()} | :none
+  def gesture(
+        %{drawing: %{models: models}, context: %Context{} = context} = value,
+        frame,
+        gesture
+      )
+      when is_binary(frame) and is_map(gesture) do
+    case Map.get(models, frame) do
+      %{module: module} = model ->
+        gesture =
+          gesture
+          |> Map.put_new(:instance, context.instance)
+          |> Map.put_new(:time, context.now)
+          |> Map.put_new(:served, served(value, frame))
+
+        module.gesture(model, gesture)
+
+      nil ->
+        :none
+    end
+  end
+
+  def gesture(_value, _frame, _gesture), do: :none
+
+  # The served window of the first slot a frame's layers read, as `%{from, to}`.
+  defp served(%{compiled: %{layers: layers}, slots: slots}, frame) do
+    Enum.find_value(layers, fn layer ->
+      with ^frame <- layer.frame,
+           %{delivery: %{served: %{window: [from, to]}}} when from != nil and to != nil <-
+             Map.get(slots, layer.slot) do
+        %{from: from, to: to}
+      else
+        _other -> nil
+      end
+    end)
+  end
+
+  defp served(_value, _frame), do: nil
+
   @doc "Whether a compiled layer's items are pickable: the Frame picks, or the layer declares an event."
   @spec pickable?(map(), map()) :: boolean()
   def pickable?(compiled, layer), do: event_name(compiled, layer) != nil

@@ -135,10 +135,11 @@ defmodule Macaw.Frame.Layers.Paths do
   # Whether a layer's line reduces at its device pixels (§1.12): a linear, undashed line in
   # a cartesian frame.
   @spec reduces?(map(), Model.t()) :: boolean()
-  def reduces?(layer, %Model{name: :cartesian}) do
+  def reduces?(layer, %Model{name: :cartesian} = model) do
     style = Map.get(layer, "style", %{})
 
-    curve(layer) == :linear and Map.get(style, :stroke_dasharray) in [nil, :none, "none", "", []]
+    curve(layer) == :linear and Map.get(style, :stroke_dasharray) in [nil, :none, "none", "", []] and
+      not Device.reduced?(layer, model)
   end
 
   def reduces?(_layer, _model), do: false

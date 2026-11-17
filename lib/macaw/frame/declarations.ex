@@ -10,9 +10,12 @@ defmodule Macaw.Frame.Declarations do
   of §2.2's table follows from the result:
 
     * `slots`: one per slot the document declares, each role with its requirement
-      (`type`, `window`, `identity`, `many`, `optional`, spec/05 §1);
+      (`type`, `window`, `identity`, `many`, `optional`) from its layers' channels,
+      `Macaw.Frame.Slots.of/2` (spec/05 §1.2); two readings of a role sharing no type
+      refuse the document;
     * `writes`: `selection` and `window` as the coordinate models and the document's
-      `interaction` write them (§5.1);
+      `interaction` write them (§5.1), `window` only over a `:time` `x` until the
+      standard window is widened (§9, `Macaw.Frame.Contract`);
     * `local`: the group's keys with their domain types, `%{}` with no `sync` (§5.2);
     * `events`: the Frame's own (`pick`, `brush`, `zoom`, `reset`, `view`), then each
       layer's in document order (§5.3);
@@ -31,7 +34,7 @@ defmodule Macaw.Frame.Declarations do
   validate answers its faults, each at `["design" | path]`.
   """
 
-  alias Macaw.Frame.Document
+  alias Macaw.Frame.{Contract, Document, Slots}
   alias Macaw.Frame.Document.Compile
 
   @observations Macaw.Component.observations()
@@ -48,7 +51,10 @@ defmodule Macaw.Frame.Declarations do
 
     case Document.compile(design, %{sync: sync}, registry: registry) do
       {:ok, compiled} ->
-        {:ok, derived(compiled, Compile.declarations(compiled, sync))}
+        with {:ok, slots} <- Slots.of(compiled, registry) do
+          {:ok, derived(compiled, Compile.declarations(compiled, sync), slots)}
+        end
+        |> under_design()
 
       {:error, faults} ->
         {:error, for({path, reason} <- faults, do: {["design" | path], reason})}
@@ -66,10 +72,15 @@ defmodule Macaw.Frame.Declarations do
 
   def of(_settings, _registry), do: {:error, [{[:settings], {:type, :map}}]}
 
-  defp derived(compiled, declared) do
+  defp under_design({:ok, _declarations} = ok), do: ok
+
+  defp under_design({:error, faults}),
+    do: {:error, for({path, reason} <- faults, do: {["design" | path], reason})}
+
+  defp derived(compiled, declared, slots) do
     design = compiled.design
     interaction = Map.get(design, :interaction) || %{}
-    writes = Keyword.get(declared, :writes, %{})
+    writes = writes(compiled, Keyword.get(declared, :writes, %{}))
     events = Keyword.get(declared, :events, [])
     data = Enum.filter(compiled.layers, &data_layer?/1)
     reach? = data != []
@@ -92,7 +103,7 @@ defmodule Macaw.Frame.Declarations do
       end)
 
     [
-      slots: slots(Keyword.get(declared, :slots, %{})),
+      slots: slots(slots),
       writes: writes,
       local: Keyword.get(declared, :local, %{}),
       events: events,
@@ -112,23 +123,28 @@ defmodule Macaw.Frame.Declarations do
   defp data_layer?(%{slot: slot, kind: kind}), do: is_binary(slot) and kind != "tiles"
   defp data_layer?(_layer), do: false
 
-  # Each slot's roles as macaw_component's requirements (spec/01 §1.3).
-  defp slots(slots) do
-    Map.new(slots, fn {name, %{roles: roles}} ->
-      {name,
-       %{
-         requires:
-           Map.new(roles, fn {role, requirement} ->
-             {role,
-              %{
-                type: requirement.types,
-                window: requirement.window,
-                identity: requirement.identity,
-                many: requirement.many,
-                optional: requirement.optional
-              }}
-           end)
-       }}
+  # Each slot's roles as macaw_component's requirements (spec/01 §1.3, spec/05 §1.2).
+  defp slots(slots),
+    do: Map.new(slots, fn {name, %{roles: roles}} -> {name, %{requires: roles}} end)
+
+  # The `window` write until the standard window is widened (spec/01 §9, spec/05 §6.1,
+  # §6.4, `Macaw.Frame.Contract`): only a frame brushing or zooming a `:time` `x` declares
+  # it; a number `x` and a geographic view emit their events for a cell action to map.
+  defp writes(compiled, writes) do
+    if Map.has_key?(writes, "window") and not Contract.present?(:window_widened) and
+         not time_window?(compiled),
+       do: Map.delete(writes, "window"),
+       else: writes
+  end
+
+  defp time_window?(%{models: models}) do
+    Enum.any?(List.wrap(models && Map.values(models)), fn
+      %Macaw.Frame.Coordinates.Model{module: module, scales: scales} = model ->
+        module.writes(model) |> Map.has_key?("window") and
+          Macaw.Frame.Writes.domain_type(Map.get(scales, "x")) == :time
+
+      _other ->
+        false
     end)
   end
 

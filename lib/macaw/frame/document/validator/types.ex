@@ -88,6 +88,7 @@ defmodule Macaw.Frame.Document.Validator.Types do
   end
 
   def check(:extent, :auto, _path, _ctx), do: []
+  def check(:extent, :window, _path, _ctx), do: []
 
   def check(:extent, v, path, ctx) when is_list(v) do
     v

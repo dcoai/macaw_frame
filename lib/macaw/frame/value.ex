@@ -25,12 +25,13 @@ defmodule Macaw.Frame.Value do
   schema}`), `cache` (the `Macaw.Frame.Pipeline` the layers' steps run through, holding
   the per-chunk `Macaw.Data.Operations.Cache`), `layouts` (each force step's warm
   simulation by graph, §3.6), `selection`, `drawing`, `token` and `faults`. Beside them
-  `registry` is the registry of the Frame module that built it (§2.3).
+  `registry` is the registry of the Frame module that built it (§2.3), and `component` its
+  name, the name its proxy routes are served under (spec/09 §7.5).
   """
 
   alias Macaw.Component.Context
   alias Macaw.Data.{Delivery, Table}
-  alias Macaw.Frame.{Compiled, Document, Pipeline}
+  alias Macaw.Frame.{Compiled, Document, Pipeline, Read}
   alias Macaw.Frame.Value.Draw
 
   defstruct settings: %{},
@@ -45,7 +46,8 @@ defmodule Macaw.Frame.Value do
             drawing: nil,
             token: nil,
             faults: [],
-            registry: nil
+            registry: nil,
+            component: "macaw.frame"
 
   @type t :: %__MODULE__{
           settings: map(),
@@ -60,7 +62,8 @@ defmodule Macaw.Frame.Value do
           drawing: map() | nil,
           token: String.t() | nil,
           faults: [{list(), term()}],
-          registry: map() | nil
+          registry: map() | nil,
+          component: String.t()
         }
 
   @tick 16
@@ -73,7 +76,8 @@ defmodule Macaw.Frame.Value do
   resolved through the registry, and compiled at the context's size, theme and
   preferences; no delivery is held, so nothing is drawn until the first.
 
-  Options: `registry:` the Frame module's registry (`Macaw.Frame`'s by default), and
+  Options: `registry:` the Frame module's registry (`Macaw.Frame`'s by default),
+  `component:` the Frame module's name (`"macaw.frame"`), and
   `from:` the value this one replaces (macaw_component spec/02 §7.1), whose pipeline (its
   cache and warm layouts) and drawing are carried, so a re-initialization keeps what still
   holds and shows its last drawing until the first delivery. A `from` that is no value of
@@ -92,6 +96,7 @@ defmodule Macaw.Frame.Value do
           settings: settings,
           context: context,
           registry: registry,
+          component: Keyword.get(opts, :component, "macaw.frame"),
           cache: Pipeline.new(registry.operations)
         },
         Keyword.get(opts, :from)
@@ -103,8 +108,10 @@ defmodule Macaw.Frame.Value do
           value
           | document: document,
             compiled: compiled,
-            compiled_for: compiled_for(compiled, document, context.size)
+            compiled_for: compiled_for(compiled, document, context.size),
+            faults: contract(document, context)
         }
+        |> then(&%{&1 | cache: Draw.checked(&1)})
 
       {:error, faults} ->
         %{value | faults: under(["design"], faults)}
@@ -125,6 +132,54 @@ defmodule Macaw.Frame.Value do
           do: fault
         )
     }
+  end
+
+  # The document's contract on its slots' facts, held to each bound slot's schema
+  # (spec/05 §1.3, spec/02 §7.3): a fact a schema lacks is the Frame's invalid at
+  # `["sources", slot, "requires", field]` before anything draws. A slot the context
+  # gives no schema for is not judged: its binding is the host's to check.
+  defp contract(document, %Context{schemas: schemas, bindings: bindings}) do
+    bound =
+      for {slot, %Macaw.Data.Schema{} = schema} <- schemas || %{}, into: %{}, do: {slot, schema}
+
+    # Each slot's requires read by the fields its roles are bound to.
+    {slots, roles} =
+      document
+      |> Map.get(:slots, %{})
+      |> Map.take(Map.keys(bound))
+      |> Enum.reduce({%{}, %{}}, fn {slot, node}, {slots, roles} ->
+        binding = Map.get(bindings || %{}, slot, %{})
+        field = fn role -> if is_binary(b = Map.get(binding, role)), do: b, else: role end
+
+        requires =
+          Map.new(Map.get(node, :requires) || %{}, fn {role, keys} -> {field.(role), keys} end)
+
+        back =
+          Map.new(Map.get(node, :requires) || %{}, fn {role, _keys} -> {field.(role), role} end)
+
+        {Map.put(slots, slot, Map.put(node, :requires, requires)), Map.put(roles, slot, back)}
+      end)
+
+    case Macaw.Frame.Document.Facts.check(Map.put(document, :slots, slots), bound) do
+      :ok ->
+        []
+
+      {:error, faults} ->
+        for {[:slots, slot | rest], reason} <- faults, not match?({:no_schema, _}, reason) do
+          role = fn field -> roles |> Map.get(slot, %{}) |> Map.get(field, field) end
+
+          {path, reason} =
+            case {rest, reason} do
+              {[:requires, field], {:missing_attribute, s, field, key}} ->
+                {[:requires, role.(field)], {:missing_attribute, s, role.(field), key}}
+
+              other ->
+                other
+            end
+
+          {["sources", slot | Enum.map(path, &to_string/1)], reason}
+        end
+    end
   end
 
   defp carry(value, %__MODULE__{registry: registry} = from) when registry == value.registry do
@@ -164,7 +219,8 @@ defmodule Macaw.Frame.Value do
                Map.merge(literal, Map.new(state, fn {name, _v} -> {name, {:state, name}} end)),
              motion: Map.get(context, :motion, :full)
            ),
-         {:ok, compiled} <- bind_all(compiled, document, state) do
+         {:ok, compiled} <- bind_all(compiled, document, state),
+         {:ok, _slots} <- Macaw.Frame.Slots.of(compiled, registry) do
       {:ok, compiled, document}
     end
   end
@@ -237,11 +293,14 @@ defmodule Macaw.Frame.Value do
   The value after one slot's delivery (§3.3): its rows held as the delivery's `Macaw.Data.Table`,
   never decoded or copied, and the drawing drawn again, each role read through the cell's
   binding (`Macaw.Frame.Columns.bound/2`). A delivery its slot cannot read
-  (no such slot, rows that build no table) is a fault at `["sources", slot]`, and one
+  (no such slot, rows that build no table, `{:rows, reason}`) is a fault at
+  `["sources", slot]`, and one
   naming another version of the slot's schema than the value compiled for is
   `{:schema_version, slot, compiled, delivered}` there; either keeps the drawing held. A
   delivery whose table is `Macaw.Data.Table.equal?/2` to the one held answers the value as
-  given. The next readable delivery of the compiled version clears the slot's fault.
+  given, and so is one differing from it only in served facts that change no pixel
+  (`stale`, `capped`, `reduced_by`, spec/05 §4.3). The next readable delivery of the
+  compiled version clears the slot's fault.
   """
   @spec delivery(t(), String.t(), Delivery.t()) :: t()
   def delivery(%__MODULE__{compiled: nil} = value, _slot, _delivery), do: value
@@ -249,20 +308,25 @@ defmodule Macaw.Frame.Value do
   def delivery(%__MODULE__{} = value, slot, %Delivery{} = delivery) when is_binary(slot) do
     at = ["sources", slot]
 
-    with :ok <- declared(value, slot),
+    with :ok <- contracted(value, slot),
+         :ok <- declared(value, slot),
          :ok <- version(value, slot, delivery),
          {:ok, table} <- read(value, slot, delivery) do
       case Map.get(value.slots, slot) do
-        %{table: held} = entry when entry.delivery.served == delivery.served ->
-          if Table.equal?(held, table) and not faulted?(value, at),
-            do: value,
-            else: received(value, slot, delivery, table)
+        %{table: held} = entry ->
+          # Only the served facts that change the picture count (spec/05 §4.3): a
+          # delivery differing in `stale`, `capped` or `reduced_by` alone draws nothing.
+          if Read.drawn(entry.delivery) == Read.drawn(delivery) and Table.equal?(held, table) and
+               not faulted?(value, at),
+             do: value,
+             else: received(value, slot, delivery, table)
 
         _other ->
           received(value, slot, delivery, table)
       end
     else
       {:error, reason} -> fault(value, at, reason)
+      :held -> value
     end
   end
 
@@ -271,6 +335,14 @@ defmodule Macaw.Frame.Value do
 
   def delivery(%__MODULE__{} = value, _slot, _delivery),
     do: fault(value, ["sources"], {:type, :slot})
+
+  # A slot whose schema lacks a fact the document requires draws nothing (spec/05 §1.3):
+  # its contract fault stands until the value is initialized with another schema.
+  defp contracted(%__MODULE__{faults: faults}, slot) do
+    if Enum.any?(faults, &match?({["sources", ^slot, "requires" | _], _}, &1)),
+      do: :held,
+      else: :ok
+  end
 
   defp received(value, slot, delivery, table) do
     schema = Map.get(value.context.schemas, slot)
@@ -292,14 +364,12 @@ defmodule Macaw.Frame.Value do
     end
   end
 
-  # A delivery's rows as the table it holds, never decoded or copied (spec/05 §4.2): a
-  # delivery holding a table is used as it is; the roles are read through the cell's
-  # binding when the layers draw (`Macaw.Frame.Columns.bound/2`).
-  defp read(%__MODULE__{}, _slot, delivery) do
-    case Delivery.table(delivery) do
-      {:ok, table} -> {:ok, table}
-      {:error, faults} -> {:error, {:unreadable, faults}}
-    end
+  # A delivery's rows as its slot's table, never decoded or copied (spec/05 §4.2,
+  # `Macaw.Frame.Read.table/3`): a delivery holding a table is used as it is; the roles
+  # are read through the cell's binding when the layers draw (`Macaw.Frame.Columns.bound/2`).
+  defp read(%__MODULE__{compiled: compiled, context: context}, slot, delivery) do
+    node = compiled.design |> Map.get(:slots, %{}) |> Map.get(slot, %{})
+    Read.table(delivery, node, Map.get(context.bindings, slot, %{}))
   end
 
   # -- size (§3.4) --------------------------------------------------------------------------
