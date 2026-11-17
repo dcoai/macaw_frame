@@ -308,3 +308,49 @@ defmodule Macaw.Frame.Test.LayerKinds.More do
     def name, do: :pin
   end
 end
+
+defmodule Macaw.Frame.Test.LayerKinds.Disc do
+  @moduledoc false
+  # A disc per row drawn through the shared rules (spec/04 §1.7, §1.8): a closed, filled
+  # kind with its anchor at the center and its diameter as its extent.
+  use Macaw.Frame.Layer
+
+  alias Macaw.Data.Operations.Option
+  alias Macaw.Draw.IR.Element
+  alias Macaw.Frame.Layer.{Channel, Draw, Read, Summary}
+
+  @impl true
+  def name, do: :disc
+  @impl true
+  def channels,
+    do: [
+      Channel.new("x", required: true, family: "x", types: [:time, :number, :category]),
+      Channel.new("y", required: true, family: "y", types: [:number]),
+      Channel.new("series", role: :series)
+    ]
+
+  @impl true
+  def options, do: [{"radius", %Option{type: :number, default: 3}}]
+  @impl true
+  def models, do: :any
+  @impl true
+  def paint, do: :fill
+  @impl true
+  def closed?, do: true
+  @impl true
+  def summary(_layer, _table, _model), do: %Summary{kind: "disc plot"}
+
+  @impl true
+  def draw(layer, table, model) do
+    ctx = Draw.context(layer, table, model)
+    read = Read.pixels(layer, table, model)
+    r = layer["options"]["radius"] * 1.0
+
+    children =
+      for {i, x, y, s} <- Read.zip(read, ["x", "y", "series"], ["x", "y"]) do
+        %{element: Element.circle(x, y, r), row: i, series: s, anchor: {x, y}, extent: 2 * r}
+      end
+
+    Draw.group(ctx, children)
+  end
+end

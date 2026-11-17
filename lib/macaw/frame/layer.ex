@@ -293,21 +293,21 @@ defmodule Macaw.Frame.Layer do
 
     style =
       Keyword.get_lazy(opts, :style, fn ->
-        resolve(styles, get(node, :style), name, [theme.defaults | defaults], theme, mode)
+        styles
+        |> laid(get(node, :style), name, [theme.defaults | defaults], theme)
+        |> resolve(theme, mode)
       end)
 
     label =
       case get(node, :label) do
         %{} = label ->
           label = label(label)
+          laid = laid(styles, label["stack"], nil, [theme.defaults | defaults], theme)
 
-          Map.put(
-            label,
-            "style",
-            Keyword.get_lazy(opts, :label_style, fn ->
-              resolve(styles, label["stack"], nil, [theme.defaults | defaults], theme, mode)
-            end)
-          )
+          Map.merge(label, %{
+            "node" => laid,
+            "style" => Keyword.get_lazy(opts, :label_style, fn -> resolve(laid, theme, mode) end)
+          })
 
         _none ->
           nil
@@ -353,19 +353,40 @@ defmodule Macaw.Frame.Layer do
     for {key, value} <- node, spell(key) not in common, into: %{}, do: {spell(key), value}
   end
 
-  defp resolve(styles, stack, kind, containers, theme, mode) do
+  # A site's stack laid over its containers' defaults for its kind (spec/02 §3.6–§3.8).
+  defp laid(styles, stack, kind, containers, theme) do
     inherited = %Inherited{
       style: Defaults.layer(Enum.filter(containers, &is_map/1), kind),
       theme: theme
     }
 
-    node = Style.stack(styles, stack, inherited, generators: %{})
+    Style.stack(styles, stack, inherited, generators: %{})
+  end
 
+  # A laid node resolved, a key that does not resolve left out rather than the whole.
+  defp resolve(node, theme, mode) do
     case Style.resolve(node, theme, mode) do
-      {:ok, style} -> style
-      {:error, _faults} -> %{}
+      {:ok, style} ->
+        style
+
+      {:error, faults} ->
+        parts = for {[key | _], _reason} <- faults, uniq: true, do: part_of(key)
+
+        case Style.resolve(Map.drop(node, parts), theme, mode) do
+          {:ok, style} -> style
+          {:error, _faults} -> %{}
+        end
     end
   end
+
+  defp part_of(key) when key in [:fill, :fill_opacity], do: :fill
+
+  defp part_of(key) when key in [:stroke, :stroke_width, :stroke_dasharray, :stroke_opacity],
+    do: :stroke
+
+  defp part_of(key) when key in [:font_family, :font_size], do: :font
+  defp part_of(:effect_color), do: :effect
+  defp part_of(key), do: key
 
   @doc """
   A channel's reading in its checked form (§1.3): a field's name (a string or an atom,
@@ -399,7 +420,7 @@ defmodule Macaw.Frame.Layer do
   end
 
   @label_defaults %{
-    "anchor" => :top,
+    "anchor" => nil,
     "dx" => 0,
     "dy" => 0,
     "dr" => 0,
