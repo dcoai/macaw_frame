@@ -654,7 +654,12 @@ defmodule Macaw.Frame.Test.Gates do
         Macaw.Draw.Layout.Sankey,
         Macaw.Draw.Layout.Chord,
         Macaw.Draw.Layout.Force,
-        Macaw.Draw.Layout.Hexbin
+        Macaw.Draw.Layout.Hexbin,
+        Macaw.Draw.Layout.Layered,
+        Macaw.Draw.Layout.Swimlanes,
+        Macaw.Draw.Layout.Sequence,
+        Macaw.Draw.Layout.Gantt,
+        Macaw.Draw.Layout.Radial
       ],
       ratio: [
         {@layout,

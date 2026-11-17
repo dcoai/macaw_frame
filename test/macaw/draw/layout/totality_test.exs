@@ -13,16 +13,23 @@ defmodule Macaw.Draw.Layout.TotalityTest do
     Chord,
     Cluster,
     Force,
+    Gantt,
     Graph,
     Hexbin,
     Hierarchy,
+    Layered,
     Links,
     Pack,
     Partition,
+    Radial,
     Sankey,
+    Sequence,
+    Swimlanes,
     Tree,
     Treemap
   }
+
+  alias Macaw.Draw.Scale.Linear
 
   alias Macaw.Draw.Layout.Force.Forces
   alias Macaw.Frame.Test.{Generators, Total}
@@ -46,6 +53,21 @@ defmodule Macaw.Draw.Layout.TotalityTest do
     {:ok, sim} = Force.new(nodes: graph)
     laid = Tree.generate(tree, root)
     schema = [{:a, 0, :number}]
+    {:ok, layered} = Layered.new()
+    {:ok, drawn} = Layered.generate(layered, graph, [{1, 1}, {1, 1}], [])
+    {:ok, swimlanes} = Swimlanes.new()
+    lanes = [%{id: "l", label: {1, 1}}]
+
+    {:ok, banded} =
+      Swimlanes.generate(swimlanes, graph, [{1, 1}, {1, 1}], lanes, lane_of: ~w(l l))
+
+    {:ok, sequence} = Sequence.new()
+    {:ok, chat} = Sequence.generate(sequence, [], [])
+    {:ok, gantt} = Gantt.new()
+    scale = Linear.new()
+    {:ok, plan} = Gantt.generate(gantt, [], scale)
+    {:ok, radial} = Radial.new()
+    rooted = Radial.generate(radial, root)
 
     [
       {Layout, :check, [{[], {:options, []}}, {schema, {:list, [1]}}]},
@@ -138,7 +160,45 @@ defmodule Macaw.Draw.Layout.TotalityTest do
          {:vertical, {:spelling, [1]}},
          {{0, 0}, {:point, [2]}},
          {{1, 1}, {:point, [3]}}
-       ]}
+       ]},
+      {Links, :radial,
+       [
+         {:curve, {:spelling, []}},
+         {{0, 0}, {:point, [1]}},
+         {{1, 1}, {:point, [2]}},
+         {{0, 0}, {:point, [3]}}
+       ]},
+      {Layered, :new, [{[], {:options, []}}]},
+      {Layered, :generate,
+       [
+         {layered, {:struct, []}},
+         {graph, {:graph, [1]}},
+         {[{1, 1}, {1, 1}], {:list, [2]}},
+         {[], {:options, [3]}}
+       ]},
+      {Layered, :columns, [{drawn, {:result, []}}, {:nodes, {:spelling, [1]}}]},
+      {Swimlanes, :new, [{[], {:options, []}}]},
+      {Swimlanes, :generate,
+       [
+         {swimlanes, {:struct, []}},
+         {graph, {:graph, [1]}},
+         {[{1, 1}, {1, 1}], {:list, [2]}},
+         {lanes, {:list, [3]}},
+         {[lane_of: ~w(l l)], {:options, [4]}}
+       ]},
+      {Swimlanes, :columns, [{banded, {:result, []}}, {:lanes, {:spelling, [1]}}]},
+      {Sequence, :new, [{[], {:options, []}}]},
+      {Sequence, :generate, [{sequence, {:struct, []}}, {[], {:list, [1]}}, {[], {:list, [2]}}]},
+      {Sequence, :columns, [{chat, {:result, []}}, {:messages, {:spelling, [1]}}]},
+      {Gantt, :new, [{[], {:options, []}}]},
+      {Gantt, :generate, [{gantt, {:struct, []}}, {[], {:list, [1]}}, {scale, {:scale, [2]}}]},
+      {Gantt, :columns, [{plan, {:result, []}}, {:bars, {:spelling, [1]}}]},
+      {Radial, :new, [{[], {:options, []}}]},
+      {Radial, :separation, [{root, {:node, []}}, {root, {:node, [1]}}]},
+      {Radial, :generate, [{radial, {:struct, []}}, {root, {:node, [1]}}]},
+      {Radial, :columns, [{rooted, {:node, []}}, {:nodes, {:spelling, [1]}}]},
+      {Radial, :columns,
+       [{rooted, {:node, []}}, {:links, {:spelling, [1]}}, {[], {:options, [2]}}]}
     ]
   end
 
@@ -172,6 +232,7 @@ defmodule Macaw.Draw.Layout.TotalityTest do
     do: StreamData.filter(Generators.any(), &(not match?(%{source: _, target: _}, &1)))
 
   defp wrong(:struct), do: Generators.any()
+  defp wrong(:scale), do: Generators.any()
   defp wrong(:function1), do: StreamData.filter(Generators.any(), &(not is_function(&1, 1)))
 
   defp wrong(:function1_or_nil),
@@ -237,7 +298,12 @@ defmodule Macaw.Draw.Layout.TotalityTest do
          "spec/08-draw-layouts.md#layouts-treemap",
          "spec/08-draw-layouts.md#layouts-chord",
          "spec/08-draw-layouts.md#layouts-sankey",
-         "spec/08-draw-layouts.md#layouts-force"
+         "spec/08-draw-layouts.md#layouts-force",
+         "spec/08-draw-layouts.md#layouts-layered",
+         "spec/08-draw-layouts.md#layouts-sequence",
+         "spec/08-draw-layouts.md#layouts-swimlanes",
+         "spec/08-draw-layouts.md#layouts-gantt",
+         "spec/08-draw-layouts.md#layouts-radial"
        ]
   test "every public layout function given a term of the wrong type in any position answers a type fault at that position" do
     positions =
@@ -316,7 +382,11 @@ defmodule Macaw.Draw.Layout.TotalityTest do
       fn -> Cluster.columns(Cluster.generate(cluster, root), :nodes, []) end,
       fn -> Pack.columns(Pack.generate(pack, root), :links, []) end,
       fn -> Pack.columns(Pack.generate(pack, Hierarchy.count(root)), :nodes, []) end,
-      fn -> Partition.columns(Partition.generate(partition, root), :nodes, []) end
+      fn -> Partition.columns(Partition.generate(partition, root), :nodes, []) end,
+      fn ->
+        {:ok, radial} = Radial.new(layout: :cluster, extent: 3, inner_radius: 0.5)
+        Radial.columns(Radial.generate(radial, root), :links, shape: :elbow)
+      end
     ] ++ treemaps
   end
 
@@ -337,7 +407,28 @@ defmodule Macaw.Draw.Layout.TotalityTest do
         {:ok, sim} = Force.new(nodes: graph, forces: [{:collision, radius: 3}, {:link, []}])
         Force.columns(Force.step(sim, 3), :links)
       end
-    ]
+    ] ++
+      for routing <- Layered.routings(), direction <- [:tb, :rl] do
+        fn -> diagram(graph, routing, direction) end
+      end
+  end
+
+  # A layered and a swimlane drawing of a generated graph, with labels on every other
+  # edge and lanes alternating, answering their columns.
+  defp diagram(graph, routing, direction) do
+    n = length(graph.ids)
+    m = length(graph.links)
+    sizes = for i <- 0..(n - 1)//1, do: {rem(i, 3) * 10, rem(i, 2) * 8}
+    labels = for i <- 0..(m - 1)//1, do: if(rem(i, 2) == 0, do: {6, 4})
+    {:ok, layered} = Layered.new(routing: routing, direction: direction, simplex_pivots: 5)
+
+    with {:ok, drawn} <- Layered.generate(layered, graph, sizes, labels: labels),
+         {:ok, swim} <- Swimlanes.new(routing: routing),
+         lanes = [%{id: 0, label: {5, 5}}, %{id: 1, label: {5, 5}}],
+         lane_of = for(i <- 0..(n - 1)//1, do: rem(i, 2)),
+         {:ok, banded} <- Swimlanes.generate(swim, graph, sizes, lanes, lane_of: lane_of) do
+      {Layered.columns(drawn, :edges), Swimlanes.columns(banded, :edges)}
+    end
   end
 
   test "over generated hierarchies and graphs, cyclic, rootless and dangling, every layout answers a value or faults and never raises" do

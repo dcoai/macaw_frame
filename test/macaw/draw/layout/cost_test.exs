@@ -9,19 +9,27 @@ defmodule Macaw.Draw.Layout.CostTest do
     Chord,
     Cluster,
     Force,
+    Gantt,
     Graph,
     Hexbin,
     Hierarchy,
+    Layered,
     Pack,
     Partition,
+    Radial,
     Sankey,
+    Sequence,
+    Swimlanes,
     Tree,
     Treemap
   }
 
+  alias Macaw.Draw.Scale.Linear
+
   alias Macaw.Frame.Test.Work
 
   @moduletag :gate
+  @moduletag timeout: 600_000
 
   # A complete ten-ary hierarchy of `n` rows (row i's parent is row (i - 1) / 10), its leaf
   # weights 1 to 97, varied so the tilings share out unequal areas.
@@ -75,6 +83,68 @@ defmodule Macaw.Draw.Layout.CostTest do
   defp points(n) do
     for i <- 0..(n - 1),
         do: {rem(i * 7919, 700) + rem(i, 13) / 13, rem(i * 104_729, 450) + rem(i, 7) / 7}
+  end
+
+  # A flowchart of `n` nodes in ranks of ten, each node feeding two of the next rank and
+  # every seventh one a node two ranks on, with every edge in node order, as a diagram's
+  # text form gives them.
+  defp flowchart(n) do
+    pairs =
+      for v <- 0..(n - 1),
+          t <-
+            [v + 10 + rem(v * 3, 10) - rem(v, 10), v + 10 + rem(v * 7 + 1, 10) - rem(v, 10)] ++
+              if(rem(v, 7) == 0, do: [v + 20], else: []),
+          t < n,
+          uniq: true,
+          do: {v, t}
+
+    {sources, targets} = Enum.unzip(pairs)
+    {:ok, graph} = Graph.new(sources, targets, nil, Enum.to_list(0..(n - 1)), 1)
+    {graph, List.duplicate({60, 30}, n)}
+  end
+
+  # A sequence of `n` events over ten participants: messages between neighbors with
+  # labels, a self-message, a note, and a loop fragment every tenth event.
+  defp conversation(n) do
+    participants = for i <- 0..9, do: %{id: i, width: 60, height: 30}
+
+    events =
+      for i <- 0..(n - 1) do
+        case rem(i, 10) do
+          0 ->
+            {:open, %{kind: "loop", label: {40, 12}}}
+
+          4 ->
+            {:message, %{from: rem(i, 9), to: rem(i, 9), label: {30, 10}}}
+
+          6 ->
+            {:note, %{over: [rem(i, 8), rem(i, 8) + 1], size: {80, 20}}}
+
+          9 ->
+            {:close, nil}
+
+          _ ->
+            {:message,
+             %{from: rem(i * 7, 10), to: rem(i * 3 + 1, 10), label: {rem(i, 50) + 20, 10}}}
+        end
+      end
+
+    {participants, events}
+  end
+
+  # A plan of `n` tasks in sections of twenty, each after the one three before it or
+  # following its previous task, a milestone every tenth.
+  defp plan(n) do
+    for i <- 0..(n - 1) do
+      base = %{id: i, row: i, section: "s#{div(i, 20)}", end: {rem(i, 5) + 1, :hour}}
+
+      cond do
+        i == 0 -> Map.put(base, :start, 0)
+        rem(i, 10) == 0 -> Map.merge(base, %{after: [i - 1], milestone: true})
+        i >= 3 and rem(i, 2) == 0 -> Map.put(base, :after, [i - 3])
+        true -> base
+      end
+    end
   end
 
   # An n-by-n flow matrix of small varied entries.
@@ -143,7 +213,74 @@ defmodule Macaw.Draw.Layout.CostTest do
            p = points(n)
            fn -> Hexbin.bin(p, 8) end
          end}
-      ]
+      ] ++ second_cut()
+  end
+
+  # The second cut's layouts (spec/08 §16). The layered DAG's crossing reduction is
+  # `passes · E log V` and its routing linear in segments plus `tracks · log tracks`, so at
+  # fixed passes (four) and the longest-path ranking ten times the flowchart stays under 14
+  # times; network simplex is bounded by `simplex_pivots`, not by a ratio, so the default
+  # ranking is pinned only (its ratio `nil`). Sequence and gantt are linear in events or
+  # tasks plus a log; the radial tree is the tidy tree's, linear. Each is pinned at its
+  # gate fixture: a flowchart of 500 nodes, a sequence of 1,000 events, a plan of 1,000
+  # tasks, a radial tree of 10,000 nodes.
+  defp second_cut do
+    fixed = [ranker: :longest_path, crossing_passes: 4]
+    {:ok, layered} = Layered.new([routing: :orthogonal] ++ fixed)
+    {:ok, spline} = Layered.new(fixed)
+    {:ok, lanes} = Swimlanes.new(fixed)
+    {:ok, simplex} = Layered.new(routing: :orthogonal)
+    {:ok, simplex_lanes} = Swimlanes.new()
+    {:ok, sequence} = Sequence.new()
+    {:ok, gantt} = Gantt.new()
+    {:ok, radial} = Radial.new(radius: 400)
+    scale = Linear.new() |> Linear.domain!([0, 3_600_000]) |> Linear.range!([0, 1000])
+    lane_list = for id <- ~w(a b c d), do: %{id: id, label: {40, 12}}
+
+    [
+      {:layered, 14, {50, 500},
+       fn n ->
+         {graph, sizes} = flowchart(n)
+         fn -> Layered.generate(layered, graph, sizes, []) end
+       end},
+      {:layered_spline, 14, {50, 500},
+       fn n ->
+         {graph, sizes} = flowchart(n)
+         fn -> Layered.generate(spline, graph, sizes, []) end
+       end},
+      {:swimlanes, 14, {50, 500},
+       fn n ->
+         {graph, sizes} = flowchart(n)
+         lane_of = for v <- 0..(n - 1), do: Enum.at(~w(a b c d), rem(div(v, 3), 4))
+         fn -> Swimlanes.generate(lanes, graph, sizes, lane_list, lane_of: lane_of) end
+       end},
+      {:layered_simplex, nil, {50, 500},
+       fn n ->
+         {graph, sizes} = flowchart(n)
+         fn -> Layered.generate(simplex, graph, sizes, []) end
+       end},
+      {:swimlanes_simplex, nil, {50, 500},
+       fn n ->
+         {graph, sizes} = flowchart(n)
+         lane_of = for v <- 0..(n - 1), do: Enum.at(~w(a b c d), rem(div(v, 3), 4))
+         fn -> Swimlanes.generate(simplex_lanes, graph, sizes, lane_list, lane_of: lane_of) end
+       end},
+      {:sequence, 14, {100, 1_000},
+       fn n ->
+         {participants, events} = conversation(n)
+         fn -> Sequence.generate(sequence, participants, events) end
+       end},
+      {:gantt, 14, {100, 1_000},
+       fn n ->
+         tasks = plan(n)
+         fn -> Gantt.generate(gantt, tasks, scale) end
+       end},
+      {:radial, 11, {1_000, 10_000},
+       fn n ->
+         root = root(n)
+         fn -> Radial.generate(radial, root) end
+       end}
+    ]
   end
 
   # layouts-cost-shapes
@@ -152,7 +289,7 @@ defmodule Macaw.Draw.Layout.CostTest do
     do: layouts_cost_shapes()
 
   defp layouts_cost_shapes do
-    for {name, bound, {small, _pin}, run} <- layouts() do
+    for {name, bound, {small, _pin}, run} <- layouts(), bound != nil do
       {a, _} = Work.gate(run.(small))
       {b, _} = Work.gate(run.(10 * small))
       assert b <= bound * a, "#{name}: #{b} at ten times the input, over #{bound} times #{a}"
@@ -177,7 +314,19 @@ defmodule Macaw.Draw.Layout.CostTest do
     sankey: {4_199_446, 4_619_391},
     chord: {12_078, 13_286},
     force_tick: {6_060_207, 6_666_228},
-    hexbin: {2_155_931, 2_371_525}
+    hexbin: {2_155_931, 2_371_525},
+    # The second cut's, measured on 2026-11-17 (macaw_frame#86) at their gate fixtures: a
+    # flowchart of 500 nodes (four passes and the longest path; and the default network
+    # simplex), swimlanes over it in four lanes, 1,000 sequence events, 1,000 Gantt tasks, a
+    # radial tree of 10,000 nodes.
+    layered: {3_425_464, 3_768_011},
+    layered_spline: {3_136_389, 3_450_028},
+    swimlanes: {2_760_711, 3_036_783},
+    layered_simplex: {26_996_773, 29_696_451},
+    swimlanes_simplex: {24_861_478, 27_347_626},
+    sequence: {176_406, 194_047},
+    gantt: {297_346, 327_081},
+    radial: {3_698_232, 4_068_056}
   }
 
   for name <- Map.keys(@pins) do

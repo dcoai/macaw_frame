@@ -11,12 +11,17 @@ defmodule Macaw.Draw.Layout.ConventionsTest do
     Chord,
     Cluster,
     Force,
+    Gantt,
     Graph,
     Hexbin,
     Hierarchy,
+    Layered,
     Pack,
     Partition,
+    Radial,
     Sankey,
+    Sequence,
+    Swimlanes,
     Tree,
     Treemap
   }
@@ -156,6 +161,133 @@ defmodule Macaw.Draw.Layout.ConventionsTest do
           {[:velocity_decay], {:type, :unit_interval}}
         ],
         string: {"velocity_decay", 0.5, :velocity_decay, 0.5}
+      },
+      %{
+        module: Layered,
+        bad: [
+          direction: :up,
+          rank_sep: -1,
+          node_sep: "x",
+          edge_sep: nil,
+          ranker: 3,
+          crossing_passes: 0,
+          align: "middle",
+          rank_align: :top,
+          routing: :curvy,
+          margin: -2,
+          simplex_pivots: 1.5
+        ],
+        faults: [
+          {[:align], {:unknown, :align, "middle"}},
+          {[:crossing_passes], {:type, :positive_integer}},
+          {[:direction], {:unknown, :direction, :up}},
+          {[:edge_sep], {:type, :non_negative_number}},
+          {[:margin], {:type, :non_negative_number}},
+          {[:node_sep], {:type, :non_negative_number}},
+          {[:rank_align], {:unknown, :rank_align, :top}},
+          {[:rank_sep], {:type, :non_negative_number}},
+          {[:ranker], {:type, :spelling}},
+          {[:routing], {:unknown, :routing, :curvy}},
+          {[:simplex_pivots], {:type, :positive_integer}}
+        ],
+        string: {"routing", "orthogonal", :routing, :orthogonal}
+      },
+      %{
+        module: Swimlanes,
+        bad: [
+          direction: :rl,
+          lane_sep: -1,
+          lane_pad: "x",
+          lane_min: nil,
+          header: -3,
+          routing: "bent"
+        ],
+        faults: [
+          {[:direction], {:unknown, :direction, :rl}},
+          {[:header], {:type, :non_negative_number}},
+          {[:lane_min], {:type, :non_negative_number}},
+          {[:lane_pad], {:type, :non_negative_number}},
+          {[:lane_sep], {:type, :non_negative_number}},
+          {[:routing], {:unknown, :routing, "bent"}}
+        ],
+        string: {"direction", "tb", :direction, :tb}
+      },
+      %{
+        module: Sequence,
+        bad: [
+          participant_sep: -1,
+          message_sep: "x",
+          label_pad: nil,
+          self_width: -1,
+          self_height: :x,
+          activation_width: [],
+          activation_offset: -5,
+          fragment_pad: {},
+          note_pad: -1,
+          mirror: 1,
+          margin: -1
+        ],
+        faults: [
+          {[:activation_offset], {:type, :non_negative_number}},
+          {[:activation_width], {:type, :non_negative_number}},
+          {[:fragment_pad], {:type, :non_negative_number}},
+          {[:label_pad], {:type, :non_negative_number}},
+          {[:margin], {:type, :non_negative_number}},
+          {[:message_sep], {:type, :non_negative_number}},
+          {[:mirror], {:type, :boolean}},
+          {[:note_pad], {:type, :non_negative_number}},
+          {[:participant_sep], {:type, :non_negative_number}},
+          {[:self_height], {:type, :non_negative_number}},
+          {[:self_width], {:type, :non_negative_number}}
+        ],
+        string: {"mirror", true, :mirror, true}
+      },
+      %{
+        module: Gantt,
+        bad: [
+          row_height: 0,
+          row_pad: -1,
+          section_header: "x",
+          milestone_size: -1,
+          elbow: nil,
+          now: :later,
+          excludes: [1, {1, 2}, {:a, 1}],
+          ticks: 0
+        ],
+        faults: [
+          {[:elbow], {:type, :non_negative_number}},
+          {[:excludes, 0], {:type, :span}},
+          {[:excludes, 2], {:type, :span}},
+          {[:milestone_size], {:type, :non_negative_number}},
+          {[:now], {:type, :instant}},
+          {[:row_height], {:type, :positive_number}},
+          {[:row_pad], {:type, :non_negative_number}},
+          {[:section_header], {:type, :non_negative_number}},
+          {[:ticks], {:type, :positive_number}}
+        ],
+        string: {"now", ~D[2026-01-01], :now, ~D[2026-01-01]}
+      },
+      %{
+        module: Radial,
+        bad: [
+          layout: "x",
+          radius: 0,
+          inner_radius: -1,
+          start_angle: "a",
+          extent: 0,
+          center: :c,
+          separation: 1
+        ],
+        faults: [
+          {[:center], {:type, :point}},
+          {[:extent], {:type, :extent}},
+          {[:inner_radius], {:type, :non_negative_number}},
+          {[:layout], {:unknown, :layout, "x"}},
+          {[:radius], {:type, :positive_number}},
+          {[:separation], {:type, :function2}},
+          {[:start_angle], {:type, :number}}
+        ],
+        string: {"center", [3, 4], :center, {3, 4}}
       }
     ]
   end
@@ -172,8 +304,22 @@ defmodule Macaw.Draw.Layout.ConventionsTest do
       {:orientation, Macaw.Draw.Layout.Links.orientations(),
        &Tree.columns(laid, :links, orientation: &1)},
       {:tile, Treemap.tiles(), &Treemap.new(tile: &1)},
-      {:node_align, Sankey.alignments(), &Sankey.new(node_align: &1)}
+      {:node_align, Sankey.alignments(), &Sankey.new(node_align: &1)},
+      {:direction, Layered.directions(), &Layered.new(direction: &1)},
+      {:ranker, Layered.rankers(), &Layered.new(ranker: &1)},
+      {:align, Layered.aligns(), &Layered.new(align: &1)},
+      {:rank_align, Layered.rank_aligns(), &Layered.new(rank_align: &1)},
+      {:routing, Layered.routings(), &Layered.new(routing: &1)},
+      {:direction, Swimlanes.directions(), &Swimlanes.new(direction: &1)},
+      {:layout, Radial.layouts(), &Radial.new(layout: &1)},
+      {:shape, Macaw.Draw.Layout.Links.shapes(), &radial_links(shape: &1)}
     ]
+  end
+
+  defp radial_links(opts) do
+    {:ok, root, []} = Hierarchy.stratify(~w(r a b), [nil, "r", "r"], [])
+    {:ok, radial} = Radial.new()
+    Radial.columns(Radial.generate(radial, root), :links, opts)
   end
 
   # Every layout's columns over a fixture: the output name and the columns.
@@ -213,7 +359,65 @@ defmodule Macaw.Draw.Layout.ConventionsTest do
       {"force links", Force.columns(force, :links)},
       {"hexbin cells", Hexbin.columns(cells, :cells, 5)},
       {"hexbin points", Hexbin.columns(cells, :points, 5)}
-    ]
+    ] ++ second_cut_outputs(root, graph)
+  end
+
+  # The second cut's layouts over small fixtures, every output of each.
+  defp second_cut_outputs(root, graph) do
+    sizes = List.duplicate({20, 10}, length(graph.ids))
+    {:ok, layered} = Layered.new(routing: :orthogonal)
+    {:ok, drawn} = Layered.generate(layered, graph, sizes, labels: [{4, 4}, nil, nil])
+    {:ok, swim} = Swimlanes.new()
+    lanes = [%{id: "x", label: {10, 5}}, %{id: "y", label: {10, 5}}]
+
+    {:ok, banded} =
+      Swimlanes.generate(swim, graph, sizes, lanes, lane_of: ~w(x y x y))
+
+    {:ok, sequence} = Sequence.new(mirror: true)
+
+    {:ok, chat} =
+      Sequence.generate(
+        sequence,
+        [%{id: "a", width: 20, height: 10}, %{id: "b", width: 20, height: 10}],
+        [
+          {:open, %{kind: "loop", label: {10, 5}}},
+          {:message, %{from: "a", to: "b", activate: :target, label: {10, 5}}},
+          {:note, %{left_of: "a", size: {10, 5}}},
+          {:close, nil},
+          {:destroy, "b"}
+        ]
+      )
+
+    {:ok, gantt} = Gantt.new(now: 3, excludes: [{1, 2}])
+    scale = Macaw.Draw.Scale.Linear.new() |> Macaw.Draw.Scale.Linear.domain!([0, 10])
+
+    {:ok, plan} =
+      Gantt.generate(
+        gantt,
+        [%{id: "a", row: 0, start: 0, end: 4}, %{id: "m", row: 1, after: ["a"], milestone: true}],
+        scale
+      )
+
+    {:ok, radial} = Radial.new()
+    laid = Radial.generate(radial, root)
+
+    [
+      {"layered nodes", Layered.columns(drawn, :nodes)},
+      {"layered edges", Layered.columns(drawn, :edges)},
+      {"swimlanes lanes", Swimlanes.columns(banded, :lanes)},
+      {"swimlanes nodes", Swimlanes.columns(banded, :nodes)},
+      {"swimlanes edges", Swimlanes.columns(banded, :edges)},
+      {"radial nodes", Radial.columns(laid, :nodes)},
+      {"radial links", Radial.columns(laid, :links, shape: :elbow)}
+    ] ++
+      for(
+        output <- ~w(participants messages activations notes fragments destroys)a,
+        do: {"sequence #{output}", Sequence.columns(chat, output)}
+      ) ++
+      for(
+        output <- ~w(rows bars milestones dependencies grid shades sections now)a,
+        do: {"gantt #{output}", Gantt.columns(plan, output)}
+      )
   end
 
   # layouts-options-faults
@@ -222,7 +426,12 @@ defmodule Macaw.Draw.Layout.ConventionsTest do
          "spec/08-draw-layouts.md#layouts-pack-options",
          "spec/08-draw-layouts.md#layouts-treemap-options",
          "spec/08-draw-layouts.md#layouts-chord-options",
-         "spec/08-draw-layouts.md#layouts-sankey-options"
+         "spec/08-draw-layouts.md#layouts-sankey-options",
+         "spec/08-draw-layouts.md#layouts-layered-options",
+         "spec/08-draw-layouts.md#layouts-sequence-options",
+         "spec/08-draw-layouts.md#layouts-swimlanes-input",
+         "spec/08-draw-layouts.md#layouts-gantt-options",
+         "spec/08-draw-layouts.md#layouts-radial-options"
        ]
   test "for every layout, new/1 with every option bad answers every fault at once with its option path, an unknown key is :unknown_key, a string key is read by spelling, and no input reaches a raise",
     do: layouts_options_faults()
