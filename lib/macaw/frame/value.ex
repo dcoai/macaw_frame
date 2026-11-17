@@ -26,7 +26,11 @@ defmodule Macaw.Frame.Value do
   the per-chunk `Macaw.Data.Operations.Cache`), `layouts` (each force step's warm
   simulation by graph, §3.6), `selection`, `drawing`, `token` and `faults`. Beside them
   `registry` is the registry of the Frame module that built it (§2.3), and `component` its
-  name, the name its proxy routes are served under (spec/09 §7.5).
+  name, the name its proxy routes are served under (spec/09 §7.5). `keyboard` is the
+  keyboard's armed reach and the point it stands on (`Macaw.Frame.Keyboard`, spec/11
+  §5.4), `nil` while unarmed; `request/2` answers the keyboard hook's requests.
+
+  | `request/2` | answers a hook's `"arm"`, `"disarm"` or `"key"` request (spec/11 §5.6) |
   """
 
   alias Macaw.Component.Context
@@ -47,7 +51,8 @@ defmodule Macaw.Frame.Value do
             token: nil,
             faults: [],
             registry: nil,
-            component: "macaw.frame"
+            component: "macaw.frame",
+            keyboard: nil
 
   @type t :: %__MODULE__{
           settings: map(),
@@ -63,7 +68,8 @@ defmodule Macaw.Frame.Value do
           token: String.t() | nil,
           faults: [{list(), term()}],
           registry: map() | nil,
-          component: String.t()
+          component: String.t(),
+          keyboard: %{reach: Macaw.Frame.Reach.t(), at: term(), seq: integer()} | nil
         }
 
   @tick 16
@@ -193,6 +199,13 @@ defmodule Macaw.Frame.Value do
   end
 
   defp carry(value, _from), do: value
+
+  @doc """
+  A request of the Frame's keyboard hook (spec/11 §5.6, macaw_component spec/02 §7.3):
+  `{answer, value}`, `Macaw.Frame.Keyboard.handle/2`'s.
+  """
+  @spec request(t(), term()) :: {map(), t()}
+  def request(%__MODULE__{} = value, request), do: Macaw.Frame.Keyboard.handle(value, request)
 
   @doc false
   # The settings' document compiled in a context's theme, size, schemas, preferences and

@@ -22,6 +22,10 @@ defmodule Macaw.Frame.Transforms.Sankey do
   @impl true
   def name, do: "sankey"
 
+  @doc "What the frame is called when a data layer's rows are laid out by this step (spec/11 §2.2)."
+  @spec phrase() :: String.t()
+  def phrase, do: "Sankey diagram"
+
   @impl true
   def options do
     Graphs.options(:required) ++

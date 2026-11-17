@@ -24,6 +24,8 @@ defmodule Macaw.Frame.Declarations do
     * `observes`: `view` and `dwell`; `focus_item` with keyboard reach; `hover_item` and
       `activate` when a layer declares an event; `select` when it writes `selection`;
       `brush` when it brushes; in the vocabulary's order;
+    * `requests`: the keyboard's `"arm"`, `"disarm"` and `"key"` with keyboard reach
+      (spec/11 §5.6, `Macaw.Frame.Keyboard`), answered by the value's `request/2`;
     * `reading`: `:scan` for more than one data layer, a layer with a `series` channel or
       a facet frame, `:glance` otherwise;
     * `stylesheets` and `proxy_routes`: the document's generated sheets and its layers'
@@ -110,6 +112,7 @@ defmodule Macaw.Frame.Declarations do
       actions: [],
       announces: announces,
       observes: observes,
+      requests: if(reach?, do: Macaw.Frame.Keyboard.requests(), else: []),
       shortcuts: [],
       reading: reading(compiled, data),
       words: nil,

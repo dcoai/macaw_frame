@@ -66,8 +66,33 @@ defmodule Macaw.Frame.Layers.Rect do
   def extent(_element, _at), do: :none
 
   @impl true
-  def summary(layer, table, model),
-    do: Summary.of(layer, table, model, word(layer, model), "y1", ["x0", "x1", "y0", "y1"])
+  def summary(layer, table, model) do
+    word = word(layer, model)
+    {value, where} = measured(layer, word)
+
+    Summary.of(layer, table, model, word, value, ["x0", "x1", "y0", "y1"], where: where)
+  end
+
+  # What a rectangle's extremes are of, and where a row is: a heatmap's cell value at its
+  # two edges, a horizontal bar's `x1` at its `y0` category, any other bar's `y1` at `x0`.
+  defp measured(layer, word) do
+    channels = layer["channels"] || %{}
+
+    cond do
+      word == "heatmap" -> {"value", ["x0", "y0"]}
+      word in ["treemap", "icicle"] -> {nil, []}
+      horizontal?(channels) -> {"x1", "y0"}
+      true -> {"y1", "x0"}
+    end
+  end
+
+  # A horizontal bar: its `y` edges read one field, its `x` edges a baseline and a value.
+  defp horizontal?(channels) do
+    y0 = Map.get(channels, "y0")
+
+    match?({:field, _}, y0) and y0 == Map.get(channels, "y1") and
+      Map.get(channels, "x0") != Map.get(channels, "x1")
+  end
 
   defp word(layer, model) do
     channels = layer["channels"] || %{}

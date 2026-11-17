@@ -398,6 +398,13 @@ defmodule Macaw.Frame.Events do
   @spec pickable?(map(), map()) :: boolean()
   def pickable?(compiled, layer), do: event_name(compiled, layer) != nil
 
+  @doc """
+  The event a click on a compiled layer's item emits: its declared event, else `"pick"`
+  where the Frame picks, else `nil`.
+  """
+  @spec event(map(), map()) :: String.t() | nil
+  def event(compiled, layer), do: event_name(compiled, layer)
+
   defp event_name(compiled, layer) do
     case Map.get(layer, :events) || [] do
       [name | _] ->

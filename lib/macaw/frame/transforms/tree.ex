@@ -18,6 +18,10 @@ defmodule Macaw.Frame.Transforms.Tree do
   @impl true
   def name, do: "tree"
 
+  @doc "What the frame is called when a data layer's rows are laid out by this step (spec/11 §2.2)."
+  @spec phrase() :: String.t()
+  def phrase, do: "tree diagram"
+
   @impl true
   def options, do: Hierarchies.options(:tree)
 

@@ -261,9 +261,132 @@ defmodule Macaw.Frame.Layer.Draw do
     bound =
       if map_size(ctx.bound) == 0,
         do: %{},
-        else: Style.bind(ctx.bound, datum, %{"color" => ctx.color}, ctx.mode)
+        else:
+          ctx.bound |> Style.bind(datum, %{"color" => ctx.color}, ctx.mode) |> cues(ctx, datum)
 
     series_paint |> Map.merge(bound)
+  end
+
+  # The bindings that say a role beyond its hue (spec/11 §8.1, §8.2): a dash bound by a
+  # field reads it through the layer's color scale, and a reading the scale maps to a role
+  # draws that role's dash; a color read from data with no scale between is held to the
+  # theme's 3:1 guard, the theme's neutral in its place where it fails.
+  defp cues(bound, ctx, datum) do
+    Enum.reduce(bound, bound, fn
+      {:stroke_dasharray, _value}, acc ->
+        {:field, f} = Map.fetch!(ctx.bound, :stroke_dasharray)
+
+        case role_cue(ctx, Map.get(datum, f)) do
+          {:ok, %{dash: nil}} -> Map.delete(acc, :stroke_dasharray)
+          {:ok, %{dash: dash}} -> Map.put(acc, :stroke_dasharray, dash)
+          :none -> acc
+        end
+
+      {key, value}, acc when key in [:fill, :stroke] and value != :none ->
+        if ctx.color == nil, do: Map.put(acc, key, data_color(ctx, value)), else: acc
+
+      _other, acc ->
+        acc
+    end)
+  end
+
+  @doc """
+  The cue of the role a reading has through the layer's color scale (spec/11 §8.1):
+  `{:ok, %{glyph, dash}}` where the scale maps the reading to one of the theme's roles
+  (`Macaw.Layers.Theme.cue/1`), `:none` otherwise.
+  """
+  @spec role_cue(map(), term()) :: {:ok, %{glyph: atom(), dash: String.t() | nil}} | :none
+  def role_cue(%{color: nil}, _reading), do: :none
+  def role_cue(_ctx, nil), do: :none
+
+  def role_cue(%{color: scale}, reading) do
+    role =
+      case Scale.apply(scale, Names.category(reading)) do
+        {:color, name} when is_binary(name) -> name
+        {:color, name} when is_atom(name) -> Atom.to_string(name)
+        name when is_binary(name) -> name
+        _other -> nil
+      end
+
+    case role && Theme.cue(role) do
+      {:ok, cue} -> {:ok, cue}
+      _none -> :none
+    end
+  end
+
+  @doc """
+  A color read from data, as drawn (spec/11 §8.2): the literal where it reaches 3:1
+  against the theme's background (`Macaw.Layers.Theme.data_color/2`), else the theme's
+  neutral, in the layer's mode.
+  """
+  @spec data_color(map(), term()) :: term()
+  def data_color(ctx, value) do
+    case guard(ctx.theme, value) do
+      {:error, _reason} -> neutral(ctx)
+      _ok_or_no_color -> value
+    end
+  end
+
+  # A reading is a data color when it is a color value or a CSS color's text; anything
+  # else (a style's name, a role) is no data color and is not guarded.
+  defp guard(theme, value) do
+    color =
+      cond do
+        is_binary(value) -> Color.parse(value)
+        is_struct(value, Color) -> value
+        true -> nil
+      end
+
+    case color && Theme.data_color(theme, color) do
+      {:ok, _color} -> :ok
+      {:error, reason} -> {:error, reason}
+      nil -> :none
+    end
+  end
+
+  defp neutral(ctx) do
+    case Theme.resolve(ctx.theme, "neutral", ctx.mode) do
+      {:ok, %Color{} = color} -> Color.to_css(color)
+      {:ok, written} -> written
+      {:error, _faults} -> :none
+    end
+  end
+
+  @doc """
+  The faults of the data colors a checked layer draws over `table` in `model` (spec/11
+  §8.2): each field bound to a fill or a stroke with no color scale between, whose first
+  value under the theme's 3:1 guard is `{:data_color, field, reason}` at the layer's
+  `style`. The column is read once, each distinct value judged once.
+  """
+  @spec data_color_faults(map(), Table.t(), Model.t()) :: [{list(), term()}]
+  def data_color_faults(%{"kind" => kind} = layer, %Table{} = table, %Model{} = model) do
+    ctx = layer |> Map.get("context", %{}) |> then(&if(is_map(&1), do: &1, else: %{}))
+    theme = Map.get(ctx, :theme) || Theme.default()
+
+    if color_scale(layer, model) != nil do
+      []
+    else
+      for {key, {:field, f}} <- Style.drawn(Map.get(layer, "style", %{}), kind.parts()),
+          key in [:fill, :stroke],
+          reason = first_failing(theme, Read.field(table, f)),
+          reason != nil,
+          uniq: true,
+          do: {[:style], {:data_color, f, reason}}
+    end
+  end
+
+  def data_color_faults(_layer, _table, _model), do: []
+
+  defp first_failing(theme, values) do
+    values
+    |> Enum.reject(&is_nil/1)
+    |> Enum.uniq()
+    |> Enum.find_value(fn value ->
+      case guard(theme, value) do
+        {:error, reason} -> reason
+        _ok_or_no_color -> nil
+      end
+    end)
   end
 
   # A color read from data names its cue: the field it reads (§1.7.3).

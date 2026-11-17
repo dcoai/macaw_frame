@@ -27,6 +27,10 @@ defmodule Macaw.Frame.Transforms.Contour do
   @impl true
   def name, do: "contour"
 
+  @doc "What the frame is called when a data layer's rows are laid out by this step (spec/11 §2.2)."
+  @spec phrase() :: String.t()
+  def phrase, do: "contour plot"
+
   @impl true
   def options do
     [

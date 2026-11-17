@@ -60,7 +60,8 @@ defmodule Macaw.Frame.Layers.Needle do
   def bend?, do: false
 
   @impl true
-  def summary(layer, table, model), do: Summary.of(layer, table, model, "gauge", "x", ["x"])
+  def summary(layer, table, model),
+    do: Summary.of(layer, table, model, "gauge", "x", ["x"], where: [])
 
   @impl true
   def draw(%{} = layer, %Macaw.Data.Table{} = table, model) do

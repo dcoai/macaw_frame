@@ -65,7 +65,7 @@ defmodule Macaw.Frame.Layers.Rose do
 
   @impl true
   def summary(layer, table, model),
-    do: Summary.of(layer, table, model, "rose chart", "value", ["angle"])
+    do: Summary.of(layer, table, model, "rose chart", "value", ["angle"], where: "angle")
 
   @impl true
   def draw(%{} = layer, %Macaw.Data.Table{} = table, %Model{} = model) do

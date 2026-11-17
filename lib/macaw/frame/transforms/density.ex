@@ -22,6 +22,10 @@ defmodule Macaw.Frame.Transforms.Density do
   @impl true
   def name, do: "density"
 
+  @doc "What the frame is called when a data layer's rows are laid out by this step (spec/11 §2.2)."
+  @spec phrase() :: String.t()
+  def phrase, do: "density contour plot"
+
   @impl true
   def options do
     [

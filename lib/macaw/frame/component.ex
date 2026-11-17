@@ -21,7 +21,9 @@ defmodule Macaw.Frame.Component do
   `Macaw.Frame.Budget`), `order/2`, `reducer/3` and `reducer/4` (spec/05 §3,
   `Macaw.Frame.Requests`),
   the contained value's transitions `init/2`, `init/3`, `delivery/3`, `size/2`, `bound/3`,
-  `tick_interval/1` and `tick/2` (§3, `Macaw.Frame.Value`), and `render/2` (§3.7, §4).
+  `tick_interval/1` and `tick/2` (§3, `Macaw.Frame.Value`), `request/2` (the keyboard's
+  `"arm"`, `"disarm"` and `"key"`, spec/11 §5.6, `Macaw.Frame.Keyboard`), and `render/2`
+  (§3.7, §4).
   `__registry__/0` answers its registry.
 
   `Macaw.Frame` is the one built with no package beside macaw_frame's own.
@@ -129,6 +131,12 @@ defmodule Macaw.Frame.Component do
 
       @impl Macaw.Component
       def tick(value, ms), do: Macaw.Frame.Value.tick(value, ms)
+
+      @impl Macaw.Component
+      def request(%Macaw.Frame.Value{} = value, request),
+        do: Macaw.Frame.Value.request(value, request)
+
+      def request(value, _request), do: {%{"error" => "no_value"}, value}
 
       @impl Macaw.Component
       def render(_kind, assigns), do: Macaw.Frame.Render.render(assigns, __MODULE__)

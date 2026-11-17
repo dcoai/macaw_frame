@@ -17,6 +17,10 @@ defmodule Macaw.Frame.Transforms.Voronoi do
   @impl true
   def name, do: "voronoi"
 
+  @doc "What the frame is called when a data layer's rows are laid out by this step (spec/11 §2.2)."
+  @spec phrase() :: String.t()
+  def phrase, do: "Voronoi diagram"
+
   @impl true
   def options do
     [

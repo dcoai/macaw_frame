@@ -272,6 +272,7 @@ defmodule Macaw.Frame.SurfaceTest do
                bound: 3,
                tick_interval: 1,
                tick: 2,
+               request: 2,
                render: 2
              )
   end

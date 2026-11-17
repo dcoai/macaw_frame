@@ -498,7 +498,8 @@ defmodule Macaw.Frame.LayerTest do
     }
 
     rows = [
-      %{"a" => 0, "b" => 5, "c" => "#f8f8f8", "name" => "pale"},
+      # Pale, and still at 3:1 on the background, so drawn as given (spec/11 §8.2).
+      %{"a" => 0, "b" => 5, "c" => "#8a8a8a", "name" => "pale"},
       %{"a" => 5, "b" => 10, "c" => "#101010", "name" => "dark"}
     ]
 
@@ -519,7 +520,9 @@ defmodule Macaw.Frame.LayerTest do
 
     [_elements, %{children: [pale, dark]}] = group.children
     assert {pale.content, dark.content} == {"pale", "dark"}
-    assert pale.style.fill =~ "var(--mw-text"
+    # Dark ink on the pale element: the theme's text, or black where the text color does
+    # not reach its contrast on a pale that keeps 3:1 on the background.
+    assert pale.style.fill =~ "var(--mw-text" or pale.style.fill == "#000000"
     assert dark.style.fill =~ "var(--mw-background"
     refute Map.has_key?(pale.style, :stroke_width)
 

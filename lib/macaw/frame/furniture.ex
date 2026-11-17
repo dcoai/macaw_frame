@@ -201,9 +201,12 @@ defmodule Macaw.Frame.Furniture do
   # Without a measure of its own, an axis reads its bound field's `unit` and `quantity`
   # from the slot's schema (spec/02 §4.4): the field a layer of the frame reads through
   # the axis's scale, named by the cell's binding of the layer's slot (`:bindings`).
-  defp measured(_model, %{measure: %{}} = node, _opts), do: node
+  @doc false
+  # An axis node with the measure it is drawn in: its own, else its bound field's.
+  @spec measured(Model.t(), map(), keyword()) :: map()
+  def measured(_model, %{measure: %{}} = node, _opts), do: node
 
-  defp measured(model, node, opts) do
+  def measured(model, node, opts) do
     schemas = Keyword.get(opts, :schemas) || %{}
     bindings = Keyword.get(opts, :bindings) || %{}
     scale = node |> Map.get(:scale) |> Names.name()

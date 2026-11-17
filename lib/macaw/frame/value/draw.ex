@@ -11,7 +11,8 @@ defmodule Macaw.Frame.Value.Draw do
   alias Macaw.Data.Table
   alias Macaw.Draw.IR.{Element, Transform}
   alias Macaw.Draw.Render
-  alias Macaw.Frame.{Clip, Columns, Events, Furniture, Layer, Pipeline, Selection, Slots}
+  alias Macaw.Frame.{Clip, Columns, Events, Furniture, Keyboard, Layer, Pipeline, Placements}
+  alias Macaw.Frame.{Selection, Slots, Summary}
   alias Macaw.Frame.Document.Compile
   alias Macaw.Frame.Coordinates.{Facet, Model}
   alias Macaw.Frame.Layer.{Budget, Read}
@@ -58,7 +59,8 @@ defmodule Macaw.Frame.Value.Draw do
               {value.drawing, for({path, reason} <- found, do: {[:drawing | path], reason})}
           end
 
-        all = faults ++ more ++ unrendered
+        warned = for %{warnings: found} <- layers, fault <- found, do: fault
+        all = faults ++ more ++ unrendered ++ warned
 
         # A step refusing its input is a fault the value holds, drawn invalid over the
         # drawing it held (spec/05 §5.2): the held drawing and token stay; with none held
@@ -68,7 +70,7 @@ defmodule Macaw.Frame.Value.Draw do
             do: {value.drawing, value.token},
             else: {drawing, token(value, pipeline.prepared)}
 
-        %{
+        drawn = %{
           value
           | drawing: drawing,
             token: token,
@@ -77,9 +79,23 @@ defmodule Macaw.Frame.Value.Draw do
             faults: kept ++ for({path, reason} <- all, do: {["design" | path], reason})
         }
 
+        drawn |> summarized(value.drawing) |> then(&Keyboard.follow(value, &1))
+
       {:error, faults} ->
         %{value | faults: kept ++ for({path, reason} <- faults, do: {["design" | path], reason})}
     end
+  end
+
+  # The drawing's summary and what it reads (spec/11 §2.1): derived once per realization
+  # that draws anew, so a render, a hover and a move read it and never derive it.
+  defp summarized(%Value{drawing: drawing} = value, held) when drawing == held, do: value
+  defp summarized(%Value{drawing: nil} = value, _held), do: value
+
+  defp summarized(%Value{drawing: drawing} = value, _held) do
+    entries = Macaw.Frame.Summary.Layers.entries(value)
+    read = %{value | drawing: Map.put(drawing, :entries, entries)}
+    summary = Summary.derive(read)
+    %{read | drawing: Map.put(read.drawing, :summary, summary)}
   end
 
   # Each delivered layer's steps run, in its frame's context, then drawn.
@@ -204,6 +220,7 @@ defmodule Macaw.Frame.Value.Draw do
     with {:ok, checked} <- Layer.checked(layer.node, opts),
          checked = checked |> Map.put("frame", layer.frame) |> proxied(value, layer),
          {table, capped?} = Budget.capped(checked, table),
+         checked = placed(checked, table, model),
          {:ok, group} <- group(layer, checked, table, model, picked(value, layer)) do
       {:ok,
        %{
@@ -216,7 +233,12 @@ defmodule Macaw.Frame.Value.Draw do
          group: group,
          order: layer.module.order(),
          capped: capped?,
-         selected: Selection.column(table, value.selection)
+         selected: Selection.column(table, value.selection),
+         warnings:
+           for(
+             {path, reason} <- Layer.Draw.data_color_faults(checked, table, model),
+             do: {at(layer, path), reason}
+           )
        }}
     else
       {:error, faults} -> {:error, for({path, reason} <- faults, do: {at(layer, path), reason})}
@@ -227,6 +249,16 @@ defmodule Macaw.Frame.Value.Draw do
   # (spec/09 §7.5, spec/10): `Macaw.Component.Proxy.path/3` under the Frame's name and the
   # route as the Frame declares it, so the page, a standalone SVG and a print all keep the
   # proxy path, never the provider's URL or an inlined image.
+  # A layer of a cartesian frame placed once, as it is drawn (spec/11 §5.5): its kind
+  # draws from the placement, and its summary and the keyboard read it
+  # (`Macaw.Frame.Placements`). A facet places per panel, and another model bends or
+  # projects, so neither is placed here.
+  defp placed(checked, table, %Model{name: :cartesian, module: module} = model)
+       when module != Facet,
+       do: Placements.place(checked, table, model)
+
+  defp placed(checked, _table, _model), do: checked
+
   defp proxied(checked, %Value{compiled: compiled, component: component}, layer) do
     routes = Keyword.get(compiled.declarations || [], :proxy_routes, [])
 

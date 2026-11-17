@@ -18,6 +18,10 @@ defmodule Macaw.Frame.Transforms.Pack do
   @impl true
   def name, do: "pack"
 
+  @doc "What the frame is called when a data layer's rows are laid out by this step (spec/11 §2.2)."
+  @spec phrase() :: String.t()
+  def phrase, do: "circle packing"
+
   @impl true
   def options, do: Hierarchies.options(:pack)
 

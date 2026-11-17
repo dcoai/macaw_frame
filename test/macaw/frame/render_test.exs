@@ -103,8 +103,11 @@ defmodule Macaw.Frame.RenderTest do
 
       socketless = render(value, fixture, mode: :socketless)
       assert socketless =~ ~s(data-mw-token="#{value.token}")
-      assert [drawing] = all(socketless, ".mw-frame-drawing[tabindex='0']")
+      # The hook elements are there; the keyboard needs a socket, so socketless writes no
+      # tab stop (spec/11 §1, spec/10 §7: FrameKeyboard is not rendered outside live).
+      assert [drawing] = all(socketless, ".mw-frame-drawing")
       assert attr(drawing, "id") == "f1-drawing"
+      refute socketless =~ "tabindex"
       assert all(socketless, "[data-mw-instance='f1']") != []
       # Without arrays: no hit index, no crosshair arrays and no keyboard points.
       refute socketless =~ "data-mw-items" or socketless =~ "data-mw-crosshair" or

@@ -13,8 +13,10 @@ defmodule Macaw.Frame.Layers.Symbol do
   Parts: `fill`, `stroke`, `marker`. Paint: `fill`. One path per row through
   `Macaw.Draw.Shape.Symbol` in the style's marker `shape` (`circle` by default) and `size`
   (`64`), or `value`, translated to the row's position. `value` is an area in square
-  pixels, read through the frame's `size` scale when it declares one. In polar it keeps its
-  glyph at the bent point. A dense opaque cartesian layer leaves out covered points; a
+  pixels, read through the frame's `size` scale when it declares one. A marker `shape`
+  bound to a field reads it per row through the layer's color scale: a reading the scale
+  maps to a role draws that role's glyph (spec/11 §8.1), any other the symbol type it
+  names, else a circle. In polar it keeps its glyph at the bent point. A dense opaque cartesian layer leaves out covered points; a
   point at or after the delivery's claim draws provisional. Budget: `w`. Summary: "scatter
   plot", "bubble chart" with `value`.
   """
@@ -71,13 +73,15 @@ defmodule Macaw.Frame.Layers.Symbol do
     read = Read.pixels(layer, table, model)
     {glyph, size} = marker(ctx.static)
     mask = Points.mask(layer, table, model)
-    shape = with {:ok, s} <- Shape.type(Shape.new(), glyph), do: s, else: (_ -> Shape.new())
+    glyphs = glyphs(ctx, glyph, table)
+    shapes = Map.new(Enum.uniq([glyph(glyph) | Map.values(glyphs)]), &{&1, shape(&1)})
 
     children =
       read
       |> Read.zip(["x", "y", "value", "series"], ["x", "y"])
       |> Points.kept(ctx, layer, model, fn {_i, _x, _y, v, s} -> {v || size, s} end)
       |> Enum.map(fn {i, x, y, value, s} ->
+        shape = Map.fetch!(shapes, Map.get(glyphs, i, glyph(glyph)))
         sized = Shape.size(shape, value || size)
         path = Shape.generate_path(sized, nil)
         element = Element.path(path) |> Element.set_transform(Transform.translate(x, y))
@@ -88,6 +92,38 @@ defmodule Macaw.Frame.Layers.Symbol do
   end
 
   def draw(_layer, _table, _model), do: {:error, [{[], {:type, :layer}}]}
+
+  defp shape(glyph) do
+    case Shape.type(Shape.new(), glyph) do
+      {:ok, shape} -> shape
+      _refused -> Shape.new()
+    end
+  end
+
+  defp glyph(glyph) when is_atom(glyph) and glyph != nil, do: glyph
+  defp glyph(_bound), do: :circle
+
+  # A shape bound to a field, each row's glyph by index (spec/11 §8.1): the glyph of the
+  # role its reading has through the color scale, else the symbol type it names, else a
+  # circle.
+  defp glyphs(ctx, {:field, f}, table) do
+    types = Map.new(Macaw.Frame.Document.Schema.Design.symbol_types(), &{Atom.to_string(&1), &1})
+
+    table
+    |> Read.field(f)
+    |> Enum.with_index()
+    |> Map.new(fn {reading, i} ->
+      glyph =
+        case Draw.role_cue(ctx, reading) do
+          {:ok, %{glyph: glyph}} -> glyph
+          :none -> Map.get(types, to_string(reading || ""), :circle)
+        end
+
+      {i, glyph}
+    end)
+  end
+
+  defp glyphs(_ctx, _glyph, _table), do: %{}
 
   # The style's marker: its shape and its area.
   defp marker(static) do

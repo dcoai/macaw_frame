@@ -36,6 +36,10 @@ defmodule Macaw.Frame.Transforms.Force do
   @impl true
   def name, do: "force"
 
+  @doc "What the frame is called when a data layer's rows are laid out by this step (spec/11 §2.2)."
+  @spec phrase() :: String.t()
+  def phrase, do: "network graph"
+
   @impl true
   def options do
     Graphs.options(1) ++

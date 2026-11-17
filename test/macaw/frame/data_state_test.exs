@@ -471,8 +471,10 @@ defmodule Macaw.Frame.DataStateTest do
     do: components_contract_fallbacks()
 
   # In macaw_component 0.12's light (Macaw.Frame.Contract): its additions are taken, the
-  # core's run on their fallbacks. Keyboard reach is macaw_frame#60's (spec/11 §5): what is
-  # held here is that every point the keyboard reaches is written into the drawing.
+  # core's run on their fallbacks. The request transition has landed, so the keyboard
+  # reaches every point through its `key` requests, answered by the value (spec/11 §5.6),
+  # in place of arrays written into every drawing; each point's identity is written into
+  # the drawing for its click.
   defp components_contract_fallbacks do
     assert Conformance.check(Macaw.Frame, fixtures: Fixtures.frame()) == []
 
@@ -482,6 +484,22 @@ defmodule Macaw.Frame.DataStateTest do
     {:ok, rows} = Delivery.rows(scatter.deliveries["points"])
     assert length(items) == length(rows)
     assert Enum.all?(items, &(&1.identity != nil and &1.value != []))
+
+    # The keyboard reaches every point: armed, a "next" at a time from none, each answer
+    # one point, the last at the end, every drawn item's key among them.
+    {%{"points" => n}, armed} = Macaw.Frame.request(value(scatter), {"arm", nil})
+    assert n == length(rows)
+
+    {reached, _value} =
+      Enum.map_reduce(1..n, {nil, armed}, fn seq, {from, value} ->
+        payload = %{"from" => from, "moves" => ["next"], "seq" => seq}
+        {%{"at" => at, "point" => point}, value} = Macaw.Frame.request(value, {"key", payload})
+        {point, {at, value}}
+      end)
+
+    assert reached |> Enum.map(&{&1["series"], &1["index"]}) |> Enum.uniq() |> length() == n
+    keys = for %{"key" => %{"item" => item}} <- reached, do: item
+    assert Enum.sort(keys) == items |> Enum.map(& &1.item) |> Enum.sort()
 
     # A geographic fixture that pans and a brush over a number x declare no window write.
     geographic = fixture("geographic")

@@ -142,10 +142,11 @@ defmodule Macaw.Frame.DataDeliveriesTest do
     assert delivered.slots["s"].table === table
     assert Enum.all?(calls, fn {_mfa, n} -> n == 0 end), inspect(calls)
 
-    # Measured 2026-11-17: 1,368 reductions a row for the three layers' tick over
-    # 100,000 rows; pinned 10 % above.
+    # Measured 2026-11-17: 1,554 reductions a row for the three layers' tick over
+    # 100,000 rows, the text summary each realization derives from the layers'
+    # contributions included (spec/11 §2.1, 189 a row; 1,368 before it); pinned 10 % above.
     {work, _value} = Work.reductions(fn -> Value.delivery(value, "s", delivery) end)
-    assert work / @rows <= 1_505, "#{work / @rows} reductions a row"
+    assert work / @rows <= 1_710, "#{work / @rows} reductions a row"
 
     # Rows that do not pack: a fault at the slot, the drawing kept.
     bad = %Delivery{rows: [1, 2, 3], served: delivery.served}

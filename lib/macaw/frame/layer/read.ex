@@ -51,10 +51,24 @@ defmodule Macaw.Frame.Layer.Read do
   @doc """
   Every channel of a checked layer read over `table` in `model` (§1.3): the pixel columns
   of the channels its kind maps, the raw columns of those read unmapped. A layer reading
-  `{:scale, :boundary}` reads its table's first row only.
+  `{:scale, :boundary}` reads its table's first row only. A layer the realization placed
+  over this same table (`Macaw.Frame.Placements`, spec/11 §5.5) answers that placement,
+  read rather than placed again.
   """
   @spec pixels(map(), Table.t(), Model.t()) :: t()
-  def pixels(%{"kind" => module} = layer, %Table{} = table, %Model{} = model) do
+  def pixels(%{"kind" => _module} = layer, %Table{} = table, %Model{} = model) do
+    case Map.get(layer, "context") do
+      %{placed: {^table, %__MODULE__{} = read}} -> read
+      _none -> place_layer(layer, table, model)
+    end
+  end
+
+  def pixels(_layer, _table, _model), do: %__MODULE__{}
+
+  @doc false
+  # The placement itself: every channel read over the table, as `pixels/3` answers it.
+  @spec place_layer(map(), Table.t(), Model.t()) :: t()
+  def place_layer(%{"kind" => module} = layer, %Table{} = table, %Model{} = model) do
     table = if boundary?(layer), do: Table.slice(table, 0, min(1, Table.size(table))), else: table
     count = Table.size(table)
     declared = Map.new(module.channels(), &{&1.name, &1})
@@ -77,7 +91,7 @@ defmodule Macaw.Frame.Layer.Read do
     %__MODULE__{count: count, columns: columns, raw: raw}
   end
 
-  def pixels(_layer, _table, _model), do: %__MODULE__{}
+  def place_layer(_layer, _table, _model), do: %__MODULE__{}
 
   @doc """
   One channel's pixel column over `table` (§1.3): its reading mapped through `scale` (a

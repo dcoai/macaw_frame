@@ -12,13 +12,26 @@ defmodule Macaw.Frame.Layer.Summary do
     * `extremes` - per series, the label of what is measured and the rows holding the
       least and the greatest reading, by declared identity where there is one;
     * `reach` - the items keyboard reach visits for this layer, in order: per series, its
-      rows by `x`, every row, unsampled.
+      rows by `x`, every row, unsampled;
+    * `value` - the channel whose reading the extremes and the keyboard's readouts are of
+      (`"y"` for a line, `"median"` for a percentile band), `nil` for a kind that draws no
+      number;
+    * `where` - the channel, or the channels, whose readings say where a row is (`"x"`
+      for a line, `["x0", "y0"]` for a heatmap's cells), `[]` where a row is said by its
+      name alone (spec/11 §2.3, §5.1).
 
   `extremes/4` computes the extremes from a pixel column and a value column with one pass
   over each, never per row through the table.
   """
 
-  defstruct kind: nil, auxiliary: false, series: [], count: 0, extremes: [], reach: []
+  defstruct kind: nil,
+            auxiliary: false,
+            series: [],
+            count: 0,
+            extremes: [],
+            reach: [],
+            value: nil,
+            where: []
 
   @type extreme :: %{
           series: term(),
@@ -33,15 +46,18 @@ defmodule Macaw.Frame.Layer.Summary do
           series: [term()],
           count: non_neg_integer(),
           extremes: [extreme()],
-          reach: [non_neg_integer()]
+          reach: [non_neg_integer()],
+          value: String.t() | nil,
+          where: String.t() | [String.t()]
         }
 
   @doc """
   A kind's contribution over its table (§1.11): `word` its chart word (or `nil`), its
   placed rows those whose `required` channels are all placed, its series by declared names,
   its extremes over the `value` channel's field per series, its reach per series by `x`.
-  Options: `auxiliary: true` for a kind that annotates; `count: :elements` to count
-  differently is the kind's own.
+  Options: `auxiliary: true` for a kind that annotates; `where:` the channel or channels
+  that say where a row is (`"x"` by default, `[]` for a kind with no `value`); `count:
+  :elements` to count differently is the kind's own.
   """
   @spec of(
           map(),
@@ -96,7 +112,9 @@ defmodule Macaw.Frame.Layer.Summary do
       series: Enum.map(series, &declared(&1, layer)) |> Enum.reject(&is_nil/1),
       count: length(placed),
       extremes: extremes(values, series_column, series, label),
-      reach: if(Keyword.get(opts, :auxiliary, false), do: [], else: reach)
+      reach: if(Keyword.get(opts, :auxiliary, false), do: [], else: reach),
+      value: value,
+      where: Keyword.get(opts, :where, if(value, do: "x", else: []))
     }
   end
 

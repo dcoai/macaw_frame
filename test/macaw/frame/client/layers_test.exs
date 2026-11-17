@@ -25,7 +25,8 @@ defmodule Macaw.Frame.Client.LayersTest do
       # The root holds the scene as the SVG renderer writes it, byte for byte: the
       # segments' texts joined are that output (spec/10 §6), and it is written once, when
       # the value draws, never cut or written again by the render.
-      [_, inner] = Regex.run(~r/<svg[^>]*>(.*)<\/svg>/s, html)
+      # The root's own description comes first (spec/11 §3), then the scene.
+      [_, inner] = Regex.run(~r/<svg[^>]*><desc id="f1-desc">[^<]*<\/desc>(.*)<\/svg>/s, html)
       {:ok, written} = Macaw.Draw.Render.to_string(value.drawing.scene, :svg, [])
       assert inner == IO.iodata_to_binary(written)
     end

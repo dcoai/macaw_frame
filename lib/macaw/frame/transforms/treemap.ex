@@ -18,6 +18,10 @@ defmodule Macaw.Frame.Transforms.Treemap do
   @impl true
   def name, do: "treemap"
 
+  @doc "What the frame is called when a data layer's rows are laid out by this step (spec/11 §2.2)."
+  @spec phrase() :: String.t()
+  def phrase, do: "treemap"
+
   @impl true
   def options, do: Hierarchies.options(:treemap)
 

@@ -99,7 +99,7 @@ defmodule Macaw.Frame.Layers.Arc do
       end
 
     required = if Map.has_key?(channels, "value"), do: ["value"], else: ["start", "end"]
-    Summary.of(layer, table, model, word, "value", required)
+    Summary.of(layer, table, model, word, "value", required, where: [])
   end
 
   defp partition?(layer) do
