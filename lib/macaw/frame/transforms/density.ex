@@ -1,6 +1,6 @@
 defmodule Macaw.Frame.Transforms.Density do
   @moduledoc """
-  The `density` step (spec/04 §7.2): a two-dimensional kernel density estimate of the
+  The `density_2d` step (spec/04 §7.2, spec/05 §5.3): a two-dimensional kernel density estimate of the
   pixel points `fields: [x, y]` over the plot (or `size`), contoured, by
   `Macaw.Draw.Contour.Density` (`needs: [:frame]`). `field` weights each point (`1`
   without, and for a `nil` reading); `bandwidth` (`20`) is the kernel's standard deviation
@@ -9,7 +9,8 @@ defmodule Macaw.Frame.Transforms.Density do
   per ring of every threshold, its `value` and closed `path`.
 
   This is spatial work, where points land on the plot. The density of values along one
-  axis (a violin, a ridgeline) is `macaw_data`'s, not this.
+  axis (a violin, a ridgeline) is `macaw_data`'s `density`, not this: the two names never
+  collide in one registry (#56).
   """
   @behaviour Macaw.Data.Transform
 
@@ -20,7 +21,7 @@ defmodule Macaw.Frame.Transforms.Density do
   @keys %{size: "size", cell_size: "cell", bandwidth: "bandwidth", thresholds: "thresholds"}
 
   @impl true
-  def name, do: "density"
+  def name, do: "density_2d"
 
   @doc "What the frame is called when a data layer's rows are laid out by this step (spec/11 §2.2)."
   @spec phrase() :: String.t()

@@ -111,7 +111,7 @@ defmodule Macaw.Frame.TransformsTest do
       graphs ++
       pixels ++
       [
-        {%{"op" => "density", "fields" => ["x", "y"], "field" => "w", "thresholds" => 3},
+        {%{"op" => "density_2d", "fields" => ["x", "y"], "field" => "w", "thresholds" => 3},
          points(), @context},
         {%{"op" => "contour", "field" => "v", "size" => [7, 7], "thresholds" => [6, 8]}, grid(),
          @context},
@@ -151,7 +151,8 @@ defmodule Macaw.Frame.TransformsTest do
       "sankey" => {Transforms.Sankey, [:frame]},
       "force" => {Transforms.Force, [:frame]},
       "contour" => {Transforms.Contour, [:frame]},
-      "density" => {Transforms.Density, [:frame]},
+      # visualize's `density`, named `density_2d` (#56).
+      "density_2d" => {Transforms.Density, [:frame]},
       "hexbin" => {Transforms.Hexbin, [:frame]},
       "delaunay" => {Transforms.Delaunay, [:frame]},
       "voronoi" => {Transforms.Voronoi, [:frame]},
@@ -193,7 +194,7 @@ defmodule Macaw.Frame.TransformsTest do
   defp minimal(op) when op in ~w(chord sankey force),
     do: %{"op" => op, "fields" => ["s", "t"], "field" => "v"}
 
-  defp minimal(op) when op in ~w(delaunay voronoi hexbin density),
+  defp minimal(op) when op in ~w(delaunay voronoi hexbin density_2d),
     do: %{"op" => op, "fields" => ["x", "y"]}
 
   defp minimal("contour"), do: %{"op" => "contour", "field" => "v", "size" => [3, 3]}
@@ -482,16 +483,54 @@ defmodule Macaw.Frame.TransformsTest do
 
   test "density contours the weighted points over the plot" do
     light =
-      rows([%{"op" => "density", "fields" => ["x", "y"], "thresholds" => [1.0e-5]}], points())
+      rows([%{"op" => "density_2d", "fields" => ["x", "y"], "thresholds" => [1.0e-5]}], points())
 
     heavy =
       rows(
-        [%{"op" => "density", "fields" => ["x", "y"], "field" => "w", "thresholds" => [1.0e-5]}],
+        [
+          %{
+            "op" => "density_2d",
+            "fields" => ["x", "y"],
+            "field" => "w",
+            "thresholds" => [1.0e-5]
+          }
+        ],
         points()
       )
 
     assert light != [] and heavy != []
     assert Enum.all?(light, &(&1["value"] == 1.0e-5))
+  end
+
+  # data-spatial-names
+  @tag verifies: ["spec/05-data-and-state.md#data-spatial-names"]
+  test "no spatial step of the frame's package is named as an operation or an aggregate of macaw_data's own registry; the two-dimensional density is density_2d and draws the same rings" do
+    data = Operations.registry()
+    taken = MapSet.new(Operations.transforms(data) ++ Operations.aggregates(data))
+
+    for module <- Transforms.all() do
+      refute MapSet.member?(taken, module.name()),
+             "#{inspect(module)}'s step #{inspect(module.name())} is a macaw_data operation's name"
+    end
+
+    assert Operations.transform(registry(), "density_2d") == {:ok, Transforms.Density}
+
+    # The rings are the estimator's own over the plot, unchanged by the name.
+    rings =
+      rows([%{"op" => "density_2d", "fields" => ["x", "y"], "thresholds" => [1.0e-5]}], points())
+
+    {:ok, estimate} = Macaw.Draw.Contour.Density.new(size: {200, 100}, thresholds: [1.0e-5])
+    kept = for %{"x" => x, "y" => y} <- points(), is_integer(x), do: {x, y}
+    xs = Enum.map(kept, &elem(&1, 0))
+    ys = Enum.map(kept, &elem(&1, 1))
+
+    expected =
+      Macaw.Draw.Contour.Density.columns(
+        Macaw.Draw.Contour.Density.compute(estimate, xs, ys, nil)
+      )
+
+    assert Enum.map(rings, & &1["path"]) == expected["path"]
+    assert Enum.map(rings, & &1["value"]) == expected["value"]
   end
 
   test "a projection step without a projection in its context answers its need, never raises" do

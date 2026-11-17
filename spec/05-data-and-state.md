@@ -254,7 +254,7 @@ a line over readings a minute apart with continuity 90 seconds breaks exactly wh
 | aggregates and statistics (`Visualize.Data`'s quantile, median, mean, extent, slope, delta …) | data work | `macaw_data`'s statistics through `aggregate` (macaw_data spec/04 §5, §6.3) |
 | `tree`, `cluster`, `pack`, `partition`, `treemap`, `chord`, `sankey`, `force` | spatial: positions in the plot | the frame's drawing transforms (§5.3) |
 | `projection` | spatial: positions from a projection | the frame's drawing transforms |
-| `delaunay`, `voronoi`, `contour`, `density`, `hexbin` | spatial: in plot coordinates or projected positions | the frame's drawing transforms |
+| `delaunay`, `voronoi`, `contour`, `density` (as `density_2d`), `hexbin` | spatial: in plot coordinates or projected positions | the frame's drawing transforms |
 | a stacked layer's stacking | spatial: baselines in the frame's value coordinates, ordered by the layers composed | the layer kind, through `Macaw.Data.Stack` (§5.3) |
 | the second cut's statistics (`first`, `last`, `box`, `density` for violins and ridgelines, `cumulative`, `time_parts`) | data work | `macaw_data` operations (macaw_data#309) |
 
@@ -289,14 +289,19 @@ a pipeline's nodes are checked once at init and a delivery runs none of the chec
 | `force` | `[:frame]`, with `prepare/3` | a links slot and nodes; one simulation per graph shared by every layer reading it, warm across transitions (01 §3.6) |
 | `projection` | `[:projection]` | a `:point` role |
 | `delaunay`, `voronoi`, `hexbin` | `[:frame]` | positions in plot coordinates |
-| `contour`, `density` | `[:frame]` | positions in plot coordinates, a 2-D estimate on the plot's grid |
+| `contour`, `density_2d` | `[:frame]` | positions in plot coordinates, a 2-D estimate on the plot's grid |
 
 - **Pixel binning is spatial:** a hexbin's cells are in pixels, and a continuous layer's drawn reduction to its pixel columns (04) reads the scale, so neither is a data step.
 - **Stacking is spatial** (macaw#334 §7): a stacked area or bar stacks its series in the frame's `y` coordinates, in the order and with the offset its layers declare, through `Macaw.Data.Stack`, the one stacking routine of the family (`Macaw.Data.Stack.generate/2`, ported from `Visualize.Shape.Stack`, macaw_data spec/04 §4.8). The layer calls it at draw over its packed columns; it never writes its own. A `stack` step written in a pipeline is still `macaw_data`'s operation and answers the same.
+- **A spatial step's name is never a data operation's** (#56). Both kinds resolve by name in one registry, so the frame's two-dimensional density over pixels is `density_2d`, and `density` stays `macaw_data`'s estimate along one field, the violins' and ridgelines'.
 - **A spatial step's output is a table** (`outputs/2` its columns: a layout's `x`, `y`, `x0`, `y1`, a path), so a data step may follow it and the layer reads it as columns.
 
 ```test:data-spatial-rule
 each spatial member declares its need, is refused without it, and lays out its fixture as the Macaw.Draw layout it calls; a stacked area's baselines equal Macaw.Data.Stack.generate/2's over the same series under every order and offset; two layers over one force graph read one simulation
+```
+
+```test:data-spatial-names
+no spatial step of the frame's package is named as an operation or an aggregate of macaw_data's own registry; the two-dimensional density is density_2d and draws the same rings
 ```
 
 ### 5.4 The per-chunk cache {#data-cache}

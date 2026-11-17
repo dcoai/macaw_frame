@@ -88,7 +88,7 @@ defmodule Macaw.Frame.DataOperationsTest do
     # Every spatial step is a registered transform declaring its need; from a derived
     # source's function, which has no frame, naming one is refused at its line.
     for op <-
-          ~w(tree cluster pack partition treemap chord sankey force contour density hexbin delaunay voronoi projection) do
+          ~w(tree cluster pack partition treemap chord sankey force contour density_2d hexbin delaunay voronoi projection) do
       {:ok, module} = Operations.transform(registry, op)
       assert module in Macaw.Frame.Package.__members__()
       assert [need] = module.needs()

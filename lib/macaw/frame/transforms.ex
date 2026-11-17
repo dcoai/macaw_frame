@@ -9,7 +9,7 @@ defmodule Macaw.Frame.Transforms do
   |---|---|---|
   | `tree`, `cluster`, `pack`, `partition`, `treemap` | `Tree`, `Cluster`, `Pack`, `Partition`, `Treemap` | `[:frame]` |
   | `chord`, `sankey`, `force` | `Chord`, `Sankey`, `Force` (with `prepare/3`) | `[:frame]` |
-  | `contour`, `density`, `hexbin`, `delaunay`, `voronoi` | `Contour`, `Density`, `Hexbin`, `Delaunay`, `Voronoi` | `[:frame]` |
+  | `contour`, `density_2d`, `hexbin`, `delaunay`, `voronoi` | `Contour`, `Density`, `Hexbin`, `Delaunay`, `Voronoi` | `[:frame]` |
   | `projection` | `Projection` | `[:projection]` |
 
   Every step reads and answers a `Macaw.Data.Table`; its options are declared `Option`s;
