@@ -134,6 +134,7 @@ defmodule Macaw.Frame.Document.Schema.Design do
       spec(:requires, {:map, {:list, {:enum, Macaw.Frame.Fact.keys()}}}, :binding, default: %{}),
       spec(:optional, {:list, :name}, :binding, default: []),
       spec(:many, {:list, :name}, :binding, default: []),
+      spec(:rows, {:list, :term}, :content),
       spec(:doc, :string, :content)
     ]
   end

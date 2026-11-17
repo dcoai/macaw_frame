@@ -515,5 +515,6 @@ defmodule Macaw.Frame.Test.LayerFixtures do
   end
 
   # The second cut's kinds (spec/04 §5.1, §5.3) keep their fixtures beside these.
+  def of(name) when name in ~w(node edge lane grid), do: Macaw.Frame.Test.DiagramFixtures.of(name)
   def of(name), do: Macaw.Frame.Test.SecondCutFixtures.of(name)
 end

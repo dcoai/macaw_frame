@@ -40,9 +40,12 @@ defmodule Macaw.Draw.UtilitiesTest do
 
     # The one estimate: no other module under lib/ multiplies a length by 0.6 em per
     # character. The legend, the label fit and the raster target are built on this module
-    # (macaw_frame#7, step 2); they arrive with it.
+    # (macaw_frame#7, step 2); they arrive with it. A line multiplying a length, or a font
+    # size by 0.6, is an estimate; a text form's column, counted in grapheme clusters
+    # (spec/02 §11.3), and a diagram's line height are none.
     for file <- Path.wildcard("lib/**/*.ex"), file != "lib/macaw/draw/text.ex" do
-      refute File.read!(file) =~ ~r/String\.length\(|font_size \*|\* font_size/,
+      refute File.read!(file) =~
+               ~r/^.*(String\.length\(.*\*|\*.*String\.length\(|font_size \* 0\.6|0\.6 \* font_size).*$/m,
              "#{file} estimates a width"
     end
   end

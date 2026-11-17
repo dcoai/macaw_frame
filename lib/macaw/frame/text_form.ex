@@ -14,8 +14,8 @@ defmodule Macaw.Frame.TextForm do
   form named by its first word, the kernel's `bytes` limit first, `parse/2`, then
   `Macaw.Frame.Document.check/2` of the fragment, every fault re-rooted at its position as
   `{[:text, line, column], {:at, path, reason}}`. **Never a raise, never an atom.** The
-  first cut registers no form: the forms come with the second cut's diagram kinds
-  (proposal #14).
+  second cut's diagram forms are `Macaw.Frame.TextForms`' (flowchart, sequence, state,
+  class, ER, Gantt and timeline); a host lists the ones it reads.
 
       iex> Macaw.Frame.TextForm.registry([])
       {:ok, %{}}

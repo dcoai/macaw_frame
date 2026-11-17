@@ -91,7 +91,11 @@ defmodule Macaw.Frame.LayerKit do
     "interval" => :row,
     "segment" => :row,
     "polyline" => :row,
-    "flow" => :row
+    "flow" => :row,
+    "node" => :row,
+    "edge" => :row,
+    "lane" => :row,
+    "grid" => :row
   }
   @row_reads [{Table, :get, 2}, {Table, :row, 2}, {Table, :rows, 1}]
   @decodes [{Table, :column, 2}]

@@ -3,7 +3,7 @@ defmodule Macaw.Frame.Package do
   `macaw_frame`'s own package (spec/03 §1.3, spec/04 §2): the members every Frame module's
   registry holds whatever packages it lists. Its coordinate models are the five of
   spec/03, its layer kinds spec/04's (the first cut's sixteen and the second cut's
-  chart and map kinds, §5.1, §5.3), its spatial steps `Macaw.Frame.Transforms.all/0`
+  chart, diagram and map kinds, §5.1–§5.3), its spatial steps `Macaw.Frame.Transforms.all/0`
   (spec/04 §7), and its catalog fragments `catalogs/0` (spec/13): the charts, maps and
   diagrams namespaces, members of this one package until one moves to a package of its
   own under the same module names and ids (spec/13 §2).
@@ -43,7 +43,11 @@ defmodule Macaw.Frame.Package do
       Macaw.Frame.Layers.Interval,
       Macaw.Frame.Layers.Segment,
       Macaw.Frame.Layers.Polyline,
-      Macaw.Frame.Layers.Flow
+      Macaw.Frame.Layers.Flow,
+      Macaw.Frame.Layers.Node,
+      Macaw.Frame.Layers.Edge,
+      Macaw.Frame.Layers.Lane,
+      Macaw.Frame.Layers.Grid
     ] ++ Macaw.Frame.Transforms.all() ++ catalogs()
   end
 

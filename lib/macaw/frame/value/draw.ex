@@ -457,13 +457,14 @@ defmodule Macaw.Frame.Value.Draw do
         }
       end
 
-    # A step reads another slot's table only by naming it (a graph's `nodes`), so the
-    # sources it is given are those slots alone: a delivery to any other slot leaves the
-    # step's key, and its held result, as they were (spec/08 §1.4).
+    # A step reads another slot's table only by naming it (a graph's `nodes`, a diagram's
+    # `edges`), so the sources it is given are those slots alone: a delivery to any other
+    # slot leaves the step's key, and its held result, as they were (spec/08 §1.4).
     named =
       for layer <- delivered,
           %{} = step <- layer.steps,
-          slot = Map.get(step, "nodes"),
+          key <- ["nodes", "edges"],
+          slot = Map.get(step, key),
           is_binary(slot),
           Map.has_key?(tables, slot),
           uniq: true,

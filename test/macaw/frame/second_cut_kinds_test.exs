@@ -341,4 +341,268 @@ defmodule Macaw.Frame.SecondCutKindsTest do
     assert Pipeline.last(moved).ran == 2
     assert Table.size(wide) == 1 and Table.size(zoomed) == 3
   end
+
+  # -- diagram kinds (spec/04 §5.2) --------------------------------------------------------
+
+  alias Macaw.Draw.IR.Element
+  alias Macaw.Frame.Layer
+  alias Macaw.Frame.Layers.{Edge, Grid, Lane, Node}
+  alias Macaw.Frame.Test.{DiagramFixtures, DiagramHost}
+
+  # Each diagram kind's contract (spec/04 §5.2): its channels with the required ones.
+  @diagrams [
+    {Node, ~w(x y width height label shape series), ~w(x y width height label)},
+    {Edge, ~w(path label head tail line series), ~w(path)},
+    {Lane, ~w(y0 y1 x0 x1 label series), ~w(y0 y1 label)},
+    {Grid, ~w(x0 x1 label series), ~w(x0 x1)}
+  ]
+
+  defp diagram_kit(kind),
+    do: LayerKit.check(kind, fixtures: DiagramFixtures.of(Atom.to_string(kind.name())))
+
+  # The group a kind draws over rows in a layout frame of 200 x 120.
+  defp drawn(kind, layer, rows) do
+    table = if is_struct(rows, Table), do: rows, else: Table.from!(rows)
+    model = LayerDraw.model(%{kind: "layout"}, layer, table)
+    {:ok, checked} = Layer.checked(layer, kind: kind)
+    {:ok, group} = kind.draw(Map.put(checked, "frame", "main"), table, model)
+    group
+  end
+
+  defp elements(%Element{children: children} = element),
+    do: [element | Enum.flat_map(children || [], &elements/1)]
+
+  defp texts(group), do: for(%Element{type: :text, content: c} <- elements(group), do: c)
+
+  # layers-second-diagrams-rule
+  @tag verifies: ["spec/04-layer-kinds.md#layers-second-diagrams-rule"]
+  test "layers-second-diagrams-rule" do
+    for {kind, channels, required} <- @diagrams do
+      declared = kind.channels()
+      assert Enum.map(declared, & &1.name) == channels, inspect(kind)
+      assert for(c <- declared, c.required == true, do: c.name) == required, inspect(kind)
+      for w <- [1, 320, 1280], do: assert(kind.budget(%{}, w) == w)
+      refute kind.bend?()
+
+      assert {:ok, ^kind} =
+               Layers.fetch(elem(Layers.registry([]), 1), Atom.to_string(kind.name()))
+
+      assert diagram_kit(kind) == [], Enum.map_join(diagram_kit(kind), "\n", &LayerKit.format/1)
+    end
+
+    # A node draws its shape at the layout's box: every shape of the vocabulary, a spelling
+    # it lacks the option's shape; its label inside, wrapped and cut to the box.
+    shapes =
+      ~w(rect round stadium circle diamond hexagon parallelogram cylinder actor note nowhere)
+
+    rows =
+      for {shape, i} <- Enum.with_index(shapes),
+          do: %{
+            "x" => 40 + i * 20,
+            "y" => 60,
+            "width" => 40,
+            "height" => 40,
+            "label" => "a label far too long for its box to hold",
+            "shape" => shape
+          }
+
+    layer = %{
+      kind: "node",
+      channels: Map.new(~w(x y width height label shape), &{&1, &1}),
+      options: %{"shape" => "hexagon"}
+    }
+
+    group = drawn(Node, layer, rows)
+    classes = for %Element{style: %{class: "node " <> c}} <- elements(group), do: c
+    assert classes == Enum.map(shapes, &"node-#{&1}") |> List.replace_at(-1, "node-hexagon")
+    assert Enum.any?(texts(group), &String.ends_with?(&1, "…"))
+    refute "a label far too long for its box to hold" in texts(group)
+
+    # A node of several lines is compartmented: a rule under its title, its body set from
+    # the box's left edge.
+    class = %{
+      "x" => 100,
+      "y" => 100,
+      "width" => 120,
+      "height" => 80,
+      "label" => "Order\n+id\n+total()"
+    }
+
+    group = drawn(Node, %{layer | options: %{}}, [Map.put(class, "shape", "rect")])
+    assert [%Element{}] = for(%Element{type: :line} = e <- elements(group), do: e)
+    assert texts(group) == ["Order", "+id", "+total()"]
+
+    # An edge strokes its route with its line's dash, its head at the route's end and its
+    # tail at its start, each pointing along the route, and its label at the midpoint on a
+    # background box.
+    path = Path.new() |> Path.move_to(10, 50) |> Path.line_to(110, 50)
+    edge_layer = %{kind: "edge", channels: Map.new(~w(path label head tail line), &{&1, &1})}
+
+    edge =
+      drawn(Edge, edge_layer, [
+        %{
+          "path" => path,
+          "label" => "go",
+          "head" => "arrow",
+          "tail" => "diamond",
+          "line" => "dashed"
+        }
+      ])
+
+    [route, tail, head, box, _text] =
+      for %Element{type: t} = e <- elements(edge), t in [:path, :rect, :text], do: e
+
+    assert route.style.stroke_dasharray == "6 4"
+    assert {:M, 110, 50} = hd(head.path.commands)
+    assert {:M, 10, 50} = hd(tail.path.commands)
+    assert box.attrs.x < 60 and box.attrs.x + box.attrs.width > 60
+    assert texts(edge) == ["go"]
+
+    # Every marker of the vocabulary draws; an unknown spelling is the default arrow.
+    count = fn marker ->
+      row = %{"path" => path, "label" => nil, "head" => marker, "tail" => nil, "line" => nil}
+      length(elements(drawn(Edge, edge_layer, [row])))
+    end
+
+    bare = count.("none")
+
+    for marker <-
+          ~w(arrow open diamond open_diamond circle cross one zero_or_one one_or_many zero_or_many),
+        do: assert(count.(marker) > bare, marker)
+
+    assert count.("nowhere") == count.("arrow")
+
+    # A lane is a horizontal band with its header, or with x0 and x1 a vertical header and
+    # its lifeline; a grid column is a rule at x0 and its header over the column.
+    lane =
+      drawn(Lane, %{kind: "lane", channels: Map.new(~w(y0 y1 label), &{&1, &1})}, [
+        %{"y0" => 20, "y1" => 80, "label" => "ops"}
+      ])
+
+    assert for(%Element{type: :rect, attrs: a} <- elements(lane), do: a.width) == [200.0, 120.0]
+
+    life =
+      drawn(
+        Lane,
+        %{
+          kind: "lane",
+          channels: Map.new(~w(y0 y1 x0 x1 label), &{&1, &1}),
+          options: %{"header" => 30}
+        },
+        [
+          %{"y0" => 10, "y1" => 200, "x0" => 50, "x1" => 110, "label" => "api"}
+        ]
+      )
+
+    assert for(%Element{type: :line, attrs: a} <- elements(life), do: {a.x1, a.y1, a.y2}) == [
+             {80.0, 40.0, 200.0}
+           ]
+
+    grid =
+      drawn(Grid, %{kind: "grid", channels: Map.new(~w(x0 x1 label), &{&1, &1})}, [
+        %{"x0" => 40, "x1" => 120, "label" => "Jan"}
+      ])
+
+    assert for(%Element{type: :line, attrs: a} <- elements(grid), do: {a.x1, a.x2, a.y1, a.y2}) ==
+             [{40.0, 40.0, 0.0, 120.0}]
+
+    assert texts(grid) == ["Jan"]
+
+    # The kinds draw at the layout's pixels: a layered step's nodes, and its edges end on
+    # the nodes' boxes.
+    nodes =
+      DiagramFixtures.laid([%{"op" => "layered", "edges" => "edges"}], DiagramFixtures.nodes(), %{
+        "edges" => DiagramFixtures.edges()
+      })
+
+    edges =
+      DiagramFixtures.laid(
+        [%{"op" => "layered", "nodes" => "nodes", "output" => "edges"}],
+        DiagramFixtures.edges(),
+        %{"nodes" => DiagramFixtures.nodes()}
+      )
+
+    boxes = Map.new(Table.rows!(nodes), &{&1["id"], &1})
+
+    for edge <- Table.rows!(edges) do
+      target = boxes[edge["target"]]
+      assert edge["end_x"] >= target["x0"] - 1 and edge["end_x"] <= target["x1"] + 1
+      assert edge["end_y"] >= target["y0"] - 1 and edge["end_y"] <= target["y1"] + 1
+    end
+
+    # A pick on a node writes its id: the flowchart read from its text, hosted as a Frame.
+    {:ok, design, _map} =
+      Macaw.Frame.TextForms.Flowchart.parse(
+        "flowchart LR\n  A([Start]) --> B{Ready?}\n  B --> C",
+        []
+      )
+
+    value = DiagramHost.value(design)
+    picks = for item <- Macaw.Frame.Events.items(value.drawing), item.layer == 1, do: item
+
+    for {item, id} <- Enum.zip(picks, ~w(A B C)) do
+      assert {:ok, %Macaw.Data.Event{name: "pick", identity: %{"id" => ^id}}} =
+               Macaw.Frame.Events.click(value, item.item)
+    end
+  end
+
+  test "the diagram steps answer their outputs' columns, read another slot by naming it, and refuse an unknown node, a cycle of tasks and a second root at their options" do
+    steps = [
+      {[%{"op" => "layered", "edges" => "edges"}], DiagramFixtures.nodes(),
+       %{"edges" => DiagramFixtures.edges()}},
+      {[%{"op" => "layered", "nodes" => "nodes", "output" => "edges"}], DiagramFixtures.edges(),
+       %{"nodes" => DiagramFixtures.nodes()}},
+      {[%{"op" => "swimlanes", "nodes" => "nodes", "output" => "lanes"}], DiagramFixtures.edges(),
+       %{"nodes" => DiagramFixtures.nodes()}},
+      {[%{"op" => "sequence", "output" => "participants"}], DiagramFixtures.events(), %{}},
+      {[%{"op" => "sequence", "output" => "notes"}], DiagramFixtures.events(), %{}},
+      {[%{"op" => "sequence", "output" => "activations"}], DiagramFixtures.events(), %{}},
+      {[%{"op" => "gantt", "output" => "milestones"}], DiagramFixtures.tasks(), %{}},
+      {[%{"op" => "gantt", "output" => "sections"}], DiagramFixtures.tasks(), %{}},
+      {[%{"op" => "radial", "output" => "links"}], DiagramFixtures.tree(), %{}}
+    ]
+
+    for {[step], rows, sources} <- steps do
+      table = DiagramFixtures.laid([step], rows, sources)
+      input = Operations.columns(Table.from!(rows))
+      {:ok, registry} = Operations.registry([Macaw.Frame.Package])
+      {:ok, module} = Operations.transform(registry, step["op"])
+      {:ok, [checked]} = Operations.validate(registry, [step], @context)
+      assert Operations.columns(table) == module.outputs(checked, input), inspect(step)
+      assert Table.size(table) > 0
+    end
+
+    {:ok, registry} = Operations.registry([Macaw.Frame.Package])
+    context = Map.put(@context, :sources, %{"nodes" => Table.from!([%{"id" => "a"}])})
+    edges = [%{"source" => "a", "target" => "z"}]
+
+    assert {:error, [{[0, "fields"], {:unknown_node, "z"}}]} =
+             Operations.apply(
+               registry,
+               [%{"op" => "layered", "nodes" => "nodes"}],
+               edges,
+               context
+             )
+
+    assert {:error, [{[0, "edges"], {:unknown, :source, "nowhere"}}]} =
+             Operations.apply(
+               registry,
+               [%{"op" => "layered", "edges" => "nowhere"}],
+               edges,
+               context
+             )
+
+    cycle = [
+      %{"id" => "a", "after" => "b", "duration" => "1d"},
+      %{"id" => "b", "after" => "a", "duration" => "1d"}
+    ]
+
+    assert {:error, [{[0, "after"], {:cycle, _ids}}]} =
+             Operations.apply(registry, [%{"op" => "gantt"}], cycle, @context)
+
+    two = [%{"id" => "a", "parent" => nil}, %{"id" => "b", "parent" => nil}]
+
+    assert {:error, [{[0, "by"], {:hierarchy, _}}]} =
+             Operations.apply(registry, [%{"op" => "radial"}], two, @context)
+  end
 end

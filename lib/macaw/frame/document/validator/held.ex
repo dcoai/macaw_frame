@@ -36,12 +36,17 @@ defmodule Macaw.Frame.Document.Validator.Held do
       Palette.held(kind, map, path, ctx)
   end
 
-  # A slot's types, requires, optional and many name only its fields (§2.3).
+  # A slot's types, requires, optional and many name only its fields (§2.3), and so do its
+  # static rows, each a map: the rows a text form fills a diagram's slots with (spec/13
+  # §7.3), which a source bound to the slot replaces.
   defp own(:slot, %{fields: fields} = slot, path, _ctx) when is_list(fields) do
-    for key <- [:types, :requires, :optional, :many],
-        name <- names(Map.get(slot, key)),
-        name not in fields,
-        do: {path ++ [key, name], {:undeclared, :field, name}}
+    named =
+      for key <- [:types, :requires, :optional, :many],
+          name <- names(Map.get(slot, key)),
+          name not in fields,
+          do: {path ++ [key, name], {:undeclared, :field, name}}
+
+    named ++ rows(Map.get(slot, :rows), fields, path ++ [:rows])
   end
 
   # A legend of declared values needs no scale; one without either needs its scale (§4.5);
@@ -123,6 +128,27 @@ defmodule Macaw.Frame.Document.Validator.Held do
     do: Untrusted.check(:class, class, path ++ [:class])
 
   defp own(_kind, _map, _path, _ctx), do: []
+
+  defp rows(rows, fields, path) when is_list(rows) do
+    rows
+    |> Enum.with_index()
+    |> Enum.flat_map(fn
+      {%{} = row, i} when not is_struct(row) ->
+        for key <- Map.keys(row),
+            name = names_of(key),
+            name not in fields,
+            do: {path ++ [i, name], {:undeclared, :field, name}}
+
+      {_row, i} ->
+        [{path ++ [i], {:type, :row}}]
+    end)
+  end
+
+  defp rows(_rows, _fields, _path), do: []
+
+  defp names_of(key) when is_binary(key), do: key
+  defp names_of(key) when is_atom(key), do: Atom.to_string(key)
+  defp names_of(key), do: inspect(key)
 
   defp names(nil), do: []
   defp names(%Var{}), do: []

@@ -13,6 +13,7 @@ defmodule Macaw.Frame.Transforms do
   | `projection` | `Projection` | `[:projection]` |
   | `parallel`, `funnel` (the second cut's charts, §5.1) | `Parallel`, `Funnel` | `[:frame]` |
   | `point_cluster` (the second cut's marker clustering, §5.3) | `PointCluster` | `[:frame, :projection]` |
+  | `layered`, `swimlanes`, `sequence`, `gantt`, `radial` (the second cut's diagram layouts, §5.2) | `Layered`, `Swimlanes`, `Sequence`, `Gantt`, `Radial` | `[:frame]` |
 
   Every step reads and answers a `Macaw.Data.Table`; its options are declared `Option`s;
   the columns it adds are strings; a `path` column is `:term` holding
@@ -53,7 +54,12 @@ defmodule Macaw.Frame.Transforms do
       __MODULE__.Projection,
       __MODULE__.Parallel,
       __MODULE__.Funnel,
-      __MODULE__.PointCluster
+      __MODULE__.PointCluster,
+      __MODULE__.Layered,
+      __MODULE__.Swimlanes,
+      __MODULE__.Sequence,
+      __MODULE__.Gantt,
+      __MODULE__.Radial
     ]
   end
 
