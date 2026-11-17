@@ -82,7 +82,9 @@ defmodule Macaw.Frame.LayerRulesTest do
                 fixed_map(%{
                   "t" => one_of([integer(), constant(nil)]),
                   "v" => one_of([float(), constant(nil)])
-                }), max_length: 5),
+                }),
+                max_length: 5
+              ),
             size <- member_of([{1, 1}, {50, 40}, {300, 200}]),
             max_runs: 60
           ) do
@@ -484,7 +486,9 @@ defmodule Macaw.Frame.LayerRulesTest do
                 label: %{text: "x", anchor: anchor}
               },
               point,
-              @frame, size: {100, 100}),
+              @frame,
+              size: {100, 100}
+            ),
             0
           )
         )
@@ -549,7 +553,9 @@ defmodule Macaw.Frame.LayerRulesTest do
       draw(
         %{kind: "x_band", channels: %{"x0" => 1, "x1" => 3}, label: %{text: "window"}},
         point,
-        @frame, size: {100, 100})
+        @frame,
+        size: {100, 100}
+      )
 
     assert [%{content: "window"}] = List.last(xband.children).children
   end
@@ -661,7 +667,9 @@ defmodule Macaw.Frame.LayerRulesTest do
             label: %{text: "x", style: %{fill: {:contrast, :under}}}
           },
           [%{"t" => 1, "v" => 1}, %{"t" => 2, "v" => 2}],
-          @frame, theme: theme)
+          @frame,
+          theme: theme
+        )
 
       [label] = labels(line)
       {:ok, ink} = Theme.ink(theme, nil)

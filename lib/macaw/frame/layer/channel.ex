@@ -17,7 +17,7 @@ defmodule Macaw.Frame.Layer.Channel do
     * `doc` - its meaning, for a person.
 
   visualize declared these in one table (`Visualize.Chart.Schema.Mark`'s `@marks`); here
-  each kind declares its own (`Macaw.Frame.Layer.channels/0`).
+  each kind declares its own (`c:Macaw.Frame.Layer.channels/0`).
 
   **Channels declare the Frame's slot roles** (`roles/3`): every field a layer's channels
   and its steps' field options read from the slot before any step derives a column is a

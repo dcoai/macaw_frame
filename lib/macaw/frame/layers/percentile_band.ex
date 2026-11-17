@@ -96,7 +96,7 @@ defmodule Macaw.Frame.Layers.PercentileBand do
             inner? &&
               {band(layer, runs, 3),
                %{class: "inner", fill: paint, fill_opacity: 0.4, stroke: :none}},
-            {median(layer, runs), %{class: "median", fill: :none, stroke: paint}}
+            {median_line(layer, runs), %{class: "median", fill: :none, stroke: paint}}
           ]
           |> Enum.filter(& &1)
 
@@ -155,7 +155,8 @@ defmodule Macaw.Frame.Layers.PercentileBand do
     end)
   end
 
-  defp median(layer, runs),
+  # The drawn median: a line through the given median readings, not a statistic.
+  defp median_line(layer, runs),
     do:
       Line.runs_path(
         Paths.line(layer),

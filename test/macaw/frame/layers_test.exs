@@ -5,7 +5,7 @@ defmodule Macaw.Frame.LayersTest do
 
   alias Macaw.Data.Operations
   alias Macaw.Frame.Layers
-  alias Macaw.Frame.Test.{LayerKinds, Spatial}
+  alias Macaw.Frame.Test.LayerKinds
   alias Macaw.Frame.Test.LayerKinds.{Behaviorless, Dot, Gauge, More, Twins}
 
   # layers-registry-rule
@@ -43,8 +43,8 @@ defmodule Macaw.Frame.LayersTest do
     assert Layers.digest(ab) == Layers.digest(ba)
     refute Layers.digest(ab) == Layers.digest(listed)
 
-    # One list builds both registries.
-    {:ok, document} = Layers.document([LayerKinds, Spatial])
+    # One list builds both registries, the package's spatial steps among the operations.
+    {:ok, document} = Layers.document([LayerKinds])
     assert document.layers["dot"] == Dot
     assert "treemap" in Operations.transforms(document.operations)
     assert Map.has_key?(document.models, "cartesian")

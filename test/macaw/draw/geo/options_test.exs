@@ -45,8 +45,9 @@ defmodule Macaw.Draw.Geo.OptionsTest do
 
   defp options_case do
     for {new, good, bad, faults} <- constructors() do
-      atom_keys = Map.new(good, fn {k, v} -> {String.to_existing_atom(k), v} end)
+      # Built first, so the module is loaded and its option atoms exist to be looked up.
       assert {:ok, built} = new.(good)
+      atom_keys = Map.new(good, fn {k, v} -> {String.to_existing_atom(k), v} end)
       assert {:ok, ^built} = new.(atom_keys)
       assert new.(bad) == {:error, faults}
 

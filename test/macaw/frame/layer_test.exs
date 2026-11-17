@@ -440,7 +440,8 @@ defmodule Macaw.Frame.LayerTest do
 
   # document-layer-keys
   @tag verifies: ["spec/02-document.md#document-layer-keys"]
-  test "a layer with only a kind and data validates; scales: %{\"x\" => \"count\"} reads x through count, and naming an undeclared scale is {:undeclared, :scale, \"count\"}; render: :canvas on a kind that draws text alone still draws SVG",
+  # a layer with only a kind and data validates; scales: %{\"x\" => \"count\"} reads x through count, and naming an undeclared scale is {:undeclared, :scale, \"count\"}; render: :canvas on a kind that draws text alone still draws SVG
+  test "document-layer-keys",
     do: document_layer_keys()
 
   defp document_layer_keys do
@@ -482,7 +483,8 @@ defmodule Macaw.Frame.LayerTest do
 
   # document-layer-label
   @tag verifies: ["spec/02-document.md#document-layer-label"]
-  test "a field hole reads the datum, a contrast fill inks dark on a pale element and light on a dark one, fit: :hide draws no label on an element narrower than its text, and a label's style never inherits its layer's stroke",
+  # a field hole reads the datum, a contrast fill inks dark on a pale element and light on a dark one, fit: :hide draws no label on an element narrower than its text, and a label's style never inherits its layer's stroke
+  test "document-layer-label",
     do: document_layer_label()
 
   defp document_layer_label do
@@ -541,7 +543,8 @@ defmodule Macaw.Frame.LayerTest do
 
   # document-style-defaults
   @tag verifies: ["spec/02-document.md#document-style-defaults"]
-  test "a design default stroke width reaches every stroked layer, a \"line\" kind entry reaches line layers only, a frame default is nearer than the design's, a style beats every default, and a design with no defaults draws byte for byte as one without the key",
+  # a design default stroke width reaches every stroked layer, a \"line\" kind entry reaches line layers only, a frame default is nearer than the design's, a style beats every default, and a design with no defaults draws byte for byte as one without the key
+  test "document-style-defaults",
     do: document_style_defaults()
 
   defp document_style_defaults do

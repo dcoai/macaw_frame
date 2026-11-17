@@ -420,7 +420,8 @@ defmodule Macaw.Frame.DocumentHintsTest do
 
   # document-composition-hooks
   @tag verifies: ["spec/02-document.md#document-composition-hooks"]
-  test "stack of stroke: {:color, \"red\"} under stroke: %{width: 2} merges into one solid red stroke of width 2; a dashed stroke under a linear-gradient stroke keeps its width and its dash, which no stroke type decides (§3.5); a composite's defaults reach each placed layer under the layer's own",
+  # stack of stroke: {:color, \"red\"} under stroke: %{width: 2} merges into one solid red stroke of width 2; a dashed stroke under a linear-gradient stroke keeps its width and its dash, which no stroke type decides (§3.5); a composite's defaults reach each placed layer under the layer's own
+  test "document-composition-hooks",
     do: document_composition_hooks()
 
   defp document_composition_hooks do

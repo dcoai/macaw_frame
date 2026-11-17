@@ -5,7 +5,7 @@ defmodule Macaw.Frame.DocumentValidationTest do
 
   alias Macaw.Frame.Document
   alias Macaw.Frame.Document.Schema
-  alias Macaw.Frame.Test.{Kinds, Spatial}
+  alias Macaw.Frame.Test.Kinds
   alias Macaw.Layers.{Form, Url}
 
   @registry Kinds.registry()
@@ -344,7 +344,8 @@ defmodule Macaw.Frame.DocumentValidationTest do
     assert [{[:layers, 0, :data, :steps, 0, "fields"], _reason}] =
              faults(stacked.(%{"x" => "t", "y" => "a"}, [%{"op" => "stack", "fields" => 3}]))
 
-    spatial = Map.put(@registry, :operations, Spatial.registry())
+    # The registry's operations hold macaw_frame's own spatial steps, the treemap among them.
+    spatial = @registry
     treemap = stacked.(%{"x" => "t", "y" => "a"}, [%{"op" => "treemap"}])
 
     assert faults(treemap, registry: spatial) == [

@@ -192,7 +192,9 @@ defmodule Macaw.Frame.KindsTest do
       draw(
         %{kind: "arc", channels: %{"start" => "a0", "end" => "a1", "outer" => "o"}},
         rows,
-        @frame, size: {100, 100})
+        @frame,
+        size: {100, 100}
+      )
 
     [first | _] = of_type(angled, :path)
 
@@ -234,7 +236,9 @@ defmodule Macaw.Frame.KindsTest do
           kind: "arc",
           channels: %{"value" => "v"},
           data: %{slot: "s", steps: [%{"op" => "partition"}]}
-        }, kind: kind("arc"))
+        },
+        kind: kind("arc")
+      )
 
     assert kind("arc").summary(
              layer,
