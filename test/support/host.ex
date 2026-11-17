@@ -11,9 +11,11 @@ defmodule Macaw.Frame.Test.Host do
 
   @now ~U[2026-01-01 00:00:00Z]
 
-  @doc "A fixture of `Macaw.Frame.Fixtures` by name."
+  @doc "A fixture of `Macaw.Frame.Fixtures` by name: the Frame's set, else the catalog's."
   def fixture(name) do
-    {:ok, fixture} = Macaw.Frame.Fixtures.fixture(name)
+    {:ok, fixture} =
+      with :error <- Macaw.Frame.Fixtures.fixture(name), do: Macaw.Frame.Fixtures.get(name)
+
     fixture
   end
 

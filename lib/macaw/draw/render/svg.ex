@@ -697,6 +697,10 @@ defmodule Macaw.Draw.Render.SVG do
   defp attribute(key, value) when is_atom(value) and value not in [true, false],
     do: {key, Atom.to_string(value)}
 
+  # A dash pattern given as its lengths is written as SVG lists them, space-separated.
+  defp attribute(:stroke_dasharray, lengths) when is_list(lengths),
+    do: {:stroke_dasharray, Enum.map_join(lengths, " ", &Macaw.Draw.IR.Path.format_number/1)}
+
   defp attribute(key, value), do: {key, value}
 
   defp class_names(classes), do: classes |> Enum.map(&to_class/1) |> Enum.join(" ")

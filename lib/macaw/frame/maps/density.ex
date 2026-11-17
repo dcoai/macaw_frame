@@ -61,7 +61,10 @@ defmodule Macaw.Frame.Maps.Density do
                 "fields" => ["x", "y"],
                 "field" => "weight",
                 "bandwidth" => var("bandwidth"),
-                "thresholds" => var("thresholds")
+                "thresholds" => var("thresholds"),
+                # A 6-pixel grid: the rings are smoothed, and a map's still render stays
+                # within the light budget (spec/12 §5.3).
+                "cell" => 6
               }
             ]
           },

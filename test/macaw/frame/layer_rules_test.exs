@@ -674,6 +674,20 @@ defmodule Macaw.Frame.LayerRulesTest do
       [label] = labels(line)
       {:ok, ink} = Theme.ink(theme, nil)
       assert Color.to_hex(literal(label.style.fill, theme)) == Color.to_hex(ink)
+
+      # The catalog's pie, sunburst and treemap (spec/13 §4.5, §5.2, §5.3): every contrast
+      # label over its element.
+      for name <- ["charts.pie", "charts.partition", "charts.treemap"] do
+        {:ok, fixture} = Macaw.Frame.Fixtures.get(name)
+
+        value =
+          Macaw.Frame.Test.Host.value(fixture,
+            context_opts: [size: {700, 450}, mode: :socketless, theme: theme]
+          )
+
+        assert Macaw.Frame.Test.Contrast.labels_drawn(value.drawing.svg) > 0, name
+        assert Macaw.Frame.Test.Contrast.failures(value.drawing.svg, theme) == [], name
+      end
     end
   end
 

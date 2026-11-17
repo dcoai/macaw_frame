@@ -32,6 +32,10 @@ defmodule Macaw.Frame.PerfTest do
 
   @row_reads [{Table, :get, 2}, {Table, :rows, 1}]
 
+  # The fixtures every gate runs over (spec/12 §1.3, spec/14 §1): the Frame's own set and
+  # one per catalog fragment.
+  defp fixtures, do: Fixtures.frame() ++ Fixtures.catalog()
+
   # A fixture's deliveries again: the same rows, a new delivery each.
   defp again(fixture) do
     Map.new(fixture.deliveries, fn {slot, delivery} ->
@@ -53,7 +57,7 @@ defmodule Macaw.Frame.PerfTest do
   defp perf_compile_structural do
     watched = @composition ++ @validation ++ @kinds ++ @scales
 
-    for fixture <- Fixtures.frame() do
+    for fixture <- fixtures() do
       # The tracer sees each of them where they belong: in init/2.
       {at_init, value} = Trace.count(fn -> value(fixture) end, watched)
 
@@ -116,7 +120,39 @@ defmodule Macaw.Frame.PerfTest do
     "variable" => {2_062, 2_268},
     "polar" => {1_149, 1_264},
     "geographic" => {1_016, 1_118},
-    "facet" => {2_127, 2_340}
+    "facet" => {2_127, 2_340},
+    # The catalog fixtures, counted on 2026-11-17 (macaw_frame#81) the same way.
+    "charts.area" => {2_435, 2_679},
+    "charts.bar" => {1_224, 1_347},
+    "charts.bubble" => {2_621, 2_884},
+    "charts.chord" => {1_730, 1_904},
+    "charts.force_graph" => {1_378, 1_516},
+    "charts.gauge" => {1_101, 1_212},
+    "charts.grouped_bar" => {2_078, 2_286},
+    "charts.heatmap" => {7_081, 7_790},
+    "charts.horizontal_bar" => {1_218, 1_340},
+    "charts.line" => {4_938, 5_432},
+    "charts.pack" => {2_660, 2_927},
+    "charts.partition" => {2_660, 2_927},
+    "charts.percentile_band" => {8_170, 8_987},
+    "charts.pie" => {1_225, 1_348},
+    "charts.radar" => {2_128, 2_341},
+    "charts.rose" => {1_504, 1_655},
+    "charts.sankey" => {1_830, 2_014},
+    "charts.scatter" => {4_380, 4_818},
+    "charts.sparkline" => {4_252, 4_678},
+    "charts.stacked_area" => {3_597, 3_957},
+    "charts.stacked_bar" => {1_881, 2_070},
+    "charts.status_timeline" => {5_418, 5_960},
+    "charts.tree" => {2_660, 2_927},
+    "charts.treemap" => {2_660, 2_927},
+    "maps.contour" => {13_363, 14_700},
+    "maps.density" => {15_415, 16_957},
+    "maps.hexbin" => {12_701, 13_972},
+    "maps.map" => {2_887, 3_176},
+    "maps.points" => {2_887, 3_176},
+    "maps.tiles" => {2_887, 3_176},
+    "maps.voronoi" => {2_887, 3_176}
   }
 
   # perf-compile-cost
@@ -127,10 +163,10 @@ defmodule Macaw.Frame.PerfTest do
   # Every fixture has its pin; each fixture's own count is its test below (§1.2).
   defp perf_compile_cost do
     assert Map.keys(@delivery_pins) |> Enum.sort() ==
-             Fixtures.frame() |> Enum.map(& &1.name) |> Enum.sort()
+             fixtures() |> Enum.map(& &1.name) |> Enum.sort()
   end
 
-  for %{name: name} <- Fixtures.frame() do
+  for %{name: name} <- Fixtures.frame() ++ Fixtures.catalog() do
     @name name
     # perf-compile-cost
     @tag verifies: ["spec/12-performance.md#perf-compile-cost"]
@@ -141,6 +177,7 @@ defmodule Macaw.Frame.PerfTest do
       value = delivered(value, fixture.deliveries)
       deliveries = again(fixture)
       {count, again} = Work.gate(fn -> delivered(value, deliveries) end)
+      assert Map.has_key?(@delivery_pins, @name), "#{@name}: no pin; measured #{count}"
       {measured, pin} = @delivery_pins[@name]
 
       assert again.faults == []
@@ -157,7 +194,7 @@ defmodule Macaw.Frame.PerfTest do
     do: perf_columns_structural()
 
   defp perf_columns_structural do
-    for fixture <- Fixtures.frame() do
+    for fixture <- fixtures() do
       value = Macaw.Frame.init(settings(fixture), context(fixture))
       deliveries = packed(fixture)
       prepared = prepared(fixture)
@@ -338,7 +375,7 @@ defmodule Macaw.Frame.PerfTest do
   # The still scenes (§1.3): every fixture of the Frame, the two grids and the scrolling
   # line, each with its cost class.
   defp stills do
-    frames = for f <- Fixtures.frame(), do: {f.name, Map.get(f, :cost, :light)}
+    frames = for f <- fixtures(), do: {f.name, Map.get(f, :cost, :light)}
     frames ++ [{"grid 50 x 50", :light}, {"grid 16 x 30", :light}, {"scrolling line", :light}]
   end
 
@@ -384,27 +421,28 @@ defmodule Macaw.Frame.PerfTest do
   # Each scene's count is its own test below; here, that every scene has one class.
   defp perf_still_rule do
     assert Enum.all?(stills(), fn {_name, cost} -> cost in [:light, :heavy] end)
-    assert length(stills()) == length(Fixtures.frame()) + 3
+    assert length(stills()) == length(fixtures()) + 3
   end
 
-  for {name, cost} <- [
-        {"line", :light},
-        {"line other data", :light},
-        {"two slots", :light},
-        {"area", :light},
-        {"bar", :light},
-        {"scatter", :light},
-        {"brush", :light},
-        {"synced", :light},
-        {"canvas", :light},
-        {"variable", :light},
-        {"polar", :light},
-        {"geographic", :light},
-        {"facet", :light},
-        {"grid 50 x 50", :light},
-        {"grid 16 x 30", :light},
-        {"scrolling line", :light}
-      ] do
+  for {name, cost} <-
+        [
+          {"line", :light},
+          {"line other data", :light},
+          {"two slots", :light},
+          {"area", :light},
+          {"bar", :light},
+          {"scatter", :light},
+          {"brush", :light},
+          {"synced", :light},
+          {"canvas", :light},
+          {"variable", :light},
+          {"polar", :light},
+          {"geographic", :light},
+          {"facet", :light},
+          {"grid 50 x 50", :light},
+          {"grid 16 x 30", :light},
+          {"scrolling line", :light}
+        ] ++ for(f <- Fixtures.catalog(), do: {f.name, f.cost}) do
     @name name
     @cost cost
     # perf-still-rule

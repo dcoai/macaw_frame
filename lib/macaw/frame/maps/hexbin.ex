@@ -104,15 +104,16 @@ defmodule Macaw.Frame.Maps.Hexbin do
   end
 
   @doc false
-  # About 240 points scattered about the cities, deterministic: `{schema fields, rows}`.
+  # About 120 points scattered about the cities, deterministic: `{schema fields, rows}`. A
+  # delivery of them again stays under a third of compiling the map (spec/12 §2).
   def sightings do
     {_fields, cities} = Macaw.Frame.Maps.Points.cities()
 
     rows =
-      for {city, c} <- Enum.with_index(cities), i <- 0..23 do
+      for {city, c} <- Enum.with_index(cities), i <- 0..11 do
         spread = 0.4 + city["population"] / 10
         a = i * 2.399 + c
-        r = spread * :math.sqrt((i + 1) / 24)
+        r = spread * :math.sqrt((i + 1) / 12)
 
         %{
           "lon" => Float.round(city["lon"] + r * :math.cos(a) * 1.5, 4),

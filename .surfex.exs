@@ -18,7 +18,8 @@
     "spec/01-components.md",
     "spec/05-data-and-state.md",
     "spec/11-accessibility.md",
-    "spec/12-performance.md"
+    "spec/12-performance.md",
+    "spec/13-catalogs.md"
   ],
   heading_ids: ~r/\{#(?<id>[a-z0-9-]+)\}\s*$/,
   tests: ["test/**/*_test.exs", "parity/test/**/*_test.exs"],

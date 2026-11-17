@@ -374,7 +374,7 @@ maps.hexbin bins projected points into pixel hexagons colored by count through a
 
 ### 6.5 `maps.density` {#catalogs-map-density}
 
-Parameters: `bandwidth` (`:number`, `20`), `thresholds` (`:integer`, `20`), `opacity` (`:number`, `0.6`). Slot `points`: `position`, `weight` (`number`; opt). Steps: `projection`, then `density_2d(fields: ["x", "y"], field: weight, bandwidth, thresholds)`. Layer: `path` over the rings, styled `density.ring` (`fill` by `value` through `density.color` `sequential`, `opacity`, `stroke: none`). Legend on `density.color` when the use site asks for one.
+Parameters: `bandwidth` (`:number`, `20`), `thresholds` (`:integer`, `20`), `opacity` (`:number`, `0.6`). Slot `points`: `position`, `weight` (`number`; opt). Steps: `projection`, then `density_2d(fields: ["x", "y"], field: weight, bandwidth, thresholds, cell: 6)` (a 6-pixel grid, so a map's still render stays within the light budget of [12-performance.md](12-performance.md)). Layer: `path` over the rings, styled `density.ring` (`fill` by `value` through `density.color` `sequential`, `opacity`, `stroke: none`). Legend on `density.color` when the use site asks for one.
 
 ```test:catalogs-map-density-rule
 maps.density draws density rings of the projected points, weighted when bound, colored by level through a sequential scale

@@ -332,9 +332,17 @@ defmodule Macaw.Frame.DocumentTest do
 
     assert {:ok, _design} = Document.read(json, limits: [ticks: {:raise, 5_000}])
 
-    for {_name, design} <- Designs.all() do
+    # The gallery: the fixture designs and the catalog's fixtures (spec/13, spec/14 §1).
+    catalogs = for f <- Macaw.Frame.Fixtures.catalog(), do: {f.name, f.settings["design"]}
+
+    # Read with the Frame's registry, whose spatial steps the catalog names, and a host's
+    # URL policy admitting the tile fixture's provider (§10.3).
+    {:ok, urls} = Macaw.Layers.Url.Policy.new(schemes: ["https"], hosts: ["*.example.org"])
+    opts = [registry: Macaw.Frame.__registry__(), urls: urls]
+
+    for {_name, design} <- Designs.all() ++ catalogs do
       {:ok, json} = Macaw.Layers.Form.to_json(design, Document)
-      assert {:ok, ^design} = Document.read(json)
+      assert {:ok, ^design} = Document.read(json, opts)
     end
   end
 
@@ -438,7 +446,7 @@ defmodule Macaw.Frame.DocumentTest do
   end
 
   # document-vars-choices
-  @tag verifies: ["spec/02-document.md#vars-choices"]
+  @tag verifies: ["spec/02-document.md#document-vars-choices"]
   test "a choice on a variable resolves to the case of its value, its else case for any other and {:no_case, value} where none names it; its variables are free at its key and bound with the rest; it round-trips through the map and JSON forms; a layer, a label or a legend with show false draws nothing and its layer reads no rows; a string at an enumeration's place reads as the member it spells",
     do: document_vars_choices()
 

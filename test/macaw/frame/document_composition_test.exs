@@ -413,9 +413,25 @@ defmodule Macaw.Frame.DocumentCompositionTest do
   test "decompose then flatten answers the canonical document for every fixture, and every catalog fragment's stack survives a second decompose and flatten unchanged",
     do: conformance_round_trip_fixtures()
 
-  # The catalogs are proposal #13's; until they land the fixtures are every document here.
+  # The fixture designs and every catalog fixture's document; each catalog fragment's
+  # stack at a use site with its parameters at their defaults (spec/14 §4).
   defp conformance_round_trip_fixtures do
-    for {_name, design} <- Designs.all() do
+    catalogs = for f <- Macaw.Frame.Fixtures.catalog(), do: {f.name, f.settings["design"]}
+
+    {:ok, store} = Macaw.Frame.Catalog.store([])
+
+    # A fragment placed in another's site (a map layer in a map) is in its fixture alone.
+    defaults =
+      for module <- Macaw.Frame.Package.catalogs(),
+          Map.get(hd(module.fixtures()), :site) == nil,
+          required =
+            for({name, p} <- module.parameters(), not Map.has_key?(p, :default), do: name),
+          bind = Map.take(hd(module.fixtures()).bind, required),
+          {:ok, design} =
+            Macaw.Frame.Catalog.place(%{"ref" => module.id(), "bind" => bind}, store),
+          do: {module.id(), design}
+
+    for {_name, design} <- Designs.all() ++ catalogs ++ defaults do
       composite = %{composite: %{uses: Document.decompose(design)}}
 
       assert {:ok, ^design, %{missing: [], keyless: []}} =
@@ -432,11 +448,13 @@ defmodule Macaw.Frame.DocumentCompositionTest do
     do: conformance_round_trip_forms()
 
   defp conformance_round_trip_forms do
-    for {_name, design} <- Designs.all() do
+    catalogs = for f <- Macaw.Frame.Fixtures.catalog(), do: {f.name, f.settings["design"]}
+
+    for {_name, design} <- Designs.all() ++ catalogs do
       {:ok, map} = Form.to_map(design, Document)
       assert Form.from_map(map, Document) == {:ok, design}
       {:ok, json} = Form.to_json(design, Document)
-      assert Document.read(json) == {:ok, design}
+      assert Document.read(json, read_options()) == {:ok, design}
     end
   end
 
@@ -491,4 +509,12 @@ defmodule Macaw.Frame.DocumentCompositionTest do
   doctest Macaw.Frame.Text
   doctest Macaw.Frame.TextForm
   doctest Macaw.Frame.Style.Parts
+
+  # What a design read from elsewhere is judged with (spec/02 §9.2, §10.3): the Frame's
+  # registry, whose spatial steps the catalog's designs name, and a host's URL policy
+  # admitting the tile fixture's provider.
+  defp read_options do
+    {:ok, urls} = Macaw.Layers.Url.Policy.new(schemes: ["https"], hosts: ["*.example.org"])
+    [registry: Macaw.Frame.__registry__(), urls: urls]
+  end
 end
