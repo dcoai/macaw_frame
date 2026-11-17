@@ -100,6 +100,7 @@ defmodule Macaw.Frame.Value do
 
   def init(settings, %Context{} = context, opts) when is_map(settings) and is_list(opts) do
     registry = Keyword.get_lazy(opts, :registry, &Macaw.Frame.__registry__/0)
+    context = static_schemas(context, settings)
 
     value =
       carry(
@@ -123,6 +124,7 @@ defmodule Macaw.Frame.Value do
             faults: contract(document, context)
         }
         |> then(&%{&1 | cache: Draw.checked(&1)})
+        |> statics()
 
       {:error, faults} ->
         %{value | faults: under(["design"], faults)}
@@ -198,6 +200,61 @@ defmodule Macaw.Frame.Value do
   end
 
   defp unbound_optional(node, _schema, _bindings, _slot), do: node
+
+  # A slot of static rows the cell binds no source to (spec/02 §2.3, spec/13 §7.3) is read
+  # as a source of the slot's own schema would deliver it: its declared fields at their
+  # declared types, its identity from its `requires` (`Macaw.Frame.Read.schema/1`).
+  defp static_schemas(%Context{} = context, %{"design" => %{slots: %{} = slots}}) do
+    bound = context.bindings || %{}
+
+    schemas =
+      for {slot, node} <- slots,
+          not Map.has_key?(bound, slot),
+          not Map.has_key?(context.schemas || %{}, slot),
+          schema = Read.schema(node),
+          schema != nil,
+          into: context.schemas || %{},
+          do: {slot, schema}
+
+    %{context | schemas: schemas}
+  end
+
+  defp static_schemas(context, _settings), do: context
+
+  # Each slot's static rows held as its delivery, packed by column
+  # (`Macaw.Frame.Read.static/1`), when the cell binds no source to the slot: a source
+  # bound to it replaces them. A value holding any draws at once; rows that do not pack
+  # are a fault at `["sources", slot]`.
+  defp statics(%__MODULE__{compiled: %Compiled{design: design}, context: context} = value) do
+    bound = context.bindings || %{}
+
+    held =
+      for {slot, node} <- Map.get(design, :slots) || %{},
+          not Map.has_key?(bound, slot),
+          answer = Read.static(node),
+          answer != :none,
+          do: {slot, answer}
+
+    if held == [] do
+      value
+    else
+      held
+      |> Enum.reduce(value, fn
+        {slot, {:ok, delivery}}, value ->
+          entry = %{
+            delivery: delivery,
+            table: delivery.rows,
+            schema: Map.get(context.schemas, slot)
+          }
+
+          %{value | slots: Map.put(value.slots, slot, entry)}
+
+        {slot, {:error, reason}}, value ->
+          fault(value, ["sources", slot], reason)
+      end)
+      |> Draw.draw()
+    end
+  end
 
   defp carry(value, %__MODULE__{registry: registry} = from) when registry == value.registry do
     %{

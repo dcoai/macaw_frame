@@ -15,6 +15,7 @@ defmodule Macaw.Frame.Document.Validator.Words do
 
   def words({:unknown, :transform, name}), do: "no registered operation is named #{show(name)}"
   def words({:unknown, :text_form, name}), do: "no registered text form is named #{show(name)}"
+  def words({:no_text_form, id}), do: "is a text where #{show(id)} has no text form"
   def words({:cycle, :scale, name}), do: "the adoption of scale #{show(name)} returns to itself"
   def words({:weight, key}), do: "every #{key} weight must be positive"
   def words(:both), do: "gives both a box and a cell"

@@ -456,6 +456,16 @@ A diagram is a **layout** frame, `node`, `edge`, `lane` and `grid` layers ([04-l
 
 Each diagram's summary names its kind and walks it: a flowchart by its entry nodes and their paths, a sequence by its messages in order, a Gantt chart by its sections and tasks with their dates ([11-accessibility.md](11-accessibility.md)). Keyboard reach moves along edges, not by position.
 
+**A diagram fragment is its text form's design.** Its slots, their fields and its layers are exactly those its text form reads a text into, with §3's `title`, `description`, `show_title` and `margin` (a diagram draws no legend) and its own parameters (a flowchart's `direction`). The module names its form (`text_form/0`) and the parameters a read text's header sets (`text_bind/1`, a flowchart's direction, a Gantt chart's or a timeline's title), two callbacks only a diagram declares. **A use site authors a diagram as text** by giving `"text"` in place of sources:
+
+```elixir
+%{"ref" => "diagrams.flowchart", "text" => "flowchart LR\nA[Start] --> B{Ready?}", "bind" => %{"title" => "Release"}}
+```
+
+The text is read by the form into the fragment's slots' static rows, the parameters its header sets bound beneath the site's own `bind`; a syntax fault is `{:parse, reason}` at `["text", line, column]`, and `"text"` at a fragment without a form is `{:no_text_form, id}` at `["text"]`. The text written back is the form's canonical print.
+
+**The walk.** A layered step's `diagram` option (`flowchart`, `state`, `class`, `er`) names the kind a summary says (`"flowchart"`, `"state diagram"`, `"class diagram"`, `"ER diagram"`), and a `gantt` step of milestones alone is a `"timeline"`. After the kind, a summary counts the diagram's nodes, messages, tasks or events and walks it: a layered graph by its entry nodes (those no edge enters) and, breadth first from them, where each node's edges lead with their labels; a sequence diagram by its messages in order; a Gantt chart by its sections and their tasks with their start and end dates, a timeline by its periods and events with their dates; ten steps of a walk at most, then how many more. A diagram says no extremes: its positions are the layout's.
+
 ```test:catalogs-second-diagrams-rule
 each diagram fragment declares its layout, slots and text form; a text form parses to static rows with positioned faults and writes back canonically; the same fragment bound to sources draws the same picture as from its text; its summary walks the diagram
 ```
@@ -491,5 +501,6 @@ every catalog fragment validates bound with each fixture, matches its SVG and ra
 - **A map is `maps.map` plus stacked `:layers` fragments.** Map layers prefix their styles and scales with their id, so two layers in one map don't share a color scale by accident.
 - **`maps.tiles` has no default URL.** The provider and its policy are the host's choice (visualize spec/14 §5.2).
 - **Diagrams' text forms fill static rows in the same slots a source could fill.** One fragment draws a diagram from text or from data.
+- **A diagram fragment carries its text form by module, and a use site carries the text.** The fragment is the form's design with its parameters, so the picture from a text and from sources holding the same rows is one picture; the use site's `"text"` is the authored document, and the form's print writes it back canonically.
 - **Fragment style names carry the fragment's id as a prefix,** so stacking two fragments never merges their styles.
 - **A color read through a continuous scale is a data color with no cue** (a heatmap's cells, a rose colored by value): its value is in the data table and the tooltip, and macaw_component's cue vocabulary (glyph, dash, pattern, label, position) has no word for it, so the component kit's `:colors` check names those fixtures until the contract gives one.

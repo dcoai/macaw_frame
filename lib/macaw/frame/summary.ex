@@ -8,7 +8,7 @@ defmodule Macaw.Frame.Summary do
 
   `new/1` reads a realized Frame (its `Macaw.Frame.Value` over its latest deliveries) into
   `%Macaw.Frame.Summary{name, frames}`, each of the design's frames in drawing order (`z`,
-  ties by name) as `%{name, kind, series, rows, noun, axes, extremes, panels, network}`:
+  ties by name) as `%{name, kind, series, rows, noun, axes, extremes, panels, network, walk}`:
 
   - **The name** is the design's `meta.name`, else the first frame's kind with its first
     letter capitalized (`"Line chart"`).
@@ -23,6 +23,11 @@ defmodule Macaw.Frame.Summary do
   - **A network** (a tree's, a cluster's, a sankey's or a force layout's, spec/13 §5) says
     its nodes and links as its layers' layout steps answer them, a tree's depth and a flow
     diagram's total value, in a sentence after the kind's.
+  - **A diagram** (spec/13 §7.3) is walked after its kind (`walk`): a layered graph by its
+    entry nodes and the paths from them, a sequence diagram by its messages in order, a
+    Gantt chart by its sections and tasks with their dates, a timeline by its periods and
+    events. A layered step's `diagram` option names a state, class or ER diagram, and a
+    Gantt step of milestones alone a timeline.
 
   `text/1` writes it as sentences (§2.5). `table/2` is the data-table fallback
   (`Macaw.Frame.Summary.Table`, §4), and `attrs/2` and `description/2` name the element
@@ -71,7 +76,8 @@ defmodule Macaw.Frame.Summary do
           axes: [axis()],
           extremes: [extreme()],
           panels: %{count: non_neg_integer(), by: String.t() | nil} | nil,
-          network: map() | nil
+          network: map() | nil,
+          walk: String.t() | nil
         }
 
   @type t :: %__MODULE__{name: String.t(), frames: [frame()]}
@@ -190,7 +196,7 @@ defmodule Macaw.Frame.Summary do
     counted = List.first(valued) || Enum.max_by(data, & &1.contribution.count, fn -> nil end)
     kind = kind(model, data, value)
 
-    %{
+    frame = %{
       name: name,
       kind: kind,
       series: series(data),
@@ -199,8 +205,27 @@ defmodule Macaw.Frame.Summary do
       axes: axes(model, entries, valued, value, opts),
       extremes: extremes(valued, formatters),
       panels: panels(model),
-      network: network(entries)
+      network: network(entries),
+      walk: nil
     }
+
+    # A diagram's rows are its nodes, messages, tasks or events, and its positions are the
+    # layout's, no reading: it is walked (spec/13 §7.3) and has no extremes, its series
+    # only those a series channel reads.
+    case Macaw.Frame.Summary.Diagram.walk(entries) do
+      nil ->
+        frame
+
+      walk ->
+        %{
+          frame
+          | rows: walk.rows,
+            noun: walk.noun,
+            series: series(Enum.filter(data, &(&1.series != nil))),
+            extremes: [],
+            walk: walk.text
+        }
+    end
   end
 
   # A network's or a tree's counts (spec/13 §5): its nodes and links as its layers' layout
@@ -271,22 +296,31 @@ defmodule Macaw.Frame.Summary do
         op == nil -> nil
         op == "partition" and Enum.any?(data, &(&1.kind == "arc")) -> "sunburst"
         Map.has_key?(@operations, op) -> Map.fetch!(@operations, op)
-        true -> step_phrase(value, op)
+        true -> step_phrase(value, op, step)
       end
     end)
   end
 
-  defp step_phrase(%Value{registry: %{operations: operations}}, op) do
+  # A step's phrase: by its node where the step names its diagram by an option
+  # (`phrase/1`, spec/13 §7.3), else its own.
+  defp step_phrase(%Value{registry: %{operations: operations}}, op, step) do
     with {:ok, module} <- Macaw.Data.Operations.Registry.transform(operations, op),
-         true <- function_exported?(module, :phrase, 0),
-         phrase when is_binary(phrase) <- module.phrase() do
+         phrase when is_binary(phrase) <- module_phrase(module, step) do
       phrase
     else
       _none -> nil
     end
   end
 
-  defp step_phrase(_value, _op), do: nil
+  defp step_phrase(_value, _op, _step), do: nil
+
+  defp module_phrase(module, step) do
+    cond do
+      function_exported?(module, :phrase, 1) -> module.phrase(step)
+      function_exported?(module, :phrase, 0) -> module.phrase()
+      true -> nil
+    end
+  end
 
   # What a frame's rows are called, by its first data layer's word.
   defp noun(%Model{name: :geographic}, _counted, _kind), do: "shapes"
@@ -613,9 +647,15 @@ defmodule Macaw.Frame.Summary do
         nil -> said <> "."
       end
 
-    case Map.get(frame, :network) do
+    said =
+      case Map.get(frame, :network) do
+        nil -> said
+        network -> said <> " " <> network_sentence(network)
+      end
+
+    case Map.get(frame, :walk) do
       nil -> said
-      network -> said <> " " <> network_sentence(network)
+      walk -> said <> " " <> walk
     end
   end
 

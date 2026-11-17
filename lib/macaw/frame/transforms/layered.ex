@@ -15,7 +15,9 @@ defmodule Macaw.Frame.Transforms.Layered do
   `padding` (`8`) around it (`Macaw.Draw.Text.width/2`), squared for a `circle`, widened
   for a `diamond`; each edge label's box likewise. `direction` (`tb`, `bt`, `lr`, `rl`),
   `routing` (`spline`, `polyline`, `orthogonal`), `rank_sep` (`50`) and `node_sep` (`20`)
-  reach the layout; the drawing is centered in the plot where it fits.
+  reach the layout; the drawing is centered in the plot where it fits. `diagram`
+  (`flowchart`, `state`, `class`, `er`) names the diagram in a summary (`phrase/1`) and
+  changes nothing drawn.
 
   `output: "nodes"` answers one row per node: the nodes table's columns (or `id`,
   `label`, `shape`, `group` without one) with `x`, `y` (the center), `width`, `height`,
@@ -46,6 +48,29 @@ defmodule Macaw.Frame.Transforms.Layered do
   @spec phrase() :: String.t()
   def phrase, do: "flowchart"
 
+  @diagrams %{
+    flowchart: "flowchart",
+    state: "state diagram",
+    class: "class diagram",
+    er: "ER diagram"
+  }
+
+  @doc """
+  What the frame is called by this step's node (spec/13 §7.3): the diagram its `diagram`
+  option names, a `"flowchart"`, `"state diagram"`, `"class diagram"` or `"ER diagram"`.
+  """
+  @spec phrase(map()) :: String.t()
+  def phrase(%{"diagram" => diagram}) when is_map_key(@diagrams, diagram),
+    do: Map.fetch!(@diagrams, diagram)
+
+  def phrase(%{"diagram" => diagram}) when is_binary(diagram) do
+    Enum.find_value(@diagrams, phrase(), fn {name, said} ->
+      if Atom.to_string(name) == diagram, do: said
+    end)
+  end
+
+  def phrase(_node), do: phrase()
+
   @impl true
   def options,
     do:
@@ -54,7 +79,13 @@ defmodule Macaw.Frame.Transforms.Layered do
           {"direction",
            %Option{type: {:enum, Layered.directions()}, default: :tb, doc: "the rank axis"}},
           {"routing",
-           %Option{type: {:enum, Layered.routings()}, default: :spline, doc: "the edges' routes"}}
+           %Option{type: {:enum, Layered.routings()}, default: :spline, doc: "the edges' routes"}},
+          {"diagram",
+           %Option{
+             type: {:enum, Map.keys(@diagrams)},
+             default: :flowchart,
+             doc: "the diagram the graph is, which names it in a summary"
+           }}
         ] ++ spacing() ++ [output()]
 
   @doc false

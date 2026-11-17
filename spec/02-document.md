@@ -235,12 +235,14 @@ A **slot** is a typed input the design reads, the design's side of a component s
 | `requires` | `{:map, {:list, {:enum, fact keys}}}` | `:binding` | `%{}` | `:override` |
 | `optional` | `{:list, :name}` | `:binding` | `[]` | `:override` |
 | `many` | `{:list, :name}` | `:binding` | `[]` | `:override` |
+| `rows` | `{:list, :term}` | `:content` | `nil` | `:override` |
 | `doc` | `:string` | `:content` | `nil` | `:override` |
 
 - **`fields` are the slot's roles.** On a surface each is bound to a field of the source by the placement (`fields: %{role => field}`), and the Frame reads rows by the bound field ([macaw_component 02 §2](https://github.com/dcoai/macaw_component/blob/main/spec/02-rendering.md)). Standalone, a role is the field of the same name.
 - **`types` is what a field is,** one of the six data-model types. A name under `types` that `fields` does not list is `{:undeclared, :field, field}` at `[:slots, slot, :types, field]`. A field with no type is any type. Rendering reads no type: a scale says how a column maps to the plot; the type says what the column is, which is what lets a tool derive the scale a person did not write.
 - **`requires` states a contract:** each listed field maps to the fact keys (§7.3) the bound schema must give it. `:identity` among them makes the role an identity role and `:window` a window role of the component slot. A name `fields` does not list is `{:undeclared, :field, field}` at `[:slots, slot, :requires, field]`.
 - **`optional` and `many`** list roles the placement may leave unbound, and roles that take a list of fields (a chart's series columns). A name `fields` does not list is the same fault at the key.
+- **`rows` are static rows**, each a map of the slot's fields: what a text form fills a diagram's slots with ([13-catalogs](13-catalogs.md#catalogs-second-diagrams)). A name `fields` does not list is the same fault at `[:slots, slot, :rows, i, name]`, and a row that is no map `{:type, :row}` at `[:slots, slot, :rows, i]`. The Frame reads them as the delivery a source of the slot's own schema would make (each field at its declared type, `:text` where none is declared, its identity from `requires`), packed column by column with no row built, when the cell binds no source to the slot; a source bound to it replaces them.
 - visualize's `default` (a pool entry a slot falls back to) is not carried over: a surface's placement binds every slot explicitly, and a standalone host binds by name.
 
 ```test:document-slots-rule

@@ -192,20 +192,25 @@ defmodule Macaw.Frame.TextForms.Er do
           end)
 
         fragment =
-          Forms.graph(nodes, Enum.reverse(state.edges), %{"direction" => "tb"}, %{
-            "attributes" =>
-              Forms.slot(
-                ~w(entity name type key),
-                %{
-                  "entity" => :category,
-                  "name" => :text,
-                  "type" => :category,
-                  "key" => :category
-                },
-                Enum.map(attributes, &elem(&1, 0)),
-                optional: ["key"]
-              )
-          })
+          Forms.graph(
+            nodes,
+            Enum.reverse(state.edges),
+            %{"direction" => "tb", "diagram" => "er"},
+            %{
+              "attributes" =>
+                Forms.slot(
+                  ~w(entity name type key),
+                  %{
+                    "entity" => :category,
+                    "name" => :text,
+                    "type" => :category,
+                    "key" => :category
+                  },
+                  Enum.map(attributes, &elem(&1, 0)),
+                  optional: ["key"]
+                )
+            }
+          )
 
         %{n: n, text: text} = header
         head = {n, 1, String.length(text)}

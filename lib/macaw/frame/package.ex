@@ -51,7 +51,7 @@ defmodule Macaw.Frame.Package do
     ] ++ Macaw.Frame.Transforms.all() ++ catalogs()
   end
 
-  @doc "The package's catalog fragments (spec/13 §4–§6), in the spec's order."
+  @doc "The package's catalog fragments (spec/13 §4–§6, §7.3's diagrams), in the spec's order."
   @spec catalogs() :: [module()]
   def catalogs do
     [
@@ -85,7 +85,14 @@ defmodule Macaw.Frame.Package do
       Macaw.Frame.Maps.Hexbin,
       Macaw.Frame.Maps.Density,
       Macaw.Frame.Maps.Contour,
-      Macaw.Frame.Maps.Voronoi
+      Macaw.Frame.Maps.Voronoi,
+      Macaw.Frame.Diagrams.Flowchart,
+      Macaw.Frame.Diagrams.Sequence,
+      Macaw.Frame.Diagrams.State,
+      Macaw.Frame.Diagrams.Class,
+      Macaw.Frame.Diagrams.Er,
+      Macaw.Frame.Diagrams.Gantt,
+      Macaw.Frame.Diagrams.Timeline
     ]
   end
 end

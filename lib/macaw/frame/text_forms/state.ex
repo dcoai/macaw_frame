@@ -210,7 +210,7 @@ defmodule Macaw.Frame.TextForms.State do
           state.edges |> Enum.reverse() |> Enum.zip(Enum.reverse(state.at.edges)) |> placed(index)
 
         fragment =
-          Forms.graph(nodes, edges, %{"direction" => "tb"}, %{
+          Forms.graph(nodes, edges, %{"direction" => "tb", "diagram" => "state"}, %{
             "groups" =>
               Forms.slot(
                 ~w(id label parent),

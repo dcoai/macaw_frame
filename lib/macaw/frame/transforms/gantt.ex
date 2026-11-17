@@ -19,9 +19,10 @@ defmodule Macaw.Frame.Transforms.Gantt do
   Outputs, one table each:
 
   - `"bars"`: the task rows that are no milestone, with `x`, `y` (the center), `width`,
-    `height`, `x0`, `y0`, `x1`, `y1`: what a `node` draws;
+    `height`, `x0`, `y0`, `x1`, `y1`: what a `node` draws; and `start` and `end`, the
+    task's start and end as the layout resolved them, what a summary says;
   - `"milestones"`: the milestone rows with `x`, `y`, `width`, `height` and `shape`
-    `diamond`;
+    `diamond`, and `start` and `end`, both its date;
   - `"dependencies"`: `source`, `target` and the routed `path`, one per `after` edge, with
     its ends' places and bearings: what an `edge` draws;
   - `"grid"`: one row per tick, `x0` the tick, `x1` the next tick (the plot's right edge
@@ -50,6 +51,8 @@ defmodule Macaw.Frame.Transforms.Gantt do
   # The least width of a grid column, so its header reads.
   @column 80
   @ends ~w(start_x start_y start_angle end_x end_y end_angle)
+  # A task's resolved start and end, as the layout placed it, what a summary says.
+  @span [{"start", :term}, {"end", :term}]
 
   @impl true
   def name, do: "gantt"
@@ -57,6 +60,14 @@ defmodule Macaw.Frame.Transforms.Gantt do
   @doc "What the frame is called when a data layer's rows are laid out by this step (spec/11 §2.2)."
   @spec phrase() :: String.t()
   def phrase, do: "Gantt chart"
+
+  @doc """
+  What the frame is called by this step's node (spec/13 §7.3): a `"timeline"` when every
+  task is a milestone, else a `"Gantt chart"`.
+  """
+  @spec phrase(map()) :: String.t()
+  def phrase(%{"milestone" => true}), do: "timeline"
+  def phrase(_node), do: phrase()
 
   @impl true
   def options do
@@ -98,9 +109,9 @@ defmodule Macaw.Frame.Transforms.Gantt do
     do: [{"label", :term}, {"y0", :number}, {"y1", :number}]
 
   def outputs(%{"output" => :milestones}, columns),
-    do: Transforms.merged(columns, numbers(@box) ++ [{"shape", :term}])
+    do: Transforms.merged(columns, numbers(@box) ++ [{"shape", :term}] ++ @span)
 
-  def outputs(_node, columns), do: Transforms.merged(columns, numbers(@box))
+  def outputs(_node, columns), do: Transforms.merged(columns, numbers(@box) ++ @span)
 
   defp numbers(names), do: Enum.map(names, &{&1, :number})
 
@@ -269,7 +280,9 @@ defmodule Macaw.Frame.Transforms.Gantt do
       "x0" => Enum.map(bars, & &1.x0),
       "y0" => Enum.map(bars, &(&1.y0 + top)),
       "x1" => Enum.map(bars, & &1.x1),
-      "y1" => Enum.map(bars, &(&1.y1 + top))
+      "y1" => Enum.map(bars, &(&1.y1 + top)),
+      "start" => Enum.map(bars, & &1.start),
+      "end" => Enum.map(bars, & &1.end)
     }
 
     picked(table, bars, added, columns)
@@ -288,7 +301,9 @@ defmodule Macaw.Frame.Transforms.Gantt do
       "y0" => Enum.map(ms, &(&1.y - &1.size + top)),
       "x1" => Enum.map(ms, &(&1.x + &1.size)),
       "y1" => Enum.map(ms, &(&1.y + &1.size + top)),
-      "shape" => Enum.map(ms, fn _m -> "diamond" end)
+      "shape" => Enum.map(ms, fn _m -> "diamond" end),
+      "start" => Enum.map(ms, & &1.start),
+      "end" => Enum.map(ms, & &1.start)
     }
 
     picked(table, ms, added, columns)

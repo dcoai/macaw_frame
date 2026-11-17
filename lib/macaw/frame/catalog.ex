@@ -22,7 +22,11 @@ defmodule Macaw.Frame.Catalog do
   - **A use site** (`place/3`, §1.2) is `%{"ref" => id, "bind" => %{name => value},
     "stack" => [fragment]}`: the fragment fetched, its parameters bound by value (or to a
     state source as `{:state, name}`, left for the Frame's `"vars.<name>"`), the stacked
-    fragments laid over it, and the whole validated as one design.
+    fragments laid over it, and the whole validated as one design. A diagram's use site
+    may give `"text"` (spec/13 §7.3): the text read by the fragment's text form
+    (`text_form/0`) fills the fragment's slots with static rows and binds the parameters
+    its header sets (`text_bind/1`), so a diagram is authored as text or bound to sources
+    from the one fragment.
   - **The behavior's rules** (`check/1`, §1.1, §2): an id in its namespace, a fragment
     with no function, its free variables exactly its parameters.
 
@@ -86,6 +90,15 @@ defmodule Macaw.Frame.Catalog do
   @callback fixtures() :: [map()]
   @doc "What it is, for a person and a builder's library."
   @callback doc() :: String.t()
+  @doc """
+  A diagram's text form (spec/13 §7.3), a `Macaw.Frame.TextForm` whose design's slots are
+  the fragment's: a use site's `"text"` is read by it into the slots' static rows.
+  """
+  @callback text_form() :: module()
+  @doc "The parameters a text read by the text form sets, from the form's design (its header's)."
+  @callback text_bind(design :: map()) :: %{String.t() => term()}
+
+  @optional_callbacks text_form: 0, text_bind: 1
 
   @doc "The namespaces (§2): `:charts`, `:maps` and `:diagrams`."
   @spec namespaces() :: [atom(), ...]
@@ -246,7 +259,8 @@ defmodule Macaw.Frame.Catalog do
   type, a function in the fragment (`:function`), a parameter the fragment does not use
   (`{:unused, name}`) and a free variable it does not declare (`{:undeclared, name}`), a
   parameter without its declaration under `vars` (`{:no_declaration, name}`), no fixture
-  (`:no_fixtures`), and a doc that is no text.
+  (`:no_fixtures`), a doc that is no text, and a diagram without a text form
+  (`{[:text_form], :required}`, spec/13 §7.3).
   """
   @spec check(term()) :: :ok | {:error, [Fault.t(), ...]}
   def check(module) do
@@ -298,6 +312,10 @@ defmodule Macaw.Frame.Catalog do
         if(is_binary(module.doc()) and module.doc() != "",
           do: [],
           else: [{[:doc], {:type, :string}}]
+        ),
+        if(namespace != :diagrams or function_exported?(module, :text_form, 0),
+          do: [],
+          else: [{[:text_form], :required}]
         )
       ]
       |> List.flatten()

@@ -11,7 +11,11 @@ defmodule Macaw.Frame.Summary.Table do
     `<th scope="col">` cells named by field (the field's schema label where its slot has
     one) and a row of cells per row; an absent value is an empty cell, all text escaped.
   - **The columns** of a stacked layer are its series, its position field and its value;
-    of a layout, the fields its inline label reads and the field it is sized by; of any
+    of a layout, the fields its inline label reads and the field it is sized by; of a
+    diagram's items (spec/13 §7.3: a layered graph's nodes and edges, a sequence's
+    messages, a Gantt chart's tasks, a timeline's events), the item's own fields among
+    `id`, `source`, `target`, `from`, `to`, `label`, `kind`, `section`, `period`, `t`,
+    `start` and `end`, whether or not the layer is a data layer; of any
     other layer, the fields its label reads, then its channels' fields in the order
     `series`, `x`, `x0`, `x1`, `y`, `y0`, `y1`, `angle`, `r`, `start`, `end`, `inner`,
     `outer`, `value`, `median`, a channel only when it reads through a scale (or a
@@ -24,7 +28,7 @@ defmodule Macaw.Frame.Summary.Table do
 
   alias Macaw.Component.Context
   alias Macaw.Frame.{Columns, Summary, Value}
-  alias Macaw.Frame.Summary.Layers
+  alias Macaw.Frame.Summary.{Diagram, Layers}
 
   @limit 1000
   @channels ~w(series x x0 x1 y y0 y1 angle r start end inner outer value median)
@@ -53,7 +57,7 @@ defmodule Macaw.Frame.Summary.Table do
       tables =
         value
         |> Layers.entries()
-        |> Enum.filter(& &1.data?)
+        |> Enum.filter(&(&1.data? or Diagram.items?(&1)))
         |> Enum.map(&table(&1, limit, value))
         |> Enum.reject(&is_nil/1)
         |> Enum.uniq_by(&{&1.headers, &1.rows, &1.total})
@@ -140,6 +144,9 @@ defmodule Macaw.Frame.Summary.Table do
 
     columns =
       cond do
+        Diagram.items?(entry) ->
+          for f <- Diagram.fields(entry), do: %{field: f, scale: nil}
+
         Layers.step?(entry, "stack") and entry.value != nil ->
           at =
             Enum.find_value(["x", "x0", "y0"], fn channel ->

@@ -95,13 +95,15 @@ defmodule Macaw.Frame.Catalog.Use do
 
     with {:ok, module} <- module(registry, ref),
          :ok <- shapes(bind, stack),
+         {:ok, {set, rows}} <- text(module, field(site, "text")),
+         bind = Map.merge(set, Map.new(bind, fn {k, v} -> {Names.name(k), v} end)),
          :ok <- bindings(module.parameters(), bind),
          {:ok, stack} <- stacked(stack, registry) do
-      bind = Map.new(bind, fn {k, v} -> {Names.name(k), v} end)
       {state, literal} = Map.split_with(bind, fn {_k, v} -> match?({:state, _}, v) end)
 
       with {:ok, bound} <-
              Choice.resolve(Var.bind(Document, module.fragment(), urls(module, literal))),
+           bound = with_rows(bound, rows),
            stacked when is_map(stacked) <- Document.stack([bound | stack]),
            registry_opts = [registry: Keyword.get(opts, :registry, Macaw.Frame.__registry__())],
            {:ok, design} <- Document.check(stacked, registry_opts),
@@ -110,6 +112,54 @@ defmodule Macaw.Frame.Catalog.Use do
         {:ok, design}
       end
     end
+  end
+
+  # A diagram's text (spec/13 §7.3): read by the fragment's text form into the parameters
+  # its header sets and each slot's static rows, `{:ok, {%{}, %{}}}` for a site of none;
+  # a syntax fault at `["text", line, column]`.
+  defp text(_module, nil), do: {:ok, {%{}, %{}}}
+
+  defp text(module, text) when is_binary(text) do
+    if function_exported?(module, :text_form, 0) do
+      form = module.text_form()
+
+      case form.parse(text, []) do
+        {:ok, design, _source_map} ->
+          set =
+            if function_exported?(module, :text_bind, 1), do: module.text_bind(design), else: %{}
+
+          rows =
+            for {slot, %{rows: rows}} <- Map.get(design, :slots, %{}),
+                is_list(rows),
+                into: %{},
+                do: {slot, rows}
+
+          {:ok, {set, rows}}
+
+        {:error, faults} ->
+          {:error, for({[:text | at], reason} <- faults, do: {["text" | at], reason})}
+      end
+    else
+      {:error, [{["text"], {:no_text_form, module.id()}}]}
+    end
+  end
+
+  defp text(_module, _text), do: {:error, [{["text"], {:type, :string}}]}
+
+  # The fragment's slots holding a text's static rows.
+  defp with_rows(fragment, rows) when rows == %{}, do: fragment
+
+  defp with_rows(%{slots: slots} = fragment, rows) do
+    %{
+      fragment
+      | slots:
+          Map.new(slots, fn {slot, node} ->
+            case Map.fetch(rows, slot) do
+              {:ok, given} -> {slot, Map.put(node, :rows, given)}
+              :error -> {slot, node}
+            end
+          end)
+    }
   end
 
   # The site's stack, each element a fragment or a use site of a catalog fragment (a map

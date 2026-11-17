@@ -152,7 +152,15 @@ defmodule Macaw.Frame.PerfTest do
     "maps.map" => {2_887, 3_176},
     "maps.points" => {2_887, 3_176},
     "maps.tiles" => {2_887, 3_176},
-    "maps.voronoi" => {2_887, 3_176}
+    "maps.voronoi" => {2_887, 3_176},
+    # The diagrams' fixtures, counted on 2026-11-17 (macaw_frame#90) at 700 × 450.
+    "diagrams.flowchart" => {6_210, 6_831},
+    "diagrams.sequence" => {4_369, 4_806},
+    "diagrams.state" => {6_752, 7_428},
+    "diagrams.class" => {6_532, 7_186},
+    "diagrams.er" => {6_591, 7_251},
+    "diagrams.gantt" => {3_607, 3_968},
+    "diagrams.timeline" => {1_700, 1_870}
   }
 
   # perf-compile-cost

@@ -84,6 +84,82 @@ defmodule Macaw.Frame.Read do
   defp tuples?(_rows), do: false
 
   @doc """
+  A slot's static rows as the delivery a source would make of them (spec/02 §2.3, spec/13
+  §7.3): `{:ok, delivery}` holding a `Macaw.Data.Table` packed **column by column** from
+  the rows, one column per field of the slot in its order, each of the slot's declared
+  type (a field with none packs as `:term`) and read at the edge as `from/2` reads it (a
+  `Date` in a `:time` column as a `DateTime`); `:none` for a slot of no static rows; or
+  `{:error, {:rows, faults}}` for rows that do not pack. No row is built: each column is
+  read off the rows once.
+
+      iex> {:ok, d} = Macaw.Frame.Read.static(%{fields: ["id", "n"], types: %{"n" => :number}, rows: [%{"id" => "a", "n" => 1}]})
+      iex> Macaw.Data.Table.size(d.rows)
+      1
+      iex> Macaw.Frame.Read.static(%{fields: ["id"]})
+      :none
+  """
+  @spec static(term()) :: {:ok, Delivery.t()} | :none | {:error, {:rows, term()}}
+  def static(%{fields: fields, rows: rows} = slot) when is_list(fields) and is_list(rows) do
+    types = Map.get(slot, :types) || %{}
+
+    columns =
+      for field <- fields do
+        type = column_type(Map.get(types, field))
+        {field, type, Enum.map(rows, &Table.at_edge(type, cell(&1, field)))}
+      end
+
+    with {:ok, table} <- Table.new(columns),
+         {:ok, delivery} <- Delivery.new(table) do
+      {:ok, delivery}
+    else
+      {:error, faults} -> {:error, {:rows, faults}}
+    end
+  end
+
+  def static(_slot), do: :none
+
+  @doc """
+  The schema a slot of static rows is read under (spec/02 §2.3): each field at its
+  declared type (`:text` where none is declared), the fields its `requires` names with
+  `:identity` the identity; `nil` for a slot of no static rows.
+
+      iex> schema = Macaw.Frame.Read.schema(%{fields: ["id"], requires: %{"id" => [:identity]}, rows: []})
+      iex> Macaw.Data.Schema.identity(schema)
+      ["id"]
+  """
+  @spec schema(term()) :: Macaw.Data.Schema.t() | nil
+  def schema(%{fields: fields, rows: rows} = slot) when is_list(fields) and is_list(rows) do
+    case Macaw.Data.Schema.new(described(slot)) do
+      {:ok, schema} -> schema
+      {:error, _faults} -> nil
+    end
+  end
+
+  def schema(_slot), do: nil
+
+  @doc false
+  # The field descriptions `schema/1` builds its schema of.
+  @spec described(map()) :: %{String.t() => map()}
+  def described(%{fields: fields} = slot) do
+    types = Map.get(slot, :types) || %{}
+    requires = Map.get(slot, :requires) || %{}
+
+    Map.new(fields, fn field ->
+      type = %{type: column_type(Map.get(types, field))}
+      identity? = :identity in List.wrap(Map.get(requires, field))
+      {field, if(identity?, do: Map.put(type, :identity, true), else: type)}
+    end)
+  end
+
+  defp column_type(type) when type in [:time, :number, :category, :text, :color, :point],
+    do: type
+
+  defp column_type(_type), do: :text
+
+  defp cell(%{} = row, field), do: Map.get(row, field)
+  defp cell(_row, _field), do: nil
+
+  @doc """
   The served facts that change the picture (§4.3): `window`, `resolution`,
   `reduced_with` and `complete_until`; `stale`, `capped` and `reduced_by` are left out.
 

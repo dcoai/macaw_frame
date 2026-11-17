@@ -177,7 +177,7 @@ defmodule Macaw.Frame.TextForms.Class do
         edges = Enum.reverse(state.edges)
 
         fragment =
-          Forms.graph(nodes, edges, %{"direction" => "tb"}, %{
+          Forms.graph(nodes, edges, %{"direction" => "tb", "diagram" => "class"}, %{
             "members" =>
               Forms.slot(
                 ~w(node text visibility kind),
