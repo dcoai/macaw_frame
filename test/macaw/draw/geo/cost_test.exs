@@ -107,12 +107,18 @@ defmodule Macaw.Draw.Geo.CostTest do
     points
   end
 
+  # One frame's budget in reductions (spec/12 §5.5): 16.7 ms at the rate spec/12 §5.1
+  # states, where 660,000 reductions stand for 25 ms (26,400 a ms; the 2,500-item grid's
+  # 3,350,000 for 100 ms is a faster 33,500), the lower rate so the bound is the stricter.
+  @frame_budget round(16.7 * 660_000 / 25)
+
   # perf-draw-delaunay-pin
-  # Delaunay.new/1 is visualize's quadratic construction (spec/09 §9.2): measured on
-  # 2026-11-16 (macaw_frame#24) at 30,969,385 reductions for 1,000 points (about 1.2 s) and
-  # 124,022,113 for 2,000, the cap a triangulating step reads (about 4.8 s). The cap's
-  # construction does not fit one 16.7 ms frame: §9.2's condition for the sweep-hull
-  # replacement already holds, and the pins hold the copied construction until it lands.
+  # Delaunay.new/1 is the sweep-hull (spec/09 §9.2, macaw_frame#38), measured on
+  # 2026-11-16 at 155,372 reductions for 1,000 points (about 8 ms) and 328,556 for 2,000,
+  # the cap a triangulating step reads (about 18 ms on the measuring host, where its map
+  # updates run slower than spec/12's rate), and 72,832 for 500 (about 3.7 ms). The
+  # incremental construction it replaced counted 30,969,385 and 124,022,113 (macaw_frame#24,
+  # about 1.2 s and 4.8 s).
   @tag timeout: 300_000
   @tag verifies: [
          "spec/09-draw-geo.md#geo-delaunay-bound-rule",
@@ -122,12 +128,28 @@ defmodule Macaw.Draw.Geo.CostTest do
     do: delaunay_pin_case()
 
   defp delaunay_pin_case do
-    for {n, measured, pin} <- [{1_000, 30_969_385, 34_066_324}, {2_000, 124_022_113, 136_424_325}] do
-      points = uniform(n)
-      {count, d} = Work.gate(fn -> Delaunay.new(points) end)
-      assert length(Delaunay.triangles(d)) == 2 * n - 2 - length(Delaunay.hull(d))
-      assert count <= pin, "#{n} points: #{count} over the pin #{pin} (measured #{measured})"
-    end
+    counts =
+      for {n, measured, pin, ms} <- [
+            {500, 72_832, 80_115, 3.7},
+            {1_000, 155_372, 170_909, 8},
+            {2_000, 328_556, 361_412, 18}
+          ],
+          into: %{} do
+        points = uniform(n)
+        {count, d} = Work.gate(fn -> Delaunay.new(points) end)
+        assert length(Delaunay.triangles(d)) == 2 * n - 2 - length(Delaunay.hull(d))
+
+        assert count <= pin,
+               "#{n} points: #{count} over the pin #{pin} (measured #{measured}, about #{ms} ms)"
+
+        {n, count}
+      end
+
+    assert counts[2_000] <= @frame_budget,
+           "the cap's #{counts[2_000]} reductions are over one frame's #{@frame_budget}"
+
+    assert counts[2_000] < 5 * counts[500],
+           "four times the points: #{counts[2_000]} against 5 x #{counts[500]}"
   end
 
   test "Voronoi of 1,000 points counts within its pin" do
@@ -140,9 +162,10 @@ defmodule Macaw.Draw.Geo.CostTest do
       end)
 
     assert length(elem(cells, 0)) == 1_000
-    # Measured 2026-11-16 (macaw_frame#24): 31,681,104 reductions (about 1.1 s), almost all
-    # of it the triangulation under the diagram (spec/09 §9.2).
-    assert count <= 34_849_214, "#{count} over the pin 34,849,214 (measured 31,681,104)"
+    # Measured 2026-11-16 (macaw_frame#38): 866,975 reductions (about 20 ms) over the
+    # sweep-hull; 31,681,104 (about 1.1 s) over the incremental construction it replaced
+    # (macaw_frame#24), almost all of it that triangulation (spec/09 §9.2).
+    assert count <= 953_673, "#{count} over the pin 953,673 (measured 866,975)"
   end
 
   # geo-cost-gates

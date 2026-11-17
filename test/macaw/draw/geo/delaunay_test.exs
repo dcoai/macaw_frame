@@ -8,7 +8,7 @@ defmodule Macaw.Draw.Geo.DelaunayTest do
 
   alias Macaw.Draw.Geo.{Delaunay, Voronoi}
   alias Macaw.Draw.IR
-  alias Macaw.Frame.Test.Total
+  alias Macaw.Frame.Test.{IncrementalDelaunay, Total}
 
   doctest Macaw.Draw.Geo.Delaunay
   doctest Macaw.Draw.Geo.Voronoi
@@ -232,19 +232,223 @@ defmodule Macaw.Draw.Geo.DelaunayTest do
     assert Enum.sort(boundary) == Enum.sort(hull_edges)
   end
 
+  # The guarantees over any point list: a point coincident with an earlier one is left
+  # out, so the counts are over the first occurrences.
+  defp guarantees(points) when length(points) < 3 do
+    d = Delaunay.new(points)
+    assert d.triangles == [] and d.hull == Enum.to_list(0..(length(points) - 1)//1)
+  end
+
   defp guarantees(points) do
     d = Delaunay.new(points)
-    n = length(points)
-    [p0, p1 | rest] = points
+    firsts = first_occurrences(points)
+    n = length(firsts)
+    distinct = Enum.map(firsts, &Enum.at(points, &1))
 
-    if Enum.all?(rest, &(orient(p0, p1, &1) == 0)) do
-      assert d.triangles == [] and length(d.hull) == 2
+    case distinct do
+      [p0, p1 | rest] when rest != [] ->
+        if Enum.all?(rest, &(orient(p0, p1, &1) == 0)) do
+          assert d.triangles == [] and length(d.hull) == 2
+        else
+          assert length(d.triangles) == 3 * (2 * n - 2 - length(d.hull))
+          assert_delaunay(d)
+          assert_hull_convex(d)
+          assert_halfedges(d)
+          assert d.triangles |> Enum.uniq() |> Enum.sort() == firsts
+        end
+
+      _fewer ->
+        assert d.triangles == [] and length(d.hull) == min(n, 2)
+    end
+  end
+
+  defp first_occurrences(points) do
+    points
+    |> Enum.with_index()
+    |> Enum.uniq_by(fn {{x, y}, _} -> {x + 0.0, y + 0.0} end)
+    |> Enum.map(&elem(&1, 1))
+  end
+
+  # Point sets of every kind the construction must answer: random floats in general
+  # position, a small integer lattice (duplicates, collinear runs and cocircular
+  # quadruples are common there, and exact), full grids, points on one circle, and points
+  # on one line with repeats.
+  @circle for {x, y} <- [{3, 4}, {4, 3}, {5, 0}],
+              {sx, sy} <- [{1, 1}, {-1, 1}, {1, -1}, {-1, -1}],
+              uniq: true,
+              do: {sx * x, sy * y}
+
+  defp point_sets do
+    one_of([
+      uniq_list_of({float(min: 0.0, max: 100.0), float(min: 0.0, max: 100.0)}, max_length: 40),
+      list_of({integer(-4..4), integer(-4..4)}, max_length: 30),
+      gen all(w <- integer(1..7), h <- integer(1..7), s <- integer(1..9)) do
+        for x <- 0..(w - 1), y <- 0..(h - 1), do: {x * s, y * s}
+      end,
+      list_of(member_of([{0, 0}, {0, 5}, {1, 1} | @circle]), max_length: 16),
+      list_of(map(integer(-10..10), &{&1, 2 * &1 + 1}), max_length: 12)
+    ])
+  end
+
+  # Triangles as point-index triples started at their lowest index, sorted: a triangle
+  # set whatever the construction's order.
+  defp normalized(flat) do
+    flat
+    |> Enum.chunk_every(3)
+    |> Enum.map(fn [a, b, c] ->
+      case Enum.min([a, b, c]) do
+        ^a -> {a, b, c}
+        ^b -> {b, c, a}
+        _ -> {c, a, b}
+      end
+    end)
+    |> Enum.sort()
+  end
+
+  # The in-circle determinant of a counter-clockwise triangle: zero exactly when p is on
+  # its circumcircle (integers, and floats that are exact, compute it exactly).
+  defp in_circle({ax, ay}, {bx, by}, {cx, cy}, {px, py}) do
+    {adx, ady, bdx, bdy, cdx, cdy} = {ax - px, ay - py, bx - px, by - py, cx - px, cy - py}
+
+    (adx * adx + ady * ady) * (bdx * cdy - cdx * bdy) -
+      (bdx * bdx + bdy * bdy) * (adx * cdy - cdx * ady) +
+      (cdx * cdx + cdy * cdy) * (adx * bdy - bdx * ady)
+  end
+
+  # The Delaunay subdivision a triangulation refines: its triangles merged across every
+  # interior edge whose four points are cocircular, each face as its set of points. Every
+  # Delaunay triangulation of a point set refines the same subdivision, so two agree up
+  # to the choice among cocircular points exactly when their subdivisions are equal.
+  defp subdivision(%Delaunay{points: points, triangles: flat, halfedges: halfedges}) do
+    pts = List.to_tuple(points)
+    tris = List.to_tuple(flat)
+    count = div(length(flat), 3)
+
+    parents =
+      halfedges
+      |> Enum.with_index()
+      |> Enum.reduce(Map.new(0..(count - 1)//1, &{&1, &1}), fn {o, e}, parents ->
+        t = div(e, 3)
+        u = div(o, 3)
+        far = elem(tris, 3 * u + rem(rem(o, 3) + 2, 3))
+        [a, b, c] = Enum.map(0..2, &elem(pts, elem(tris, 3 * t + &1)))
+
+        if o > e and in_circle(a, b, c, elem(pts, far)) == 0,
+          do: Map.put(parents, root(parents, t), root(parents, u)),
+          else: parents
+      end)
+
+    0..(count - 1)//1
+    |> Enum.group_by(
+      &root(parents, &1),
+      &MapSet.new(Enum.map(0..2, fn k -> elem(tris, 3 * &1 + k) end))
+    )
+    |> Map.values()
+    |> MapSet.new(&Enum.reduce(&1, MapSet.new(), fn s, acc -> MapSet.union(s, acc) end))
+  end
+
+  defp root(parents, t) do
+    case Map.fetch!(parents, t) do
+      ^t -> t
+      p -> root(parents, p)
+    end
+  end
+
+  # The sweep-hull agrees with the incremental construction it replaced (macaw_frame#38).
+  @tag verifies: ["spec/09-draw-geo.md#geo-delaunay-bound"]
+  property "the sweep-hull's triangles are the incremental construction's up to the choice among cocircular points, with the same hull, over random, lattice, grid, cocircular, collinear and duplicate point sets" do
+    check all(points <- point_sets(), max_runs: 300) do
+      d = Delaunay.new(points)
+      reference = IncrementalDelaunay.new(points)
+      assert d.hull == reference.hull
+      assert subdivision(d) == subdivision(reference)
+      assert length(d.triangles) == length(reference.triangles)
+    end
+  end
+
+  # Voronoi's circumcenter (the centroid for a degenerate triangle), for the reference
+  # diagram over the incremental construction's triangles.
+  defp circumcenter({x0, y0}, {x1, y1}, {x2, y2}) do
+    {ax, ay} = {x1 - x0, y1 - y0}
+    {bx, by} = {x2 - x0, y2 - y0}
+    d = 2 * (ax * by - ay * bx)
+
+    if abs(d) < 1.0e-10 do
+      {(x0 + x1 + x2) / 3, (y0 + y1 + y2) / 3}
     else
-      assert length(d.triangles) == 3 * (2 * n - 2 - length(d.hull))
-      assert_delaunay(d)
-      assert_hull_convex(d)
-      assert_halfedges(d)
-      assert d.triangles |> Enum.uniq() |> Enum.sort() == Enum.to_list(0..(n - 1))
+      al = ax * ax + ay * ay
+      bl = bx * bx + by * by
+      {x0 + (by * al - ay * bl) / d, y0 + (ax * bl - bx * al) / d}
+    end
+  end
+
+  # A cell with vertices nearer than rounding merged, cyclically: cocircular points give
+  # several triangles one circumcenter, so the two constructions may repeat one vertex
+  # a different number of times.
+  defp merged(cell) do
+    close = fn {ax, ay}, {bx, by} -> abs(ax - bx) + abs(ay - by) < 1.0e-6 end
+
+    cell =
+      Enum.dedup_by(cell, fn {x, y} -> {Float.round(x * 1.0, 5), Float.round(y * 1.0, 5)} end)
+
+    case cell do
+      [first | _] when length(cell) > 1 ->
+        if close.(first, List.last(cell)), do: Enum.drop(cell, -1), else: cell
+
+      _ ->
+        cell
+    end
+  end
+
+  # Two cells the same polygon up to rounding, whichever vertex each starts at (a vertex
+  # due west of its site may sort first or last by its angle).
+  defp same_cell?(a, b) do
+    {a, b} = {merged(a), merged(b)}
+
+    length(a) == length(b) and
+      Enum.any?(0..max(length(b) - 1, 0)//1, fn k ->
+        {head, tail} = Enum.split(b, k)
+
+        Enum.all?(Enum.zip(a, tail ++ head), fn {{ax, ay}, {bx, by}} ->
+          abs(ax - bx) + abs(ay - by) < 1.0e-6
+        end)
+      end)
+  end
+
+  # Edges as undirected segments with their ends rounded, a set.
+  defp undirected(edges) do
+    r = fn {x, y} -> {Float.round(x * 1.0, 9), Float.round(y * 1.0, 9)} end
+    MapSet.new(edges, fn {a, b} -> Enum.min_max([r.(a), r.(b)]) end)
+  end
+
+  # Voronoi's hull cells over the sweep-hull are the cells over the construction it replaced.
+  @tag verifies: ["spec/09-draw-geo.md#geo-voronoi-cells"]
+  property "every hull site's Voronoi cell over the sweep-hull is its cell over the incremental construction, over random and lattice point sets" do
+    check all(
+            points <-
+              one_of([
+                uniq_list_of({float(min: 0.0, max: 100.0), float(min: 0.0, max: 100.0)},
+                  min_length: 3,
+                  max_length: 40
+                ),
+                list_of({integer(-4..4), integer(-4..4)}, min_length: 3, max_length: 30)
+              ]),
+            max_runs: 150
+          ) do
+      {:ok, v} = Voronoi.new(points, {-120, -120, 220, 220})
+      reference = IncrementalDelaunay.new(points)
+      pts = List.to_tuple(points)
+
+      centers =
+        for [i, j, k] <- Delaunay.triangles(reference),
+            do: circumcenter(elem(pts, i), elem(pts, j), elem(pts, k))
+
+      before = %{v | delaunay: reference, circumcenters: centers}
+
+      for i <- reference.hull do
+        assert same_cell?(Voronoi.cell(v, i), Voronoi.cell(before, i)),
+               "hull site #{i}: #{inspect(Voronoi.cell(v, i))} against #{inspect(Voronoi.cell(before, i))}"
+      end
     end
   end
 
@@ -269,9 +473,12 @@ defmodule Macaw.Draw.Geo.DelaunayTest do
       do: guarantees(points)
     )
 
+    check(all(points <- point_sets(), max_runs: 200), do: guarantees(points))
+
     guarantees(for x <- 0..6, y <- 0..5, do: {x * 10, y * 10})
     guarantees(@points)
-    assert Delaunay.new(@points).triangles == @visualize_triangles
+    # visualize's triangles, in the sweep-hull's own order (§9.2).
+    assert normalized(Delaunay.new(@points).triangles) == normalized(@visualize_triangles)
 
     assert %{triangles: [], halfedges: [], hull: []} = Delaunay.new([])
     assert %{triangles: [], hull: [0]} = Delaunay.new([{1, 1}])
@@ -379,16 +586,28 @@ defmodule Macaw.Draw.Geo.DelaunayTest do
     assert_tiles_bounds(v, @points)
     assert Enum.all?(Voronoi.cells(v), &(length(&1) >= 3))
 
-    # Interior edges are visualize's, in its order.
+    # Interior edges are in the stated order: for each triangle in order and each of its
+    # edges in turn, a pair once at its lower triangle. They are visualize's edges, in
+    # the sweep-hull's order (§9.2) and up to rounding, since a circumcenter is computed
+    # from its triangle's points in the order the construction holds them.
     inside = fn {x, y} -> x >= 0 and x <= 100 and y >= 0 and y <= 100 end
     ours = Voronoi.edges(v)
+    centers = List.to_tuple(v.circumcenters)
 
     pairs =
       Enum.filter(ours, fn {a, b} ->
         inside.(a) and inside.(b) and a in v.circumcenters and b in v.circumcenters
       end)
 
-    assert pairs == @visualize_edges
+    stated =
+      for {o, e} <- Enum.with_index(d.halfedges),
+          o > e,
+          segment = {elem(centers, div(e, 3)), elem(centers, div(o, 3))},
+          inside.(elem(segment, 0)) and inside.(elem(segment, 1)),
+          do: segment
+
+    assert pairs == stated
+    assert undirected(pairs) == undirected(@visualize_edges)
     assert Enum.all?(ours, fn {a, b} -> inside.(a) and inside.(b) end)
 
     # Collinear sites: strips; one site: the bounds; a duplicate: nothing.

@@ -13,12 +13,14 @@ defmodule Macaw.Draw.Geo.Delaunay do
   opposite half-edge, or −1 on the hull) and `hull` (counter-clockwise from the leftmost
   point, lowest `x` then lowest `y`).
 
-  **The construction is visualize's, unchanged** (§9.2, decision 12): incremental
-  insertion (Bowyer–Watson) over ghost triangles that stand for the region beyond each hull
-  edge, so its triangulations match visualize's triangle for triangle. Each insertion scans
-  every triangle, so it is quadratic in the points; its cost is pinned at 1,000 and 2,000
-  points, and the second cut replaces it by a sweep-hull construction, O(n log n), when the
-  pin no longer fits the frame budget.
+  **The construction is a sweep-hull** (§9.1, §9.2, decision 12), Delaunator's, the
+  construction under d3-delaunay: a seed triangle, then the other points in order of
+  distance from its circumcenter, each joined to the hull edges it sees, the hull kept as
+  a linked cycle with a hash of its points by angle, and each new triangle legalized by
+  Lawson flips over an explicit stack. It is O(n log n) and pure Elixir: point
+  coordinates in a tuple, the working arrays in maps. It replaced visualize's incremental
+  insertion (macaw_frame#38), whose triangles it matches up to the choice among
+  cocircular points; the triangles' order is its own.
   """
 
   alias Macaw.Draw.IR
@@ -62,23 +64,21 @@ defmodule Macaw.Draw.Geo.Delaunay do
   defp point?({x, y}), do: is_number(x) and is_number(y)
   defp point?(_p), do: false
 
+  defp build(points) when length(points) < 3,
+    do: %__MODULE__{points: points, hull: Enum.to_list(0..(length(points) - 1)//1)}
+
   defp build(points) do
     n = length(points)
-    coords = points |> Enum.with_index() |> Map.new(fn {p, i} -> {i, p} end)
+    xy = List.to_tuple(for {x, y} <- points, do: {x + 0.0, y + 0.0})
+    ids = distinct(xy, n)
 
-    triangles = if n < 3, do: [], else: triangulate(coords, n)
-    real = Enum.reject(triangles, &ghost?/1)
+    case sweep(xy, ids) do
+      nil ->
+        %__MODULE__{points: points, hull: collinear_hull(xy, ids)}
 
-    hull =
-      cond do
-        n < 3 -> Enum.to_list(0..(n - 1)//1)
-        real == [] -> collinear_hull(coords, n)
-        true -> hull_from_ghosts(triangles, coords)
-      end
-
-    flat = Enum.flat_map(real, fn {a, b, c} -> [a, b, c] end)
-
-    %__MODULE__{points: points, triangles: flat, halfedges: halfedges(real), hull: hull}
+      {triangles, halfedges, hull} ->
+        %__MODULE__{points: points, triangles: triangles, halfedges: halfedges, hull: hull}
+    end
   end
 
   @doc "The triangles as `[i, j, k]` point indexes, in construction order, each counter-clockwise."
@@ -213,112 +213,412 @@ defmodule Macaw.Draw.Geo.Delaunay do
   defp bad, do: {:error, [{[], {:type, :delaunay}}]}
 
   # ------------------------------------------------------------------
-  # Construction. Triangles are `{a, b, c}` tuples of point indices, counter-clockwise.
-  # A ghost `{v, u, :inf}` stands for the unbounded region beyond the hull edge u -> v
-  # (the real triangle lies to the left of u -> v, the ghost to its right), so the cavity
-  # a new point opens is found by one rule for real and ghost triangles alike.
+  # Construction: the sweep-hull of Delaunator (§9.1). Coordinates are floats in a tuple
+  # indexed by point, and the arithmetic on them is guarded as floats so it stays unboxed.
+  # The working arrays are maps keyed by integer: `ts`, triangle t as `{a, b, c, ha, hb,
+  # hc}`, its points and the twins of its half-edges 3t, 3t + 1 and 3t + 2 (−1 on the
+  # hull); `nxt` and `prv`, the advancing hull as a doubly linked cycle of points (a
+  # removed point links to itself); `htri`, the half-edge of the hull edge leaving each
+  # hull point; and `hash`, hull points by the pseudo-angle bucket of their direction from
+  # the seed's circumcenter, which finds a hull edge near a new point without walking the
+  # hull. Maps are read with `:erlang.map_get/2` and written with the update syntax:
+  # neither is a call the BEAM charges a reduction for, and their updates are most of the
+  # construction's time (2,000 points: about 36,000 updates of a 4,000-entry map).
   # ------------------------------------------------------------------
 
-  defp ghost?({_, _, :inf}), do: true
-  defp ghost?(_), do: false
+  # The distinct points' indexes in input order: a point coincident with an earlier one
+  # (numerically: `1` and `1.0` coincide, and `-0.0` and `0.0`) is left out.
+  defp distinct(xy, n), do: distinct(xy, 0, n, %{}, [])
 
-  defp triangulate(coords, n) do
-    # Seed with the first three distinct, non-collinear points; distinct points that
-    # were collinear with the first two are inserted afterwards like any other.
-    {seed, pending, _seen, rest} = find_seed(coords, n)
+  defp distinct(_xy, n, n, _seen, acc), do: :lists.reverse(acc)
 
-    case seed do
-      nil ->
-        []
+  defp distinct(xy, i, n, seen, acc) do
+    p = elem(xy, i)
 
-      {a, b, c} ->
-        {a, b, c} = if orient(coords, a, b, c) > 0, do: {a, b, c}, else: {a, c, b}
-        initial = [{a, b, c}, {b, a, :inf}, {c, b, :inf}, {a, c, :inf}]
-        seen = MapSet.new([coords[a], coords[b], coords[c]])
-
-        {tris, _seen} =
-          Enum.reduce(pending ++ rest, {initial, seen}, fn i, {tris, seen} ->
-            if MapSet.member?(seen, coords[i]) do
-              {tris, seen}
-            else
-              {insert(tris, coords, i), MapSet.put(seen, coords[i])}
-            end
-          end)
-
-        tris
+    case seen do
+      %{^p => _} -> distinct(xy, i + 1, n, seen, acc)
+      _ -> distinct(xy, i + 1, n, Map.put(seen, p, i), [i | acc])
     end
   end
 
-  defp find_seed(coords, n), do: find_seed(coords, Enum.to_list(0..(n - 1)//1), [], MapSet.new())
+  # {triangles, halfedges, hull}, or nil when the distinct points are fewer than three or
+  # all on one line.
+  defp sweep(xy, ids) do
+    case seed(xy, ids) do
+      nil -> nil
+      {i0, i1, i2} -> sweep(xy, ids, i0, i1, i2)
+    end
+  end
 
-  defp find_seed(_coords, [], pending, seen), do: {nil, Enum.reverse(pending), seen, []}
+  defp sweep(xy, ids, i0, i1, i2) do
+    {x0, y0} = elem(xy, i0)
+    {x1, y1} = elem(xy, i1)
+    {x2, y2} = elem(xy, i2)
 
-  defp find_seed(coords, [i | rest], pending, seen) do
-    cond do
-      MapSet.member?(seen, coords[i]) ->
-        find_seed(coords, rest, pending, seen)
+    {i1, i2, x1, y1, x2, y2} =
+      if (x1 - x0) * (y2 - y0) - (y1 - y0) * (x2 - x0) > 0,
+        do: {i1, i2, x1, y1, x2, y2},
+        else: {i2, i1, x2, y2, x1, y1}
 
-      length(pending) < 2 ->
-        find_seed(coords, rest, [i | pending], MapSet.put(seen, coords[i]))
+    {cx, cy} = circumcenter(x0, y0, x1, y1, x2, y2)
 
-      true ->
-        # `pending` is newest-first; the seed pair is the first two distinct points.
-        [a, b | others] = Enum.reverse(pending)
+    order =
+      :lists.sort(
+        for i <- ids, i != i0 and i != i1 and i != i2 do
+          {x, y} = elem(xy, i)
+          {(x - cx) * (x - cx) + (y - cy) * (y - cy), i}
+        end
+      )
 
-        if orient(coords, a, b, i) == 0 do
-          find_seed(coords, rest, [i | pending], MapSet.put(seen, coords[i]))
-        else
-          {{a, b, i}, others, MapSet.put(seen, coords[i]), rest}
+    hs = max(1, ceil(:math.sqrt(length(ids))))
+    k = {xy, cx, cy, hs}
+
+    hash =
+      Enum.reduce([{i0, x0, y0}, {i1, x1, y1}, {i2, x2, y2}], %{}, fn {i, x, y}, acc ->
+        Map.put(acc, hash_key(x, y, cx, cy, hs), i)
+      end)
+
+    state =
+      {%{0 => {i0, i1, i2, -1, -1, -1}}, %{i0 => i1, i1 => i2, i2 => i0},
+       %{i0 => i2, i1 => i0, i2 => i1}, %{i0 => 0, i1 => 1, i2 => 2}, hash, 3, i0}
+
+    {ts, nxt, _prv, _htri, _hash, tn, last} = insert_all(order, k, state)
+    {triangles, halfedges} = flatten(ts, div(tn, 3) - 1, [], [])
+    {triangles, halfedges, hull_from(nxt, last, xy)}
+  end
+
+  # The seed (Delaunator's): the point nearest the bounding box's center, the point
+  # nearest it, and the third that makes the smallest circumcircle with them. The two
+  # nearest points leave no point inside that circle, so every later point, taken by
+  # distance from its center, lies outside the hull built so far.
+  defp seed(xy, [first | _] = ids) do
+    {fx, fy} = elem(xy, first)
+    {minx, miny, maxx, maxy} = bbox(ids, xy, fx, fy, fx, fy)
+    {i0, _} = nearest(ids, xy, (minx + maxx) / 2, (miny + maxy) / 2, nil, nil, nil)
+    {x0, y0} = elem(xy, i0)
+
+    case nearest(ids, xy, x0, y0, i0, nil, nil) do
+      {nil, _} ->
+        nil
+
+      {i1, _} ->
+        {x1, y1} = elem(xy, i1)
+
+        case smallest(ids, xy, x0, y0, x1, y1, i0, i1, nil, nil) do
+          nil -> nil
+          i2 -> {i0, i1, i2}
         end
     end
   end
 
-  defp insert(tris, coords, p) do
-    {bad, good} = Enum.split_with(tris, &in_cavity?(&1, coords, p))
+  defp bbox([], _xy, minx, miny, maxx, maxy), do: {minx, miny, maxx, maxy}
 
-    edges = Enum.flat_map(bad, fn {a, b, c} -> [{a, b}, {b, c}, {c, a}] end)
-    edge_set = MapSet.new(edges)
-
-    fresh =
-      edges
-      |> Enum.reject(fn {u, v} -> MapSet.member?(edge_set, {v, u}) end)
-      |> Enum.map(fn
-        {:inf, v} -> {v, p, :inf}
-        {u, :inf} -> {p, u, :inf}
-        {u, v} -> {u, v, p}
-      end)
-
-    good ++ fresh
+  defp bbox([i | rest], xy, minx, miny, maxx, maxy) do
+    {x, y} = elem(xy, i)
+    bbox(rest, xy, min(minx, x), min(miny, y), max(maxx, x), max(maxy, y))
   end
 
-  # A real triangle is opened when p is strictly inside its circumcircle; a ghost when p
-  # lies beyond its hull edge, or on that edge between the endpoints.
-  defp in_cavity?({v, u, :inf}, coords, p) do
-    case orient(coords, v, u, p) do
-      o when o > 0 -> true
-      o when o < 0 -> false
-      _ -> between?(coords, u, v, p)
+  # The point nearest {px, py} other than `skip`, the lowest index on a tie.
+  defp nearest([], _xy, _px, _py, _skip, best, d), do: {best, d}
+
+  defp nearest([skip | rest], xy, px, py, skip, best, d),
+    do: nearest(rest, xy, px, py, skip, best, d)
+
+  defp nearest([i | rest], xy, px, py, skip, best, d) do
+    {x, y} = elem(xy, i)
+    di = (x - px) * (x - px) + (y - py) * (y - py)
+
+    if best == nil or di < d,
+      do: nearest(rest, xy, px, py, skip, i, di),
+      else: nearest(rest, xy, px, py, skip, best, d)
+  end
+
+  # The point other than i0 and i1 whose circumcircle with them is smallest; nil when every
+  # other point is on their line.
+  defp smallest([], _xy, _x0, _y0, _x1, _y1, _i0, _i1, best, _r), do: best
+
+  defp smallest([i | rest], xy, x0, y0, x1, y1, i0, i1, best, r) when i == i0 or i == i1,
+    do: smallest(rest, xy, x0, y0, x1, y1, i0, i1, best, r)
+
+  defp smallest([i | rest], xy, x0, y0, x1, y1, i0, i1, best, r) do
+    {x, y} = elem(xy, i)
+
+    case circumradius2(x0, y0, x1, y1, x, y) do
+      ri when ri != nil and (best == nil or ri < r) ->
+        smallest(rest, xy, x0, y0, x1, y1, i0, i1, i, ri)
+
+      _ ->
+        smallest(rest, xy, x0, y0, x1, y1, i0, i1, best, r)
     end
   end
 
-  defp in_cavity?({a, b, c}, coords, p), do: in_circle(coords, a, b, c, p) > 0
+  # The squared circumradius, or nil for three points on a line.
+  defp circumradius2(ax, ay, bx, by, cx, cy) do
+    dx = bx - ax
+    dy = by - ay
+    ex = cx - ax
+    ey = cy - ay
+    det = dx * ey - dy * ex
 
-  # Twice the signed area of a -> b -> c: positive when counter-clockwise.
-  defp orient(coords, a, b, c) do
-    {ax, ay} = coords[a]
-    {bx, by} = coords[b]
-    {cx, cy} = coords[c]
-    (bx - ax) * (cy - ay) - (by - ay) * (cx - ax)
+    if det == 0 do
+      nil
+    else
+      bl = dx * dx + dy * dy
+      cl = ex * ex + ey * ey
+      d = 0.5 / det
+      x = (ey * bl - dy * cl) * d
+      y = (dx * cl - ex * bl) * d
+      x * x + y * y
+    end
   end
 
-  # The in-circle determinant, normalized by the triangle's orientation so it is
-  # positive exactly when p is strictly inside the circumcircle, whatever the vertex order.
-  defp in_circle(coords, a, b, c, p) do
-    {ax, ay} = coords[a]
-    {bx, by} = coords[b]
-    {cx, cy} = coords[c]
-    {px, py} = coords[p]
+  defp circumcenter(ax, ay, bx, by, cx, cy) do
+    dx = bx - ax
+    dy = by - ay
+    ex = cx - ax
+    ey = cy - ay
+    bl = dx * dx + dy * dy
+    cl = ex * ex + ey * ey
+    d = 0.5 / (dx * ey - dy * ex)
+    {ax + (ey * bl - dy * cl) * d, ay + (dx * cl - ex * bl) * d}
+  end
 
+  # The bucket of {x, y}'s direction from the center: a pseudo-angle in [0, 1), monotone
+  # in the true angle, scaled to the table's size.
+  defp hash_key(x, y, cx, cy, hs) do
+    dx = x - cx
+    dy = y - cy
+    s = abs(dx) + abs(dy)
+    p = if s == 0, do: 0.0, else: dx / s
+    a = if dy > 0, do: (3 - p) / 4, else: (1 + p) / 4
+    rem(trunc(a * hs), hs)
+  end
+
+  defp insert_all([], _k, state), do: state
+  defp insert_all([{_d, p} | rest], k, state), do: insert_all(rest, k, insert(p, k, state))
+
+  # Adds point p outside the hull: a triangle on every hull edge it sees, each legalized,
+  # and the hull's visible chain replaced by p.
+  defp insert(p, {xy, cx, cy, hs}, {ts, nxt, prv, htri, hash, tn, last} = state) do
+    {x, y} = elem(xy, p)
+    key = hash_key(x, y, cx, cy, hs)
+    start = :erlang.map_get(hash_find(hash, nxt, key, 0, hs, last), prv)
+
+    case visible(start, start, nxt, xy, x, y) do
+      # Seen from no hull edge: on the hull or inside it by rounding (exactly, the
+      # order leaves every new point outside), so it is left out, as Delaunator leaves it.
+      nil ->
+        state
+
+      e ->
+        q = :erlang.map_get(e, nxt)
+        ts = triangle(e, p, q, -1, -1, :erlang.map_get(e, htri), ts, tn)
+        htri = htri |> Map.put(p, tn + 1) |> Map.put(e, tn)
+        {ts, htri} = legalize(tn + 2, [], xy, ts, htri)
+
+        {n, ts, nxt, htri, tn} = forward(q, p, x, y, xy, ts, nxt, htri, tn + 3)
+
+        {e, ts, nxt, htri, tn} =
+          if e == start,
+            do: backward(e, p, x, y, xy, ts, nxt, prv, htri, tn),
+            else: {e, ts, nxt, htri, tn}
+
+        nxt = %{nxt | e => p} |> Map.put(p, n)
+        prv = %{prv | n => p} |> Map.put(p, e)
+        {ex, ey} = elem(xy, e)
+        hash = hash |> Map.put(key, p) |> Map.put(hash_key(ex, ey, cx, cy, hs), e)
+        {ts, nxt, prv, htri, hash, tn, e}
+    end
+  end
+
+  # A live hull point from the table, searching buckets from p's own; the last hull point
+  # placed when every bucket's point has left the hull.
+  defp hash_find(_hash, _nxt, _key, hs, hs, last), do: last
+
+  defp hash_find(hash, nxt, key, j, hs, last) do
+    case hash do
+      %{^key => s} when :erlang.map_get(s, nxt) != s ->
+        s
+
+      _ ->
+        hash_find(hash, nxt, rem(key + 1, hs), j + 1, hs, last)
+    end
+  end
+
+  # The first hull point from e whose edge to its successor sees {x, y} (has it strictly
+  # on its right, the hull running counter-clockwise), or nil when no edge does.
+  defp visible(e, start, nxt, xy, x, y) do
+    q = :erlang.map_get(e, nxt)
+
+    cond do
+      sees?(xy, e, q, x, y) -> e
+      q == start -> nil
+      true -> visible(q, start, nxt, xy, x, y)
+    end
+  end
+
+  defp sees?(xy, u, v, x, y) do
+    {ux, uy} = elem(xy, u)
+    {vx, vy} = elem(xy, v)
+    right?(ux, uy, vx, vy, x, y)
+  end
+
+  defp right?(ux, uy, vx, vy, x, y)
+       when is_float(ux) and is_float(uy) and is_float(vx) and is_float(vy) and is_float(x) and
+              is_float(y),
+       do: (vx - ux) * (y - uy) - (vy - uy) * (x - ux) < 0
+
+  # Triangles on the hull edges after p's first, while p sees them; each hull point
+  # passed leaves the hull.
+  defp forward(n, p, x, y, xy, ts, nxt, htri, tn) do
+    q = :erlang.map_get(n, nxt)
+
+    if sees?(xy, n, q, x, y) do
+      ts = triangle(n, p, q, :erlang.map_get(p, htri), -1, :erlang.map_get(n, htri), ts, tn)
+      htri = %{htri | p => tn + 1}
+      {ts, htri} = legalize(tn + 2, [], xy, ts, htri)
+      forward(q, p, x, y, xy, ts, %{nxt | n => n}, htri, tn + 3)
+    else
+      {n, ts, nxt, htri, tn}
+    end
+  end
+
+  # Triangles on the hull edges before p's first, while p sees them.
+  defp backward(e, p, x, y, xy, ts, nxt, prv, htri, tn) do
+    q = :erlang.map_get(e, prv)
+
+    if sees?(xy, q, e, x, y) do
+      ts = triangle(q, p, e, -1, :erlang.map_get(e, htri), :erlang.map_get(q, htri), ts, tn)
+      htri = %{htri | q => tn}
+      {ts, htri} = legalize(tn + 2, [], xy, ts, htri)
+      backward(q, p, x, y, xy, ts, %{nxt | e => e}, prv, htri, tn + 3)
+    else
+      {e, ts, nxt, htri, tn}
+    end
+  end
+
+  # Adds triangle (a, b, c) at half-edge e = 3t, its half-edges' twins ha, hb and hc (−1
+  # for none), linking each twin back. A triangle is `{a, b, c, ha, hb, hc}`.
+  defp triangle(a, b, c, ha, hb, hc, ts, e) do
+    ts = Map.put(ts, div(e, 3), {a, b, c, ha, hb, hc})
+    ts = if ha == -1, do: ts, else: twin(ts, ha, e)
+    ts = if hb == -1, do: ts, else: twin(ts, hb, e + 1)
+    if hc == -1, do: ts, else: twin(ts, hc, e + 2)
+  end
+
+  # Sets half-edge e's twin to h.
+  defp twin(ts, e, h) do
+    t = div(e, 3)
+    %{ts | t => :erlang.setelement(4 + rem(e, 3), :erlang.map_get(t, ts), h)}
+  end
+
+  # Lawson flips from half-edge a, with an explicit stack of edges still to check.
+  # Half-edge a, from pr to pl in triangle (pr, pl, p0), faces p1 across it; when p1 is
+  # strictly inside that triangle's circumcircle, the diagonal flips to p1 -> p0 and the
+  # two edges it exposes are checked in turn. A hull edge that moves to another half-edge
+  # is followed in `htri`.
+  defp legalize(a, stack, xy, ts, htri) do
+    ta = div(a, 3)
+    ka = rem(a, 3)
+    {pr, pl, p0, b, hal, har} = turn(:erlang.map_get(ta, ts), ka)
+
+    if b == -1 do
+      legalize_next(stack, xy, ts, htri)
+    else
+      tb = div(b, 3)
+      kb = rem(b, 3)
+      # Half-edge b runs from pl to pr; its triangle's third point is p1.
+      {_pl, _pr, p1, _hb, hbr, hbl} = turn(:erlang.map_get(tb, ts), kb)
+
+      if in_circle(xy, pr, pl, p0, p1) > 0 do
+        ar = 3 * ta + rem(ka + 2, 3)
+        bl = 3 * tb + rem(kb + 2, 3)
+
+        {ts, htri} =
+          store(
+            ts,
+            htri,
+            ta,
+            unturn({p1, pl, p0, hbl, hal, bl}, ka),
+            tb,
+            unturn({p0, pr, p1, har, hbr, ar}, kb),
+            hbl,
+            a,
+            p1,
+            har,
+            b,
+            p0
+          )
+
+        legalize(a, [3 * tb + rem(kb + 1, 3) | stack], xy, ts, htri)
+      else
+        legalize_next(stack, xy, ts, htri)
+      end
+    end
+  end
+
+  # A flip's writes in one map update: the two flipped triangles, and the twins across
+  # the two outer edges that moved (to a and to b), or, for a hull edge, its new half-edge
+  # in `htri` under its first point (p1 and p0).
+  defp store(ts, htri, ta, at, tb, bt, hbl, a, p1, har, b, p0) do
+    cond do
+      hbl != -1 and har != -1 ->
+        tc = div(hbl, 3)
+        td = div(har, 3)
+        c = :erlang.setelement(4 + rem(hbl, 3), :erlang.map_get(tc, ts), a)
+        d = :erlang.setelement(4 + rem(har, 3), :erlang.map_get(td, ts), b)
+        {%{ts | ta => at, tb => bt, tc => c, td => d}, htri}
+
+      hbl != -1 ->
+        tc = div(hbl, 3)
+        c = :erlang.setelement(4 + rem(hbl, 3), :erlang.map_get(tc, ts), a)
+        {%{ts | ta => at, tb => bt, tc => c}, %{htri | p0 => b}}
+
+      har != -1 ->
+        td = div(har, 3)
+        d = :erlang.setelement(4 + rem(har, 3), :erlang.map_get(td, ts), b)
+        {%{ts | ta => at, tb => bt, td => d}, %{htri | p1 => a}}
+
+      true ->
+        {%{ts | ta => at, tb => bt}, %{htri | p1 => a, p0 => b}}
+    end
+  end
+
+  defp legalize_next([], _xy, ts, htri), do: {ts, htri}
+  defp legalize_next([a | rest], xy, ts, htri), do: legalize(a, rest, xy, ts, htri)
+
+  # A triangle read from its half-edge k: its points and their edges' twins starting there.
+  defp turn(t, 0), do: t
+  defp turn({a, b, c, ha, hb, hc}, 1), do: {b, c, a, hb, hc, ha}
+  defp turn({a, b, c, ha, hb, hc}, 2), do: {c, a, b, hc, ha, hb}
+
+  # The triangle stored from half-edge 0 again.
+  defp unturn(t, 0), do: t
+  defp unturn({b, c, a, hb, hc, ha}, 1), do: {a, b, c, ha, hb, hc}
+  defp unturn({c, a, b, hc, ha, hb}, 2), do: {a, b, c, ha, hb, hc}
+
+  # The flat triangles and half-edges, in triangle order.
+  defp flatten(_ts, -1, tris, hes), do: {tris, hes}
+
+  defp flatten(ts, t, tris, hes) do
+    {a, b, c, ha, hb, hc} = :erlang.map_get(t, ts)
+    flatten(ts, t - 1, [a, b, c | tris], [ha, hb, hc | hes])
+  end
+
+  # The in-circle determinant of the counter-clockwise triangle (a, b, c): positive
+  # exactly when p is strictly inside its circumcircle.
+  defp in_circle(xy, a, b, c, p) do
+    {ax, ay} = elem(xy, a)
+    {bx, by} = elem(xy, b)
+    {cx, cy} = elem(xy, c)
+    {px, py} = elem(xy, p)
+    in_circle(ax, ay, bx, by, cx, cy, px, py)
+  end
+
+  # Guarded as floats, so the compiler keeps the arithmetic in float registers.
+  defp in_circle(ax, ay, bx, by, cx, cy, px, py)
+       when is_float(ax) and is_float(ay) and is_float(bx) and is_float(by) and
+              is_float(cx) and is_float(cy) and is_float(px) and is_float(py) do
     adx = ax - px
     ady = ay - py
     bdx = bx - px
@@ -326,59 +626,29 @@ defmodule Macaw.Draw.Geo.Delaunay do
     cdx = cx - px
     cdy = cy - py
 
-    det =
-      (adx * adx + ady * ady) * (bdx * cdy - cdx * bdy) -
-        (bdx * bdx + bdy * bdy) * (adx * cdy - cdx * ady) +
-        (cdx * cdx + cdy * cdy) * (adx * bdy - bdx * ady)
-
-    o = orient(coords, a, b, c)
-
-    cond do
-      o > 0 -> det
-      o < 0 -> -det
-      true -> 0
-    end
+    (adx * adx + ady * ady) * (bdx * cdy - cdx * bdy) -
+      (bdx * bdx + bdy * bdy) * (adx * cdy - cdx * ady) +
+      (cdx * cdx + cdy * cdy) * (adx * bdy - bdx * ady)
   end
 
-  defp between?(coords, u, v, p) do
-    {ux, uy} = coords[u]
-    {vx, vy} = coords[v]
-    {px, py} = coords[p]
-    (px - ux) * (px - vx) + (py - uy) * (py - vy) < 0
+  # The hull, walked counter-clockwise from a live hull point and started at the leftmost
+  # point (lowest x, then lowest y).
+  defp hull_from(nxt, start, xy) do
+    cycle = walk(nxt, start, :erlang.map_get(start, nxt), [start])
+    first = Enum.min_by(cycle, &elem(xy, &1))
+    {before, from} = Enum.split_while(cycle, &(&1 != first))
+    from ++ before
   end
 
-  # Ghost {v, u, :inf} is the hull edge u -> v; chaining them walks the hull
-  # counter-clockwise. The walk starts at the leftmost point (lowest x, then lowest y).
-  defp hull_from_ghosts(tris, coords) do
-    next = tris |> Enum.filter(&ghost?/1) |> Map.new(fn {v, u, :inf} -> {u, v} end)
-    start = next |> Map.keys() |> Enum.min_by(&coords[&1])
-    walk_hull(next, start, next[start], [start])
-  end
+  defp walk(_nxt, start, start, acc), do: :lists.reverse(acc)
 
-  defp walk_hull(_next, start, start, acc), do: Enum.reverse(acc)
-
-  defp walk_hull(next, start, current, acc),
-    do: walk_hull(next, start, next[current], [current | acc])
+  defp walk(nxt, start, current, acc),
+    do: walk(nxt, start, :erlang.map_get(current, nxt), [current | acc])
 
   # Every point on one line: the hull is its two extreme distinct points.
-  defp collinear_hull(coords, n) do
-    distinct = Enum.uniq_by(0..(n - 1)//1, &coords[&1])
-    {lo, hi} = Enum.min_max_by(distinct, &coords[&1])
+  defp collinear_hull(xy, ids) do
+    {lo, hi} = Enum.min_max_by(ids, &elem(xy, &1))
     Enum.uniq([lo, hi])
-  end
-
-  defp halfedges(real) do
-    index =
-      real
-      |> Enum.with_index()
-      |> Enum.flat_map(fn {{a, b, c}, t} ->
-        [{{a, b}, 3 * t}, {{b, c}, 3 * t + 1}, {{c, a}, 3 * t + 2}]
-      end)
-      |> Map.new()
-
-    Enum.flat_map(real, fn {a, b, c} ->
-      Enum.map([{b, a}, {c, b}, {a, c}], &Map.get(index, &1, -1))
-    end)
   end
 
   # The inclusive barycentric test.
