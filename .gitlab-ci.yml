@@ -40,6 +40,16 @@ compile:
     - mix compile --force --warnings-as-errors
     - elixir scripts/depdep.exs --push || echo "depdep bootstrap failed - nothing pushed"
 
+# The docs build with no warning (#48): a reference ExDoc can't resolve, or a hidden
+# module named in a public doc, fails the job; Hex builds these docs at publish.
+docs:
+  extends: .elixir
+  stage: check
+  variables:
+    MIX_ENV: dev
+  script:
+    - mix docs --warnings-as-errors
+
 spelling:
   image: $ELIXIR_IMAGE
   stage: check
