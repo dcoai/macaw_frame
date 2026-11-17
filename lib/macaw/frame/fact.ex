@@ -116,8 +116,11 @@ defmodule Macaw.Frame.Fact do
   @doc """
   What the fact key gives `field` in `schema`: `{:ok, value}`, or `:error` when it gives
   nothing. `:values` is the bare values, `:status` each state's role as the theme's typed
-  color (`{:color, "good"}`), and `:names` and `:colors` the maps of
-  `Macaw.Data.Schema.value_names/2` and `value_colors/2`, given only when not empty.
+  color (`{:color, "good"}`), `:names` the map of `Macaw.Data.Schema.value_names/2`, and
+  `:colors` each declared value's **declared color** (spec/01 §7): its entry's color
+  (`Macaw.Data.Schema.value_colors/2`), else its `status` role as the theme's typed color,
+  so a field whose meaning names each state's role declares its colors once, for every
+  Frame and the shared Legend alike. A derived key is given only when not empty.
 
       iex> schema = Macaw.Data.Schema.new!(%{"state" => %{type: :category, values: [
       ...>   %{value: "ok", name: "OK"}, "unknown"]}})
@@ -127,6 +130,11 @@ defmodule Macaw.Frame.Fact do
       {:ok, %{"ok" => "OK"}}
       iex> Macaw.Frame.Fact.fetch(schema, "state", :unit)
       :error
+      iex> schema = Macaw.Data.Schema.new!(%{"state" => %{type: :category,
+      ...>   values: ["ok", %{value: "down", color: {:color, "info"}}, "unknown"],
+      ...>   status: %{"ok" => :good, "down" => :bad}}})
+      iex> Macaw.Frame.Fact.fetch(schema, "state", :colors)
+      {:ok, %{"ok" => {:color, "good"}, "down" => {:color, "info"}}}
   """
   @spec fetch(Schema.t(), term(), term()) :: {:ok, term()} | :error
   def fetch(%Schema{} = schema, field, key)
@@ -135,7 +143,7 @@ defmodule Macaw.Frame.Fact do
       :values -> given(Schema.values(schema, field))
       :status -> status(schema, field)
       :names -> given(Schema.value_names(schema, field))
-      :colors -> given(Schema.value_colors(schema, field))
+      :colors -> given(colors(schema, field))
       key -> Schema.fetch(schema, field, key)
     end
   end
@@ -145,6 +153,29 @@ defmodule Macaw.Frame.Fact do
   defp status(schema, field) do
     with {:ok, status} <- Schema.fetch(schema, field, :status),
          do: {:ok, Map.new(status, fn {state, role} -> {state, {:color, Names.name(role)}} end)}
+  end
+
+  # Each declared value's color: its entry's, else its status role's (spec/01 §7). A
+  # value with neither is left out, for its reader to paint by its position.
+  defp colors(schema, field) do
+    case Schema.values(schema, field) do
+      [_ | _] = values ->
+        declared = Schema.value_colors(schema, field)
+
+        roles =
+          case status(schema, field) do
+            {:ok, roles} -> roles
+            :error -> %{}
+          end
+
+        values
+        |> Enum.map(&{&1, Map.get(declared, &1) || Map.get(roles, &1)})
+        |> Enum.reject(fn {_value, color} -> color == nil end)
+        |> Map.new()
+
+      _none ->
+        nil
+    end
   end
 
   defp given(nil), do: :error

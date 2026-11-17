@@ -74,8 +74,7 @@ defmodule Macaw.Frame.Charts.StatusTimeline do
             "y" => %{kind: :band, padding: 0.25},
             "color" => %{
               kind: :ordinal,
-              domain: %Fact{slot: "data", field: "state", key: :values},
-              range: %Fact{slot: "data", field: "state", key: :status}
+              domain: %Fact{slot: "data", field: "state", key: :values}
             }
           },
           axes: [%{scale: "x", side: :bottom}, %{scale: "y", side: :left}],

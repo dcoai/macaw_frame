@@ -23,6 +23,7 @@ defmodule Macaw.Frame.Scales do
   alias Macaw.Data.Table
   alias Macaw.Draw.Scale
   alias Macaw.Draw.Scale.Band
+  alias Macaw.Frame.Fact
   alias Macaw.Layers.{Fault, Names, Theme}
 
   @color_kinds [:sequential, :diverging]
@@ -865,7 +866,7 @@ defmodule Macaw.Frame.Scales do
         with field when is_binary(field) <- field(reading),
              {:ok, %{schema: %SlotSchema{} = schema}} <- slot(slots, Map.get(layer, :slot)),
              [_ | _] = values <- SlotSchema.values(schema, field) do
-          {values, SlotSchema.value_colors(schema, field) |> Enum.to_list()}
+          {values, declared_colors(schema, field)}
         else
           _ -> nil
         end
@@ -873,6 +874,15 @@ defmodule Macaw.Frame.Scales do
       _other ->
         nil
     end)
+  end
+
+  # Each value's declared color, its entry's else its status role's (spec/01 §7), the
+  # one reading the shared Legend paints by too.
+  defp declared_colors(schema, field) do
+    case Fact.fetch(schema, field, :colors) do
+      {:ok, colors} -> Enum.to_list(colors)
+      :error -> []
+    end
   end
 
   defp slot(slots, name) when is_binary(name), do: Map.fetch(slots, name)

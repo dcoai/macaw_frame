@@ -16,7 +16,9 @@ defmodule Macaw.Frame.Legend do
     roles `value` (`:category`), `label` (`:text`, optional) and `color` (`:color`,
     optional). Bound to the field the Frames color by, whose schema declares its `values`,
     the entries are the declared values in order, each labeled by its declared name and
-    painted its declared color, else the theme's series color at its declared position:
+    painted its declared color (its entry's, else its `status` role's, as
+    `Macaw.Frame.Fact`'s `:colors` reads it), else the theme's series color at its
+    declared position:
     exactly what a Frame's ordinal color scale over the same field draws
     (`Macaw.Frame.Scales`, spec/06 §2.3). Bound to a derived source answering one row per
     entry, they are its rows' distinct values in order, labeled and painted by the
@@ -55,7 +57,7 @@ defmodule Macaw.Frame.Legend do
   alias Macaw.Data.{Delivery, Schema}
   alias Macaw.Draw.Axis
   alias Macaw.Draw.Render.SVG
-  alias Macaw.Frame.{Columns, Drawn}
+  alias Macaw.Frame.{Columns, Drawn, Fact}
   alias Macaw.Frame.Furniture.Legend, as: Furniture
   alias Macaw.Layers.{Color, Names, Theme}
 
@@ -151,11 +153,17 @@ defmodule Macaw.Frame.Legend do
   end
 
   # The declared values, as a Frame's ordinal color scale over the field paints them: the
-  # declared color, else the series role at the value's declared position.
+  # declared color (its entry's, else its status role's), else the series role at the
+  # value's declared position.
   defp declared_entries(values, context, field, theme, mode) do
     schema = Map.fetch!(context.schemas, @slot)
     names = Schema.value_names(schema, field)
-    colors = Schema.value_colors(schema, field)
+
+    colors =
+      case Fact.fetch(schema, field, :colors) do
+        {:ok, colors} -> colors
+        :error -> %{}
+      end
 
     for {value, i} <- Enum.with_index(values, 1) do
       %{

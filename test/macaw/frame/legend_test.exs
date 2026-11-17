@@ -139,6 +139,86 @@ defmodule Macaw.Frame.LegendTest do
     {html, strokes}
   end
 
+  # charts.status_timeline placed with `legend: "none"` over `schema` for its `data` slot,
+  # rendered as SVG: each state's stretch fill, which must be one per state.
+  defp catalog_timeline(schema) do
+    fixture = Fixtures.catalog_fixture(Macaw.Frame.Charts.StatusTimeline)
+    {:ok, store} = Macaw.Frame.Catalog.store([])
+    bind = Map.put(fixture.site["bind"], "legend", "none")
+
+    {:ok, design} =
+      Macaw.Frame.Catalog.place(%{"ref" => "charts.status_timeline", "bind" => bind}, store)
+
+    fixture = %{fixture | settings: %{"design" => design}, schemas: %{"data" => schema}}
+    value = Host.value(fixture)
+    assert value.faults == []
+    html = Host.render(value, fixture, mode: :socketless)
+    refute html =~ "mw-legend"
+
+    stretches = all(html, ".mw-layer-band rect.band")
+    fills = Enum.group_by(stretches, &attr(&1, "data-mw-datum-state"), &attr(&1, "fill"))
+    assert Enum.all?(fills, fn {_state, painted} -> length(Enum.uniq(painted)) == 1 end)
+    Map.new(fills, fn {state, [fill | _]} -> {state, fill} end)
+  end
+
+  # The status timeline fixture's state field, its `down` entry given `color` when asked.
+  defp state_schema(down_color) do
+    down =
+      if down_color,
+        do: %{value: "down", name: "Down", color: down_color},
+        else: %{value: "down", name: "Down"}
+
+    Macaw.Data.Schema.new!(%{
+      "service" => %{type: :category, label: "Service", identity: true},
+      "since" => %{type: :time},
+      "until" => %{type: :time, window: true},
+      "state" => %{
+        type: :category,
+        label: "State",
+        values: [%{value: "ok", name: "OK"}, %{value: "degraded", name: "Degraded"}, down],
+        status: %{"ok" => :good, "degraded" => :warning, "down" => :bad}
+      }
+    })
+  end
+
+  # The shared Legend's entries over `schema`'s `state` field: each label, and each value's
+  # swatch fill as its rendered list draws it.
+  defp shared_over(schema) do
+    shared = %{
+      legend("legend declared")
+      | schemas: %{"entries" => schema},
+        bindings: %{"entries" => %{"value" => "state"}}
+    }
+
+    html = render(shared, :socketless)
+    shown = entries(html)
+    values = Enum.map(Legend.entries(context(shared, []), %{}), & &1.value)
+    {Enum.map(shown, & &1.label), Map.new(Enum.zip(values, Enum.map(shown, & &1.fill)))}
+  end
+
+  # components-legend-status
+  @tag verifies: ["spec/01-components.md#components-legend-status"]
+  test "a shared Legend beside a status timeline shows each state's declared name and the color the timeline draws it in, read from the field's status roles; an entry color outranks its status role in both" do
+    # The fixture's own declaration: names and status roles, no entry colors.
+    schema = state_schema(nil)
+    drawn = catalog_timeline(schema)
+    {labels, fills} = shared_over(schema)
+    assert labels == ["OK", "Degraded", "Down"]
+    assert fills == drawn
+
+    assert Enum.map(~w(ok degraded down), &hd(String.split(drawn[&1], ","))) ==
+             ["var(--mw-good", "var(--mw-warning", "var(--mw-bad"]
+
+    # An entry color is the more specific declaration: both draw `down` in it.
+    schema = state_schema({:color, "info"})
+    drawn = catalog_timeline(schema)
+    {labels, fills} = shared_over(schema)
+    assert labels == ["OK", "Degraded", "Down"]
+    assert fills == drawn
+    assert drawn["down"] =~ "var(--mw-info"
+    assert drawn["ok"] =~ "var(--mw-good"
+  end
+
   # components-legend-rule
   @tag verifies: [
          "spec/01-components.md#components-legend-rule",
