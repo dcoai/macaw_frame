@@ -1,0 +1,343 @@
+defmodule Macaw.Frame.Layer.Read do
+  @moduledoc """
+  Reading a layer's channels from its packed columns through the frame's scales (spec/04
+  §1.3, §1.12), copied from visualize's `Visualize.Chart.Mark.Channels` and
+  `Visualize.Chart.Mark.Pixels`.
+
+  A channel's value in a checked layer is `{:field, name}`, a number, or `{:scale, :min |
+  :max | :boundary}`. Every row is read at once, **from the packed column**
+  (`Macaw.Data.Table.column/2`), never row by row through `Macaw.Data.Table.get/2`:
+
+    * a field reads its column and maps it through the channel's scale when the frame
+      declares that scale, else reads it as pixels;
+    * a number is the constant, mapped likewise, for every row;
+    * `{:scale, :min}` and `{:scale, :max}` are the low and the high end of the domain of
+      the channel's scale (by value where numeric, the first and last member where
+      discrete), mapped like a reading; a channel whose scale is not declared places
+      nothing;
+    * `{:scale, :boundary}` is the delivery's `served.complete_until` through the scale:
+      a layer reading it draws one element from its first row (`boundary?/1`);
+    * through a `band` scale a `:position` channel is the band's center and an `:edge`
+      channel its start (`x0`, `y0`) or end (`x1`, `y1`); an `offset` places the inner
+      band inside it (`x_offset`, `y_offset`);
+    * a reading the scale cannot place is **unplaced**: the column holds `nil` there, the
+      mask `placed/1` reads, never a raise.
+
+  `pixels/3` answers `%Macaw.Frame.Layer.Read{}`: `count` rows, `columns` each channel's
+  pixel column, `raw` the raw readings of the channels read unmapped (`series`, `path`, a
+  text's `value`), in index order. Nothing is transposed into a map per row (§1.12): a kind
+  zips the columns it draws (`zip/3`), and reads a row by index only for an edge that names
+  it. The read is one pass per channel; the Frame caches it per delivery (§1.3).
+  """
+
+  alias Macaw.Data.Table
+  alias Macaw.Draw.Scale
+  alias Macaw.Draw.Scale.Band
+  alias Macaw.Frame.Coordinates.Model
+  alias Macaw.Frame.Layer.Channel
+  alias Macaw.Layers.Names
+
+  defstruct count: 0, columns: %{}, raw: %{}
+
+  @type column :: [number() | nil]
+  @type t :: %__MODULE__{
+          count: non_neg_integer(),
+          columns: %{String.t() => column()},
+          raw: %{String.t() => list()}
+        }
+
+  @raw_roles [:series, :geometry, :text]
+
+  @doc """
+  Every channel of a checked layer read over `table` in `model` (§1.3): the pixel columns
+  of the channels its kind maps, the raw columns of those read unmapped. A layer reading
+  `{:scale, :boundary}` reads its table's first row only.
+  """
+  @spec pixels(map(), Table.t(), Model.t()) :: t()
+  def pixels(%{"kind" => module} = layer, %Table{} = table, %Model{} = model) do
+    table = if boundary?(layer), do: Table.slice(table, 0, min(1, Table.size(table))), else: table
+    count = Table.size(table)
+    declared = Map.new(module.channels(), &{&1.name, &1})
+    scales = module.scales(layer, model)
+
+    {columns, raw} =
+      layer
+      |> Map.get("channels", %{})
+      |> Enum.reduce({%{}, %{}}, fn {name, reading}, {columns, raw} ->
+        channel = Map.get(declared, name) || Channel.new(name, [])
+
+        if channel.role in @raw_roles do
+          {columns, Map.put(raw, name, values(reading, table, count))}
+        else
+          column = channel(layer, channel, reading, table, count, scales, model)
+          {Map.put(columns, name, column), raw}
+        end
+      end)
+
+    %__MODULE__{count: count, columns: columns, raw: raw}
+  end
+
+  def pixels(_layer, _table, _model), do: %__MODULE__{}
+
+  @doc """
+  One channel's pixel column over `table` (§1.3): its reading mapped through `scale` (a
+  realized `Macaw.Draw.Scale`, or `nil` for pixels), `nil` where unplaced. `channel` is the
+  declaration, for the band rule; `offset` an inner band `{scale, column}` or `nil`.
+  """
+  @spec column(Channel.t(), term(), Table.t(), struct() | nil, keyword()) :: column()
+  def column(%Channel{} = channel, reading, %Table{} = table, scale, opts \\ []) do
+    count = Table.size(table)
+    served = Keyword.get(opts, :served, %{})
+    offset = Keyword.get(opts, :offset)
+
+    case reading do
+      {:scale, at} when at in [:min, :max] ->
+        List.duplicate(scale_end(scale, at, channel), count)
+
+      {:scale, :boundary} ->
+        List.duplicate(boundary(scale, served, channel), count)
+
+      _field_or_constant ->
+        reading
+        |> values(table, count)
+        |> placed(scale, channel, offset)
+    end
+  end
+
+  @doc "Whether a layer reads its slot's boundary: one element, not one per row (§1.3)."
+  @spec boundary?(map()) :: boolean()
+  def boundary?(layer) when is_map(layer) do
+    layer |> Map.get("channels", %{}) |> Map.values() |> Enum.member?({:scale, :boundary})
+  end
+
+  def boundary?(_layer), do: false
+
+  @doc """
+  The unplaced mask of a column: `true` where a reading is placed (§1.3).
+
+      iex> Macaw.Frame.Layer.Read.placed([1.0, nil, 3.0])
+      [true, false, true]
+  """
+  @spec placed(column()) :: [boolean()]
+  def placed(column) when is_list(column), do: Enum.map(column, &is_number/1)
+
+  @doc "A channel's pixel column of a read, `nil` in every row where the layer gives none."
+  @spec get(t(), String.t()) :: column()
+  def get(%__MODULE__{count: count, columns: columns, raw: raw}, name) do
+    case Map.fetch(columns, name) do
+      {:ok, column} -> column
+      :error -> Map.get_lazy(raw, name, fn -> List.duplicate(nil, count) end)
+    end
+  end
+
+  @doc "Whether the read holds a channel."
+  @spec has?(t(), String.t()) :: boolean()
+  def has?(%__MODULE__{columns: columns, raw: raw}, name),
+    do: Map.has_key?(columns, name) or Map.has_key?(raw, name)
+
+  @doc """
+  The rows' columns of `names` zipped, one tuple per row `{index, value…}` in index order,
+  kept where every name of `required` is placed (§1.12): the one pass a kind draws its
+  elements in, never a map per row.
+
+      iex> read = %Macaw.Frame.Layer.Read{count: 3, columns: %{"x" => [0, 1, nil], "y" => [5, nil, 7]}}
+      iex> Macaw.Frame.Layer.Read.zip(read, ["x", "y"], ["x"])
+      [{0, 0, 5}, {1, 1, nil}]
+  """
+  @spec zip(t(), [String.t()], [String.t()]) :: [tuple()]
+  def zip(%__MODULE__{count: count} = read, names, required) do
+    need = for {name, at} <- Enum.with_index(names, 1), name in required, do: at
+    zipped(Enum.map(names, &get(read, &1)), need, count, 0, [])
+  end
+
+  defp zipped(_columns, _need, count, count, acc), do: :lists.reverse(acc)
+
+  defp zipped(columns, need, count, i, acc) do
+    {heads, tails} = heads_tails(columns)
+    point = List.to_tuple([i | heads])
+    acc = if placed?(point, need), do: [point | acc], else: acc
+    zipped(tails, need, count, i + 1, acc)
+  end
+
+  defp heads_tails([[head | tail] | columns]) do
+    {heads, tails} = heads_tails(columns)
+    {[head | heads], [tail | tails]}
+  end
+
+  defp heads_tails([[] | columns]) do
+    {heads, tails} = heads_tails(columns)
+    {[nil | heads], [[] | tails]}
+  end
+
+  defp heads_tails([]), do: {[], []}
+
+  defp placed?(_point, []), do: true
+  defp placed?(point, [at | need]), do: is_number(elem(point, at)) and placed?(point, need)
+
+  @doc """
+  A field's raw values over a table, by either spelling of its name (`Macaw.Data.Table
+  .column/2`), `nil` in every row where the table has no such column.
+  """
+  @spec field(Table.t(), term()) :: list()
+  def field(%Table{} = table, name) do
+    case column_name(table, name) do
+      nil -> List.duplicate(nil, Table.size(table))
+      found -> Table.column(table, found)
+    end
+  end
+
+  def field(_table, _name), do: []
+
+  @doc """
+  A source's table read through a surface's binding of a layer's roles (§1.2): each role's
+  column is the source field `bindings` binds it to (`%{role => field}`), every other
+  column as it is, so a design written against `"t"` and `"cpu"` reads a source whose
+  fields are `"timestamp"` and `"load"`. Only the columns are renamed; no row is read.
+  """
+  @spec bound(Table.t(), map()) :: Table.t()
+  def bound(%Table{} = table, bindings) when is_map(bindings) and map_size(bindings) > 0 do
+    by_field = Map.new(bindings, fn {role, field} -> {field, role} end)
+
+    columns =
+      for name <- Table.names(table) do
+        {Map.get(by_field, name, name), Table.column_type(table, name), Table.column(table, name)}
+      end
+
+    case Table.new(columns) do
+      {:ok, renamed} -> renamed
+      {:error, _faults} -> table
+    end
+  end
+
+  def bound(%Table{} = table, _bindings), do: table
+
+  @doc "The rows of a table at `indices`, read by index in one gather: the edge that names a row."
+  @spec rows_at(Table.t(), [non_neg_integer()]) :: [map()]
+  def rows_at(%Table{} = table, indices) when is_list(indices) do
+    case Table.rows_at(table, indices) do
+      {:ok, rows} -> Enum.map(rows, &(&1 || %{}))
+      {:error, _faults} -> Enum.map(indices, fn _i -> %{} end)
+    end
+  end
+
+  # -- one channel ------------------------------------------------------------------------
+
+  defp channel(layer, channel, reading, table, count, scales, model) do
+    name = Map.get(scales, channel.name, :pixels)
+    scale = if is_binary(name), do: Map.get(model.scales, name)
+    served = layer |> Map.get("context", %{}) |> Map.get(:served, %{})
+    offset = offset(layer, channel, table, model)
+
+    case {reading, scale} do
+      {{:scale, _at}, nil} -> List.duplicate(nil, count)
+      _other -> column(channel, reading, table, scale, served: served, offset: offset)
+    end
+  end
+
+  # The inner band of a channel's family, when the layer's `offset` names one (D-109).
+  defp offset(layer, %Channel{family: family}, table, model) when is_binary(family) do
+    with field when field != nil <- layer |> Map.get("offset", %{}) |> Map.get(family),
+         %Band{} = inner <- Map.get(model.scales, family <> "_offset") do
+      {inner, field(table, Channel.field(field) || field)}
+    else
+      _none -> nil
+    end
+  end
+
+  defp offset(_layer, _channel, _table, _model), do: nil
+
+  defp values({:field, name}, table, _count), do: field(table, name)
+  defp values(name, table, _count) when is_binary(name), do: field(table, name)
+  defp values(n, _table, count) when is_number(n), do: List.duplicate(n, count)
+  defp values(_reading, _table, count), do: List.duplicate(nil, count)
+
+  defp placed(values, nil, _channel, _offset),
+    do: Enum.map(values, &if(is_number(&1), do: &1 * 1.0))
+
+  defp placed(values, scale, channel, nil), do: Enum.map(values, &place(scale, channel, &1))
+
+  defp placed(values, %Band{} = outer, channel, {inner, inner_values}) do
+    Enum.zip_with(values, inner_values, fn value, inner_value ->
+      with start when is_number(start) <- Scale.apply(outer, category(value)),
+           true <- inner_value != nil,
+           inner_start when is_number(inner_start) <-
+             Scale.apply(inner, category(inner_value)) do
+        (start + inner_start + Scale.bandwidth(inner) * share(channel)) * 1.0
+      else
+        _unplaced -> nil
+      end
+    end)
+  end
+
+  defp placed(values, scale, channel, _offset), do: placed(values, scale, channel, nil)
+
+  defp place(_scale, _channel, nil), do: nil
+
+  defp place(%Band{} = scale, channel, value) do
+    case Scale.apply(scale, category(value)) do
+      start when is_number(start) -> (start + Scale.bandwidth(scale) * share(channel)) * 1.0
+      _unplaced -> nil
+    end
+  end
+
+  defp place(scale, _channel, value) do
+    case Scale.apply(scale, category(value)) do
+      n when is_number(n) -> if finite?(n), do: n * 1.0
+      _unplaced -> nil
+    end
+  end
+
+  defp finite?(n), do: is_number(n) and n == n and abs(n) < 1.0e300
+
+  # Where in a band a channel lands: the center for a position, the start or end for an edge.
+  defp share(%Channel{role: :edge, name: name}) do
+    if String.ends_with?(name, "1"), do: 1, else: 0
+  end
+
+  defp share(_channel), do: 0.5
+
+  defp scale_end(nil, _at, _channel), do: nil
+
+  defp scale_end(scale, at, channel) do
+    case Map.get(scale, :domain) do
+      [_ | _] = domain ->
+        value =
+          if Enum.all?(domain, &is_number/1) and not discrete?(scale),
+            do: if(at == :min, do: Enum.min(domain), else: Enum.max(domain)),
+            else: if(at == :min, do: hd(domain), else: List.last(domain))
+
+        place(scale, channel, value)
+
+      _none ->
+        nil
+    end
+  end
+
+  defp discrete?(scale),
+    do: is_struct(scale, Band) or is_struct(scale, Macaw.Draw.Scale.Ordinal)
+
+  defp boundary(nil, _served, _channel), do: nil
+
+  defp boundary(scale, served, channel) do
+    case Map.get(served || %{}, :complete_until) do
+      nil -> nil
+      claim -> place(scale, channel, claim)
+    end
+  end
+
+  # A category is matched by its spelling (D-195): an atom and a string are one value.
+  defp category(value) when is_atom(value) and value not in [nil, true, false],
+    do: Atom.to_string(value)
+
+  defp category(value), do: value
+
+  defp column_name(table, name) do
+    names = Table.names(table)
+    spelled = if is_atom(name) and name != nil, do: Atom.to_string(name), else: name
+
+    cond do
+      spelled in names -> spelled
+      true -> Enum.find(names, &Names.same?(&1, spelled))
+    end
+  end
+end

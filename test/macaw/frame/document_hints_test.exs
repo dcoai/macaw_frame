@@ -9,7 +9,7 @@ defmodule Macaw.Frame.DocumentHintsTest do
   alias Macaw.Frame.{Coordinates, Document, Legend, TextForm}
   alias Macaw.Frame.Document.{Apply, Coverage, Facts}
   alias Macaw.Frame.Test.{Inputs, Kinds, TextForms, Total}
-  alias Macaw.Layers.{Color, Form, Url, Var}
+  alias Macaw.Layers.{Color, Form, Url, Use, Var}
 
   defmodule Tones do
     @moduledoc false
@@ -416,6 +416,43 @@ defmodule Macaw.Frame.DocumentHintsTest do
 
     assert checked(put_in(design(), [:frames, "main", :legend], %{scale: "y", max_label: 0})) ==
              [{[:frames, "main", :legend, :max_label], {:type, :pos_integer}}]
+  end
+
+  # document-composition-hooks
+  @tag verifies: ["spec/02-document.md#document-composition-hooks"]
+  test "stack of stroke: {:color, \"red\"} under stroke: %{width: 2} merges into one solid red stroke of width 2; a dashed stroke under a linear-gradient stroke keeps its width and its dash, which no stroke type decides (§3.5); a composite's defaults reach each placed layer under the layer's own",
+    do: document_composition_hooks()
+
+  defp document_composition_hooks do
+    alias Macaw.Frame.Style.Parts
+    theme = Macaw.Layers.Theme.default()
+
+    red = {:color, "red"}
+
+    assert Macaw.Frame.Style.stack(%{}, [%{stroke: red}, %{stroke: %{width: 2}}], theme) ==
+             %{stroke: %{type: :solid, color: red, width: 2}}
+
+    dashed = %{type: :solid, color: red, width: 3, dash: [4, 2]}
+    gradient = %{type: :linear, stops: [%{at: 0, color: red}, %{at: 1, color: {:color, "blue"}}]}
+    assert Parts.under(:stroke, dashed, gradient) == %{width: 3, dash: [4, 2]}
+
+    assert Parts.merge(%{stroke: dashed}, %{stroke: gradient}) ==
+             %{stroke: Map.merge(gradient, %{width: 3, dash: [4, 2]})}
+
+    uses = [
+      %Use{id: {:use, 1}, local: %{frames: %{"main" => %{kind: "polar"}}}},
+      %Use{id: {:use, 2}, local: %{layer: %{kind: "arc", id: "ring"}}},
+      %Use{
+        id: {:use, 3},
+        local: %{layer: %{kind: "needle", id: "needle", defaults: %{stroke: %{width: 1}}}}
+      }
+    ]
+
+    composite = %{composite: %{uses: uses, defaults: %{stroke: %{width: 2, cap: :round}}}}
+    {:ok, flat, _report} = Document.flatten(composite, fn _ -> :error end)
+    assert [ring, needle] = flat.layers
+    assert ring.defaults == %{stroke: %{width: 2, cap: :round}}
+    assert needle.defaults == %{stroke: %{width: 1, cap: :round}}
   end
 
   defp texts(%{type: :text, content: content}), do: [content]

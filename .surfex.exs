@@ -13,7 +13,8 @@
     "spec/09-draw-geo.md",
     "spec/10-rendering.md",
     "spec/03-coordinates.md",
-    "spec/02-document.md"
+    "spec/02-document.md",
+    "spec/04-layer-kinds.md"
   ],
   heading_ids: ~r/\{#(?<id>[a-z0-9-]+)\}\s*$/,
   tests: ["test/**/*_test.exs"],

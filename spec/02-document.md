@@ -1162,7 +1162,7 @@ a higher layer with a lower layer's id replaces it in place; an axis on the same
 | `decompose/1` | a whole design as inline sites, one kind each, keyed where the design keyed them |
 
 ```test:document-composition-hooks
-stack of stroke: {:color, "red"} under stroke: %{width: 2} merges into one solid red stroke of width 2; a dashed stroke under a linear-gradient stroke keeps its width and drops its dash; a composite's defaults reach each placed layer under the layer's own
+stack of stroke: {:color, "red"} under stroke: %{width: 2} merges into one solid red stroke of width 2; a dashed stroke under a linear-gradient stroke keeps its width and its dash, which no stroke type decides (§3.5); a composite's defaults reach each placed layer under the layer's own
 ```
 
 ## 9. Versions and migrations {#document-versions}

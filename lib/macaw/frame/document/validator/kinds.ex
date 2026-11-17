@@ -136,7 +136,14 @@ defmodule Macaw.Frame.Document.Validator.Kinds do
           is_number(value),
           do: {path ++ [spell(channel.name)], {:invalid_for, name}}
 
-    undeclared ++ missing ++ constants
+    # A scale end on a channel that takes none (04 §1.2).
+    scale_ends =
+      for channel <- declared,
+          Map.get(channel, :scale_end, true) == false,
+          {:scale, _at} <- [Map.get(given, spell(channel.name))],
+          do: {path ++ [spell(channel.name)], {:invalid_for, name}}
+
+    undeclared ++ missing ++ constants ++ scale_ends
   end
 
   defp channels(_module, _name, _given, _path, _ctx), do: []
