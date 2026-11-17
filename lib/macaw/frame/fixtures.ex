@@ -7,7 +7,9 @@ defmodule Macaw.Frame.Fixtures do
   pair with equal settings and different deliveries for the kit's `:token` check.
 
   Each fixture is a map of the kit's keys (`name`, `settings`, `deliveries`, `bindings`,
-  `schemas`, `events`): `frame/0` is the Frame's set, and `fixture/1` one of it by name.
+  `schemas`, `events`): `frame/0` is the Frame's set, and `fixture/1` one of it by name;
+  `sparkline/0` is the Sparkline's (spec/01 §6): one per kind, `x` type and mark, a
+  design with its furniture to strip, and the `:token` pair.
   Each delivery is built in place from rows (a static source standing in until a captured
   one lands, macaw_data#308). It names no schema version: the kit's `:bindings` check
   renames a slot's schema and keeps the delivery's version, which would read as another
@@ -40,6 +42,22 @@ defmodule Macaw.Frame.Fixtures do
       polar(),
       geographic(),
       facet()
+    ]
+  end
+
+  @doc "The Sparkline's fixture set, in order (spec/01 §6)."
+  @spec sparkline() :: [map(), ...]
+  def sparkline do
+    readings = for i <- 0..30, do: 20 + 8 * :math.sin(i / 4)
+
+    [
+      spark("spark line", %{}, readings),
+      spark("spark line other data", %{}, Enum.map(readings, &(&1 * 2))),
+      spark("spark area", %{"kind" => "area"}, readings),
+      spark("spark bar", %{"kind" => "bar", "mark" => "none"}, Enum.take(readings, 12)),
+      spark("spark extremes", %{"mark" => "extremes", "label" => "Latency"}, readings),
+      spark_number(),
+      spark_design()
     ]
   end
 
@@ -247,6 +265,67 @@ defmodule Macaw.Frame.Fixtures do
            )}
       }
     )
+  end
+
+  # -- the Sparkline's ----------------------------------------------------------------------
+
+  defp spark(name, settings, readings) do
+    rows =
+      readings
+      |> Enum.with_index()
+      |> Enum.map(fn {v, i} -> %{"at" => DateTime.add(@t0, i * 60), "p50" => v} end)
+
+    spark_fixture(
+      name,
+      settings,
+      %{
+        "at" => %{type: :time},
+        "p50" => %{type: :number, unit: "ms", label: "p50"}
+      },
+      rows,
+      %{"x" => "at", "y" => "p50"}
+    )
+  end
+
+  defp spark_number do
+    rows = for i <- 0..15, do: %{"step" => i, "loss" => 1 / (i + 1)}
+
+    spark_fixture(
+      "spark number x",
+      %{"kind" => "area"},
+      %{"step" => %{type: :number}, "loss" => %{type: :number}},
+      rows,
+      %{"x" => "step", "y" => "loss"}
+    )
+  end
+
+  defp spark_design do
+    %{
+      line()
+      | name: "spark design",
+        settings: %{
+          "design" =>
+            line().settings["design"]
+            |> put_in([:frames, "main", :axes], [
+              %{scale: "x", side: :bottom},
+              %{scale: "y", side: :left, grid: true}
+            ])
+            |> Map.put(:labels, [%{anchor: :title, text: "Load"}])
+        }
+    }
+  end
+
+  defp spark_fixture(name, settings, fields, rows, binding) do
+    {:ok, delivery} = Delivery.new(rows)
+
+    %{
+      name: name,
+      settings: settings,
+      deliveries: %{"values" => delivery},
+      bindings: %{"values" => binding},
+      schemas: %{"values" => Schema.new!(fields)},
+      events: []
+    }
   end
 
   # -- building ------------------------------------------------------------------------------

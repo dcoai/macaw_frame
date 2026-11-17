@@ -11,7 +11,7 @@ defmodule Macaw.Frame.Value.Draw do
   alias Macaw.Data.Table
   alias Macaw.Draw.IR.{Element, Transform}
   alias Macaw.Draw.Render
-  alias Macaw.Frame.{Clip, Columns, Furniture, Layer, Pipeline}
+  alias Macaw.Frame.{Clip, Columns, Events, Furniture, Layer, Pipeline}
   alias Macaw.Frame.Document.Compile
   alias Macaw.Frame.Coordinates.{Facet, Model}
   alias Macaw.Frame.Layer.{Budget, Read}
@@ -143,7 +143,7 @@ defmodule Macaw.Frame.Value.Draw do
     with {:ok, checked} <- Layer.checked(layer.node, opts),
          checked = Map.put(checked, "frame", layer.frame),
          {table, capped?} = Budget.capped(checked, table),
-         {:ok, group} <- group(layer, checked, table, model) do
+         {:ok, group} <- group(layer, checked, table, model, picked(value, layer)) do
       {:ok,
        %{
          index: layer.index,
@@ -163,7 +163,23 @@ defmodule Macaw.Frame.Value.Draw do
 
   # A layer's group in its model: in a facet, one group per panel over the panel's rows,
   # drawn in the inner model (spec/03 §10.2), by panel value.
-  defp group(layer, checked, table, %Model{module: Facet} = model) do
+  # What a pickable layer's items carry into the drawing (spec/01 §5.3), `nil` for a layer
+  # nothing picks.
+  defp picked(%Value{compiled: compiled, context: context, slots: slots}, layer) do
+    if Events.pickable?(compiled, layer) do
+      %{
+        frame: layer.frame,
+        layer: layer.index,
+        schema: with(%{schema: schema} <- Map.get(slots, layer.slot), do: schema),
+        bindings: Map.get(context.bindings, layer.slot, %{})
+      }
+    end
+  end
+
+  defp written(group, _table, nil), do: group
+  defp written(group, table, about), do: Events.write(group, table, about)
+
+  defp group(layer, checked, table, %Model{module: Facet} = model, picked) do
     by = model.node |> Map.get(:facet, %{}) |> Map.get(:by)
     values = Read.field(table, by)
 
@@ -174,6 +190,7 @@ defmodule Macaw.Frame.Value.Draw do
 
       with {:ok, subset} <- Table.from(rows),
            {:ok, group} <- layer.module.draw(checked, subset, model.panel_model) do
+        group = written(group, subset, picked)
         {:cont, {:ok, {:panels, Map.put(acc, value, [group])}}}
       else
         {:error, faults} -> {:halt, {:error, faults}}
@@ -181,9 +198,9 @@ defmodule Macaw.Frame.Value.Draw do
     end)
   end
 
-  defp group(layer, checked, table, model) do
+  defp group(layer, checked, table, model, picked) do
     with {:ok, group} <- layer.module.draw(checked, table, model) do
-      case Clip.layer(model, group) do
+      case Clip.layer(model, written(group, table, picked)) do
         %Element{} = clipped -> {:ok, clipped}
         {:error, faults} -> {:error, faults}
       end
@@ -218,7 +235,8 @@ defmodule Macaw.Frame.Value.Draw do
         mode: :css,
         styles: Map.get(compiled.design, :styles) || %{},
         labels: Enum.filter(labels, &(Map.get(&1, :frame) in [nil, name])),
-        schemas: context.schemas
+        schemas: context.schemas,
+        bindings: context.bindings
       ]
 
       case Furniture.compose(model, groups, opts) do

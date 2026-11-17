@@ -33,6 +33,44 @@ defmodule Macaw.Frame.Style.Motion do
   def moves?(_style), do: false
 
   @doc """
+  A resolved style's motion parts in the form `Macaw.Draw.IR.Motion` draws them (spec/10
+  §1.5, §5): `:transition` as `[{property, duration, easing}]`, `:animation` as
+  `%{name, duration, easing, iterations, delay}`, `:enter` and `:exit` as `%{name,
+  duration, easing}`, each with its defaults in place; a part that moves nothing (a
+  transition of duration `0`, an animation of `0` iterations) and one that does not read
+  are left out. The generated stylesheet and the SVG renderer's motion classes are both
+  written from these.
+
+      iex> Macaw.Frame.Style.Motion.drawn(%{transition: %{fill: %{duration: 400}}, fill: "red"})
+      %{transition: [{:fill, 400, :cubic_in_out}]}
+      iex> Macaw.Frame.Style.Motion.drawn(%{transition: %{duration: 0}})
+      %{}
+  """
+  @spec drawn(term()) :: %{optional(atom()) => term()}
+  def drawn(style) when is_map(style) and not is_struct(style) do
+    transition =
+      for %{property: p, duration: d, easing: e} <- transition(Map.get(style, :transition)),
+          do: {p, d, e}
+
+    presence =
+      for side <- [:enter, :exit],
+          %{} = node <- [Map.get(style, side)],
+          {:ok, part} <- [presence(node, side)],
+          into: %{},
+          do: {side, part}
+
+    %{}
+    |> put_part(:transition, if(transition == [], do: nil, else: transition))
+    |> put_part(:animation, animation(Map.get(style, :animation)))
+    |> Map.merge(presence)
+  end
+
+  def drawn(_style), do: %{}
+
+  defp put_part(map, _key, nil), do: map
+  defp put_part(map, key, value), do: Map.put(map, key, value)
+
+  @doc """
   A transition part as the properties it moves (§3.10): the part's own `duration` and
   `easing` move all three, an entry per property moves that one alone; `300` ms and
   `:cubic_in_out` when absent. A duration of `0` moves nothing.

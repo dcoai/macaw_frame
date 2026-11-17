@@ -10,7 +10,7 @@ defmodule Macaw.Frame.ComponentTest do
   alias Macaw.Component
   alias Macaw.Component.{Conformance, Declarations}
   alias Macaw.Data.{Delivery, Schema, Table}
-  alias Macaw.Frame.{Document, Fixtures, Pipeline, Value}
+  alias Macaw.Frame.{Document, Fixtures, Pipeline, Sparkline, Value}
   alias Macaw.Frame.Document.{Apply, Compile}
   alias Macaw.Frame.Test.{Calls, Work}
 
@@ -66,17 +66,33 @@ defmodule Macaw.Frame.ComponentTest do
     do: components_use()
 
   defp components_use do
+    css = "priv/static/macaw_frame/frame.css"
     assert Component.component?(Macaw.Frame)
 
-    assert {:ok, %{name: "macaw.frame", kinds: [:content], hooks: %{}, assets: assets}} =
+    # The Frame's hooks are proposal #12's (spec/10 §7): it declares none until their
+    # files land; its static stylesheet is its one asset.
+    assert {:ok, %{name: "macaw.frame", kinds: [:content], hooks: %{}, assets: [^css]}} =
              Component.info(Macaw.Frame)
 
-    assert is_list(assets)
     assert declarations!(fixture("line")).isolation == :contained
     assert Component.contained?(Macaw.Frame)
 
     for {fun, arity} <- [init: 2, delivery: 3, size: 2, bound: 3, tick_interval: 1, tick: 2],
         do: assert(function_exported?(Macaw.Frame, fun, arity), "#{fun}/#{arity}")
+
+    # The Sparkline: pure, no hooks, the Frame's stylesheet.
+    assert Component.component?(Sparkline)
+
+    assert {:ok, %{name: "macaw.sparkline", kinds: [:content], hooks: %{}, assets: [^css]}} =
+             Component.info(Sparkline)
+
+    [spark | _] = Fixtures.sparkline()
+    assert {:ok, %{isolation: :pure}} = Component.declarations(Sparkline, spark.settings)
+    refute Component.contained?(Sparkline)
+
+    # The shared Legend is the second cut's (spec/01 §7, proposal #14): not yet a
+    # component (`Macaw.Frame.Legend` is today a frame's legend furniture, spec/03 §3.3).
+    refute Component.component?(Macaw.Frame.Legend)
   end
 
   # -- §2 ----------------------------------------------------------------------------------
@@ -612,7 +628,29 @@ defmodule Macaw.Frame.ComponentTest do
     do: components_kit()
 
   defp components_kit do
-    assert Conformance.check(Macaw.Frame, fixtures: Fixtures.frame()) == []
+    assert Conformance.check(Macaw.Frame, fixtures: Fixtures.frame(), check_sets: [:visual]) ==
+             []
+
+    # The Sparkline runs every core check and the visual set's image, token and SVG
+    # checks; a table and a tab stop are not phrasing content's (Macaw.Frame.Sparkline's
+    # moduledoc), so those two find exactly that, and nothing else.
+    sparks = Fixtures.sparkline()
+    assert Conformance.check(Sparkline, fixtures: sparks) == []
+
+    for check <- [:image, :token, :svg],
+        do: assert(Conformance.check(check, Sparkline, fixtures: sparks) == [], "#{check}")
+
+    assert Enum.all?(
+             Conformance.check(Sparkline, fixtures: sparks, check_sets: [:visual]),
+             &match?(
+               {check, {_, what}}
+               when {check, what} in [table: :no_table, tab_stop: {:tab_stops, 0}],
+               &1
+             )
+           )
+
+    # The shared Legend is the second cut's (spec/01 §7, proposal #14): its kit run lands
+    # with it.
 
     [line | _] = Fixtures.frame()
     broken = %{line | events: ["undeclared"]}

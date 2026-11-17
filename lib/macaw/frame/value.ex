@@ -426,13 +426,12 @@ defmodule Macaw.Frame.Value do
   # -- faults ------------------------------------------------------------------------------
 
   @doc """
-  The Frame's own drawn state (§4.3): `:invalid` while the value holds faults, `:capped`
-  when a layer drew fewer of its rows than it was handed, `:live` otherwise.
+  The Frame's own drawn state (§4.3, `Macaw.Frame.Drawn.own/1`): `:invalid` while the
+  value holds faults, `:capped` when a layer drew fewer of its rows than it was handed,
+  `:live` otherwise.
   """
   @spec drawn(t()) :: :invalid | :capped | :live
-  def drawn(%__MODULE__{faults: [_ | _]}), do: :invalid
-  def drawn(%__MODULE__{drawing: %{capped: true}}), do: :capped
-  def drawn(_value), do: :live
+  def drawn(value), do: Macaw.Frame.Drawn.own(value)
 
   defp fault(value, at, reason),
     do: %{value | faults: cleared(value.faults, at) ++ [{at, reason}]}

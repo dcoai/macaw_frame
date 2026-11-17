@@ -452,7 +452,8 @@ defmodule Macaw.Frame.Document.Compile do
 
   # Motion parts into the generated stylesheet (10 §5).
   defp motion(sites) do
-    styles = for {_path, %{resolved: {:ok, style}}} <- sites, do: style
+    styles =
+      for {_path, %{resolved: {:ok, style}}} <- sites, do: Macaw.Frame.Style.Motion.drawn(style)
 
     case Motion.sheet(styles) do
       {css, classes} when is_binary(css) ->
@@ -700,7 +701,7 @@ defmodule Macaw.Frame.Document.Compile do
     [
       slots: slots(design),
       writes: Writes.union(models),
-      local: local(models, interaction, sync),
+      local: Macaw.Frame.Local.keys(models, interaction, sync),
       events: frame_events(interaction) ++ layer_events(layers),
       announces: ["point"],
       stylesheets:
@@ -737,24 +738,6 @@ defmodule Macaw.Frame.Document.Compile do
 
       {name, %{roles: roles}}
     end)
-  end
-
-  defp local(_models, _interaction, nil), do: %{}
-
-  defp local(models, interaction, sync) do
-    keys =
-      Enum.reduce(models, %{}, fn {_name, %{module: module} = model}, acc ->
-        Map.merge(acc, module.local(%{model | sync: sync}))
-      end)
-
-    # The design gives the shape (§12.3): hover unless `hover: false`, the brush key with a
-    # brush, the view key with a pan.
-    dropped =
-      if(Map.get(interaction, :hover, true) == false, do: [sync, sync <> ".item"], else: []) ++
-        if(Map.get(interaction, :brush) == nil, do: [sync <> ".brush"], else: []) ++
-        if Map.get(interaction, :pan) == true, do: [], else: [sync <> ".view"]
-
-    Map.drop(keys, dropped)
   end
 
   defp frame_events(interaction) do

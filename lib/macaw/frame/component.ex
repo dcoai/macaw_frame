@@ -104,7 +104,7 @@ defmodule Macaw.Frame.Component do
       def tick(value, ms), do: Macaw.Frame.Value.tick(value, ms)
 
       @impl Macaw.Component
-      def render(_kind, assigns), do: Macaw.Frame.Render.render(assigns)
+      def render(_kind, assigns), do: Macaw.Frame.Render.render(assigns, __MODULE__)
     end
   end
 
@@ -147,10 +147,11 @@ defmodule Macaw.Frame.Component do
   end
 
   @doc """
-  The Frame's static assets (spec/01 §1, spec/10 §3.6): its static stylesheet.
+  The Frame's static assets (spec/01 §1, spec/10 §3.6): its static stylesheet,
+  `priv/static/macaw_frame/frame.css`, served from the page's own origin.
   """
-  @spec assets() :: [String.t()]
-  def assets, do: []
+  @spec assets() :: [String.t(), ...]
+  def assets, do: [Macaw.Frame.Render.stylesheet()]
 
   @doc """
   The Frame's five parameters (spec/01 §2.1): `design`, the frame document it draws, not

@@ -1,0 +1,395 @@
+defmodule Macaw.Frame.Events do
+  @moduledoc """
+  The Frame's events: each built as one `Macaw.Data.Event` with its element, identity and
+  value (spec/01 §5.3), and what the server writes into the drawing so a hook can send a
+  pick-like event with no resolution against rows (§4.4, §5.3; spec/10 §7.1, §7.3).
+  Copied from visualize's `Visualize.Event` (`element/2`, `declared_identity/2`, the
+  declared names); its click decoding and `resolve/3` against a drawing token are not
+  carried over, because a Macaw event names its item by identity.
+
+  | Event | `element` | `identity` | `value` |
+  |---|---|---|---|
+  | `"pick"` | the item's frame and its layer's id (else its kind) | the row's declared identity, else `nil` | the row's declared fields as `[field, value]` pairs, `[]` with none |
+  | `"pick"` of nothing | the frame | `nil` | `[]` |
+  | `"brush"`, `"zoom"` | the frame | `nil` | `%{from: from, to: to}` |
+  | `"reset"` | the frame | `nil` | `nil` |
+  | `"view"` | the geographic frame | `nil` | `%{box: %{west, south, east, north}}` |
+  | a layer's declared event | as `"pick"` | as `"pick"` | as `"pick"` |
+
+  Every event is built through `Macaw.Data.Event.new/1` with the context's instance, its
+  `now` (the holder's) and `initiator: :visitor`. **Every event but `"brush"`, `"zoom"`,
+  `"reset"` and `"view"` carries a list value**, so the core's rule (an event with no
+  identity and a `nil` or map value writes `window`) never reads a pick as a window.
+
+  **Identities are written into the drawing** (`write/3`): each element a pickable layer
+  draws from a row carries `data-mw-item` (its key in the drawing, the hooks' own, never
+  sent), `data-mw-value` (the row's declared fields, JSON pairs) and `data-mw-identity`
+  (the row's declared identity as JSON, absent where the slot declares none). A layer is
+  pickable when the Frame picks (`interaction` enables `pick`) or it declares an event.
+  `items/1` reads them back from a drawing, and `click/3` builds the event a click on one
+  emits, as the hook sends it on the event wire (macaw_component spec/02 §8.3).
+
+  A row's fields are named by the source's fields, read through the cell's binding of the
+  slot's roles, so a selection names the fields every component sharing it reads.
+  """
+
+  alias Macaw.Component.Context
+  alias Macaw.Data.{Event, Schema}
+  alias Macaw.Draw.IR.Element
+  alias Macaw.Frame.Columns
+  alias Macaw.Layers.Color
+
+  @window_writers ["brush", "zoom", "reset", "view"]
+
+  @typedoc "A drawn item, as `items/1` reads it from a drawing."
+  @type item :: %{
+          item: String.t(),
+          frame: String.t(),
+          layer: non_neg_integer(),
+          identity: map() | nil,
+          value: list()
+        }
+
+  @doc "The Frame's events whose value may be a window, never a list: brush, zoom, reset and view."
+  @spec window_writers() :: [String.t(), ...]
+  def window_writers, do: @window_writers
+
+  # -- building (§5.3) ----------------------------------------------------------------------
+
+  @doc """
+  One event named `name` in `context` (§5.3): `{:ok, %Macaw.Data.Event{}}` with the
+  context's instance, its `now` and `initiator: :visitor`, or the faults
+  `Macaw.Data.Event.new/1` answers. Options: `element:` (`%{frame, item, path}`),
+  `identity:`, `value:`, `point:`, `modifiers:` and `row:`.
+  """
+  @spec build(Context.t(), String.t(), keyword()) :: {:ok, Event.t()} | {:error, list()}
+  def build(%Context{} = context, name, opts \\ []) when is_list(opts) do
+    Event.new(
+      [name: name, instance: context.instance, time: context.now, initiator: :visitor] ++
+        Keyword.take(opts, [:element, :identity, :value, :point, :modifiers, :row])
+    )
+  end
+
+  @doc """
+  The pick of an item (§5.3), or the event its layer declares under `name:`: its element
+  the item's frame and layer, its identity and value as the drawing wrote them.
+  """
+  @spec pick(Context.t(), map(), keyword()) :: {:ok, Event.t()} | {:error, list()}
+  def pick(%Context{} = context, %{frame: frame} = item, opts \\ []) do
+    build(context, Keyword.get(opts, :name, "pick"),
+      element: element(frame, Map.get(item, :node, %{})),
+      identity: Map.get(item, :identity),
+      value: Map.get(item, :value) || []
+    )
+  end
+
+  @doc "A pick of nothing in `frame` (§5.3): identity `nil`, value `[]`."
+  @spec nothing(Context.t(), String.t()) :: {:ok, Event.t()} | {:error, list()}
+  def nothing(%Context{} = context, frame),
+    do: build(context, "pick", element: frame_element(frame), identity: nil, value: [])
+
+  @doc "A finished brush over `frame` (§5.3): the band `%{from, to}` in the `x` scale's domain."
+  @spec brush(Context.t(), String.t(), term(), term()) :: {:ok, Event.t()} | {:error, list()}
+  def brush(%Context{} = context, frame, from, to),
+    do: build(context, "brush", element: frame_element(frame), value: %{from: from, to: to})
+
+  @doc "A zoom of `frame` that needs more detail (§5.3): the zoomed `%{from, to}`."
+  @spec zoom(Context.t(), String.t(), term(), term()) :: {:ok, Event.t()} | {:error, list()}
+  def zoom(%Context{} = context, frame, from, to),
+    do: build(context, "zoom", element: frame_element(frame), value: %{from: from, to: to})
+
+  @doc "A double-click on `frame`'s plot (§5.3): value `nil`, which clears `window`."
+  @spec reset(Context.t(), String.t()) :: {:ok, Event.t()} | {:error, list()}
+  def reset(%Context{} = context, frame),
+    do: build(context, "reset", element: frame_element(frame), value: nil)
+
+  @doc "A finished geographic pan or zoom of `frame` (§5.3): `%{box: box}` in degrees."
+  @spec view(Context.t(), String.t(), map()) :: {:ok, Event.t()} | {:error, list()}
+  def view(%Context{} = context, frame, %{} = box),
+    do: build(context, "view", element: frame_element(frame), value: %{box: box})
+
+  @doc """
+  An event's `element` (§5.3): `%{frame, item, path}`, the frame's name and the layer's
+  `id`, else its kind, and `path` the item out to the frame, `[item]`, or `[]` for none.
+
+      iex> Macaw.Frame.Events.element("main", %{"kind" => "symbol", "id" => "points"})
+      %{frame: "main", item: "points", path: ["points"]}
+      iex> Macaw.Frame.Events.element("main", %{kind: "line"})
+      %{frame: "main", item: "line", path: ["line"]}
+  """
+  @spec element(String.t() | nil, map()) :: Event.element()
+  def element(frame, layer) when is_map(layer) do
+    item =
+      case get(layer, :id) || get(layer, :kind) do
+        nil -> nil
+        name -> to_string(name)
+      end
+
+    %{frame: frame && to_string(frame), item: item, path: List.wrap(item)}
+  end
+
+  defp frame_element(frame), do: %{frame: to_string(frame), item: nil, path: []}
+
+  defp get(map, key), do: Map.get(map, key) || Map.get(map, Atom.to_string(key))
+
+  # -- a row's identity and fields ----------------------------------------------------------
+
+  @doc """
+  A row's declared identity (§5.3, macaw_data spec/01 §8.1): `%{field => value}` of the
+  fields `schema` declares `identity`, or `nil` when it declares none, there is no schema,
+  or the row lacks one. It never infers one.
+
+      iex> schema = Macaw.Data.Schema.new!(%{"host" => %{type: :category, identity: true}, "v" => %{type: :number}})
+      iex> Macaw.Frame.Events.identity(%{"host" => "h1", "v" => 3}, schema)
+      %{"host" => "h1"}
+      iex> Macaw.Frame.Events.identity(%{"v" => 3}, Macaw.Data.Schema.new!(%{"v" => %{type: :number}}))
+      nil
+  """
+  @spec identity(map(), Schema.t() | nil) :: map() | nil
+  def identity(row, %Schema{} = schema) when is_map(row) do
+    case Schema.identity(schema) do
+      [] ->
+        nil
+
+      fields ->
+        Enum.reduce_while(fields, %{}, fn field, acc ->
+          case Map.get(row, to_string(field)) do
+            nil -> {:halt, nil}
+            value -> {:cont, Map.put(acc, to_string(field), value)}
+          end
+        end)
+    end
+  end
+
+  def identity(_row, _schema), do: nil
+
+  @doc """
+  A row's declared fields as `[field, value]` pairs (§5.3), in the schema's field order
+  (sorted by name), each field the row holds; `[]` with no schema.
+  """
+  @spec fields(map(), Schema.t() | nil) :: [[term()]]
+  def fields(row, %Schema{fields: fields}) when is_map(row) and is_map(fields) do
+    for field <- fields |> Map.keys() |> Enum.map(&to_string/1) |> Enum.sort(),
+        Map.has_key?(row, field),
+        do: [field, Map.get(row, field)]
+  end
+
+  def fields(_row, _schema), do: []
+
+  @doc """
+  A row read through a cell's binding of its slot's roles (`%{role => field}`), keyed by
+  the source's fields: each bound role's value under its field, every other key as it is.
+  """
+  @spec source(map(), map()) :: map()
+  def source(row, bindings) when is_map(row) and is_map(bindings) do
+    Map.new(row, fn {key, value} ->
+      case Map.get(bindings, key) do
+        field when is_binary(field) -> {field, value}
+        _unbound -> {key, value}
+      end
+    end)
+  end
+
+  # -- written into the drawing (§5.3; spec/10 §7.1) -----------------------------------------
+
+  @doc """
+  A pickable layer's drawn `group` with its items' identities written (§5.3): every
+  element carrying `data-row` gains `data-mw-item` (`<frame>.<layer>.<row>`),
+  `data-mw-value` and, where the slot declares one, `data-mw-identity`, read from the row
+  of `table` (the rows it was drawn from) at that index. `about` holds `frame`, `layer`
+  (the layer's index), `schema` and `bindings` (the slot's). The rows named are gathered
+  in one read.
+  """
+  @spec write(Element.t(), Macaw.Data.Table.t(), map()) :: Element.t()
+  def write(%Element{} = group, table, %{frame: frame, layer: index} = about) do
+    rows = group |> row_indices([]) |> Enum.uniq()
+    schema = Map.get(about, :schema)
+    bindings = Map.get(about, :bindings) || %{}
+
+    written =
+      rows
+      |> Enum.zip(Columns.rows_at(table, rows))
+      |> Map.new(fn {i, row} ->
+        row = source(row, bindings)
+        {i, attrs("#{frame}.#{index}.#{i}", identity(row, schema), fields(row, schema))}
+      end)
+
+    stamp(group, written)
+  end
+
+  def write(group, _table, _about), do: group
+
+  defp attrs(item, identity, value) do
+    base = %{"data-mw-item" => item, "data-mw-value" => json(value)}
+    if identity == nil, do: base, else: Map.put(base, "data-mw-identity", json(identity))
+  end
+
+  defp row_indices(%Element{attrs: attrs, children: children}, acc) do
+    acc =
+      case Map.get(attrs, "data-row") do
+        text when is_binary(text) -> [index(text) | acc]
+        _none -> acc
+      end
+
+    Enum.reduce(children || [], acc, fn
+      %Element{} = child, acc -> row_indices(child, acc)
+      _other, acc -> acc
+    end)
+  end
+
+  # A `data-row` or `data-layer` the drawing wrote: always an index's decimal text.
+  defp index(text) do
+    case Integer.parse(text) do
+      {n, ""} -> n
+      _other -> -1
+    end
+  end
+
+  defp stamp(%Element{attrs: attrs, children: children} = node, written) do
+    node =
+      case Map.get(attrs, "data-row") do
+        text when is_binary(text) ->
+          %{node | attrs: Map.merge(attrs, Map.get(written, index(text), %{}))}
+
+        _none ->
+          node
+      end
+
+    %{
+      node
+      | children:
+          Enum.map(children || [], fn
+            %Element{} = child -> stamp(child, written)
+            other -> other
+          end)
+    }
+  end
+
+  @doc """
+  The items a drawing's scene carries (§5.3), as `write/3` wrote them, in drawing order:
+  each `%{item, frame, layer, identity, value}`, its identity and value as the wire
+  carries them (a time as its UTC ISO 8601 spelling).
+  """
+  @spec items(map() | nil) :: [item()]
+  def items(%{scene: %Element{} = scene}), do: scene |> collect(%{}, []) |> Enum.reverse()
+  def items(_drawing), do: []
+
+  defp collect(%Element{attrs: attrs, children: children}, at, acc) do
+    at =
+      Enum.reduce([{"data-frame", :frame}, {"data-layer", :layer}], at, fn {attr, key}, at ->
+        case Map.get(attrs, attr) do
+          text when is_binary(text) -> Map.put(at, key, text)
+          _none -> at
+        end
+      end)
+
+    acc =
+      case Map.get(attrs, "data-mw-item") do
+        item when is_binary(item) ->
+          [
+            %{
+              item: item,
+              frame: Map.get(at, :frame),
+              layer: at |> Map.get(:layer, "0") |> index(),
+              identity: decoded(Map.get(attrs, "data-mw-identity")),
+              value: decoded(Map.get(attrs, "data-mw-value")) || []
+            }
+            | acc
+          ]
+
+        _none ->
+          acc
+      end
+
+    Enum.reduce(children || [], acc, fn
+      %Element{} = child, acc -> collect(child, at, acc)
+      _other, acc -> acc
+    end)
+  end
+
+  defp decoded(nil), do: nil
+
+  defp decoded(text) do
+    case JSON.decode(text) do
+      {:ok, term} -> term
+      {:error, _reason} -> nil
+    end
+  end
+
+  @doc """
+  The event a click on the drawn item `key` of `value`'s drawing emits (§5.3), as its hook
+  sends it: the layer's declared event, else `"pick"` where the Frame picks, with the
+  item's element, identity and value. `:error` for a key the drawing does not hold or an
+  item no declared event names. `opts` are `build/3`'s (`modifiers:`, `point:`).
+  """
+  @spec click(map(), String.t(), keyword()) :: {:ok, Event.t()} | {:error, list()} | :error
+  def click(%{drawing: drawing, compiled: %{} = compiled, context: context}, key, opts \\ [])
+      when is_binary(key) do
+    with %{} = item <- Enum.find(items(drawing), :error, &(&1.item == key)),
+         %{} = layer <- Enum.find(compiled.layers, :error, &(&1.index == item.layer)),
+         name when is_binary(name) <- event_name(compiled, layer) do
+      build(
+        context,
+        name,
+        [
+          element: element(item.frame, layer.node),
+          identity: item.identity,
+          value: item.value
+        ] ++ Keyword.take(opts, [:point, :modifiers])
+      )
+    else
+      _none -> :error
+    end
+  end
+
+  @doc "Whether a compiled layer's items are pickable: the Frame picks, or the layer declares an event."
+  @spec pickable?(map(), map()) :: boolean()
+  def pickable?(compiled, layer), do: event_name(compiled, layer) != nil
+
+  defp event_name(compiled, layer) do
+    case Map.get(layer, :events) || [] do
+      [name | _] ->
+        name
+
+      [] ->
+        interaction = Map.get(compiled.design, :interaction) || %{}
+        if Map.get(interaction, :pick) == true, do: "pick", else: nil
+    end
+  end
+
+  # -- the wire's spelling -------------------------------------------------------------------
+
+  @doc """
+  A term as the event wire spells it (macaw_component spec/02 §8.3), JSON: a `DateTime`
+  as its ISO 8601 spelling in UTC, a `Date` or `NaiveDateTime` as its ISO 8601, a point
+  `{lon, lat}` as `[lon, lat]`, a literal color as its CSS hex, an atom as its name, and a
+  term with no wire form as `null`.
+
+      iex> Macaw.Frame.Events.json([["at", ~U[2026-01-01 00:00:00Z]], ["v", 2]])
+      ~s([["at","2026-01-01T00:00:00Z"],["v",2]])
+  """
+  @spec json(term()) :: String.t()
+  def json(term), do: term |> wire() |> JSON.encode!()
+
+  defp wire(%DateTime{} = time) do
+    case DateTime.shift_zone(time, "Etc/UTC") do
+      {:ok, utc} -> DateTime.to_iso8601(utc)
+      {:error, _reason} -> nil
+    end
+  end
+
+  defp wire(%Date{} = date), do: Date.to_iso8601(date)
+  defp wire(%NaiveDateTime{} = time), do: NaiveDateTime.to_iso8601(time)
+  defp wire(%Color{} = color), do: Color.to_css(color)
+  defp wire(%_{}), do: nil
+  defp wire({lon, lat}) when is_number(lon) and is_number(lat), do: [lon, lat]
+  defp wire(list) when is_list(list), do: Enum.map(list, &wire/1)
+
+  defp wire(%{} = map),
+    do: Map.new(map, fn {k, v} -> {to_string(k), wire(v)} end)
+
+  defp wire(v) when is_binary(v) or is_number(v) or is_boolean(v) or is_nil(v), do: v
+
+  defp wire(v) when is_atom(v), do: Atom.to_string(v)
+  defp wire(_v), do: nil
+end

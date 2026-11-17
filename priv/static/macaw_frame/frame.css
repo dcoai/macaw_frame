@@ -1,0 +1,138 @@
+/* The Frame's static stylesheet (macaw_frame spec/10 §3.6), served from the package's
+   priv/static as /macaw_frame/frame.css and declared in the Frame's assets. It holds a
+   rule for every class the Frame's renders and hooks write in place of an inline style:
+   the layer container and its layers, the overlays, the visually hidden text, the
+   blend modes and the Sparkline. No size is written here: a size is the root's width,
+   height and viewBox, and a canvas's width and height attributes. Every color is the
+   theme's custom property (macaw_layers spec/04 §6) with the default theme's value as
+   its fallback. It loads nothing and imports nothing. */
+
+/* The Frame's root, its drawing and its accessible text (spec/01 §4.1). */
+.mw-frame {
+  display: block;
+  color: var(--mw-text, #333333);
+  font-family: var(--mw-font-family, sans-serif);
+}
+
+.mw-frame-drawing {
+  display: block;
+  position: relative;
+  width: max-content;
+}
+
+.mw-frame-drawing:focus-visible {
+  outline: 2px solid var(--mw-info, #3b6fa8);
+  outline-offset: 2px;
+}
+
+.mw-frame-svg {
+  display: block;
+  overflow: visible;
+}
+
+.mw-frame-summary {
+  margin: 0.25em 0 0;
+  font-size: 0.875em;
+}
+
+.mw-frame-table {
+  border-collapse: collapse;
+}
+
+/* The layer container and its layers (spec/10 §2.6). */
+.mw-frame-layers {
+  position: relative;
+  width: max-content;
+}
+
+.mw-frame-layer {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+.mw-frame-flow {
+  position: relative;
+  display: block;
+}
+
+.mw-frame-pass {
+  pointer-events: none;
+}
+
+.mw-frame-responsive {
+  width: 100%;
+  height: auto;
+}
+
+/* The hooks' overlays (spec/10 §7). */
+.mw-frame-tooltip {
+  position: absolute;
+  pointer-events: none;
+  padding: 0.25em 0.5em;
+  border-radius: 3px;
+  color: var(--mw-text, #333333);
+  background-color: var(--mw-surface, #eef2f6);
+  border: 1px solid var(--mw-axis, #666666);
+  font-size: 0.8125em;
+  white-space: pre;
+}
+
+.mw-frame-overlay {
+  position: absolute;
+  pointer-events: none;
+  overflow: visible;
+}
+
+/* Visually hidden, still read (spec/11 §4). */
+.mw-frame-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* A canvas that cannot decode its stream (spec/10 §7.10). */
+.mw-frame-fault {
+  margin: 0;
+  padding: 0.5em 0.75em;
+  color: var(--mw-text, #333333);
+  background-color: var(--mw-surface, #eef2f6);
+  border-inline-start: 0.25em solid var(--mw-bad, #c23238);
+}
+
+/* Blend modes, the fifteen words of the binary stream's blend record (spec/10 §3.3). */
+.mw-blend-multiply { mix-blend-mode: multiply; }
+.mw-blend-screen { mix-blend-mode: screen; }
+.mw-blend-overlay { mix-blend-mode: overlay; }
+.mw-blend-darken { mix-blend-mode: darken; }
+.mw-blend-lighten { mix-blend-mode: lighten; }
+.mw-blend-color-dodge { mix-blend-mode: color-dodge; }
+.mw-blend-color-burn { mix-blend-mode: color-burn; }
+.mw-blend-hard-light { mix-blend-mode: hard-light; }
+.mw-blend-soft-light { mix-blend-mode: soft-light; }
+.mw-blend-difference { mix-blend-mode: difference; }
+.mw-blend-exclusion { mix-blend-mode: exclusion; }
+.mw-blend-hue { mix-blend-mode: hue; }
+.mw-blend-saturation { mix-blend-mode: saturation; }
+.mw-blend-color { mix-blend-mode: color; }
+.mw-blend-luminosity { mix-blend-mode: luminosity; }
+
+/* The Sparkline: phrasing content in a line of text (spec/01 §6). */
+.mw-sparkline {
+  display: inline-block;
+  position: relative;
+  vertical-align: middle;
+  line-height: 1;
+}
+
+.mw-sparkline-svg {
+  display: inline-block;
+  vertical-align: middle;
+  overflow: visible;
+}

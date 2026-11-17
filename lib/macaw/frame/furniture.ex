@@ -12,7 +12,9 @@ defmodule Macaw.Frame.Furniture do
     `side`, placed by the model (cartesian: `bottom` at `translate(0, h)`, `right` at
     `translate(w, 0)`); the derived tick count is the axis's length at 80 pixels a tick
     across and 35 down, clamped to `2..10`; the derived format follows the scale; a
-    `measure` scales the ticks into the display unit under the viewer's system, and an
+    `measure` (the axis's own, else its bound field's `unit` and `quantity` from the
+    slot's schema, spec/02 §4.4) scales the ticks into the display unit under the
+    viewer's system, and an
     axis whose ticks cannot carry the unit draws the measure's title unless a label
     anchors there. The group is `class="mw-axis mw-axis-<side>"`.
 
@@ -20,14 +22,17 @@ defmodule Macaw.Frame.Furniture do
   `Visualize.Chart.Frame.Furniture`, colors as theme roles.
 
   The options every function here takes: `:theme`, `:mode` (`:css` or `:literal`),
-  `:styles` (the design's styles), `:labels` (the frame's labels) and `:schemas` (each
-  slot's schema, for declared names).
+  `:styles` (the design's styles), `:labels` (the frame's labels), `:schemas` (each
+  slot's schema, for declared names and measures) and `:bindings` (the cell's binding of
+  each slot's roles to fields).
   """
 
   alias Macaw.Draw.{Axis, Format, Quantity, Scale, Ticks}
   alias Macaw.Draw.IR.{Element, Transform}
   alias Macaw.Frame.{Labels, Legend}
+  alias Macaw.Data.Schema
   alias Macaw.Frame.Coordinates.{Common, Model}
+  alias Macaw.Frame.Scales
   alias Macaw.Frame.Style
   alias Macaw.Layers.{Names, Theme}
 
@@ -137,6 +142,8 @@ defmodule Macaw.Frame.Furniture do
       nodes
       |> Enum.with_index()
       |> Enum.reduce({[], []}, fn {node, i}, {axes, faults} ->
+        node = measured(model, node, opts)
+
         case axis(model, node, Keyword.put(opts, :index, i)) do
           {:ok, axis} -> {axes ++ [{node, axis}], faults}
           {:error, found} -> {axes, faults ++ found}
@@ -157,6 +164,7 @@ defmodule Macaw.Frame.Furniture do
   """
   @spec axis(term(), term(), term()) :: {:ok, Axis.t()} | {:error, list()}
   def axis(%Model{} = model, node, opts) when is_map(node) and is_list(opts) do
+    node = measured(model, node, opts)
     path = [:frames, model.frame, :axes, Keyword.get(opts, :index, 0)]
     name = node |> Map.get(:scale) |> Names.name()
     side = side(Map.get(node, :side))
@@ -189,6 +197,57 @@ defmodule Macaw.Frame.Furniture do
         {node, :map, :axis},
         {opts, :list, :opts}
       ])
+
+  # Without a measure of its own, an axis reads its bound field's `unit` and `quantity`
+  # from the slot's schema (spec/02 §4.4): the field a layer of the frame reads through
+  # the axis's scale, named by the cell's binding of the layer's slot (`:bindings`).
+  defp measured(_model, %{measure: %{}} = node, _opts), do: node
+
+  defp measured(model, node, opts) do
+    schemas = Keyword.get(opts, :schemas) || %{}
+    bindings = Keyword.get(opts, :bindings) || %{}
+    scale = node |> Map.get(:scale) |> Names.name()
+
+    measures =
+      with true <- is_map(schemas) and map_size(schemas) > 0,
+           {:ok, nodes} <- Scales.nodes(model.node, nil) do
+        for {^scale, layer, _channel, reading} <-
+              Scales.reads(model.module, model.node, model.layers, nodes),
+            role = read_field(reading),
+            role != nil,
+            slot = Map.get(layer, :slot),
+            %Schema{} = schema <- [Map.get(schemas, slot)],
+            field = bound_field(bindings, slot, role),
+            {:ok, unit} <- [Schema.fetch(schema, field, :unit)],
+            is_binary(unit),
+            do: measure(unit, Schema.fetch(schema, field, :quantity))
+      else
+        _none -> []
+      end
+
+    case measures do
+      [measure | _] -> Map.put(node, :measure, measure)
+      [] -> node
+    end
+  end
+
+  defp read_field({:field, field}), do: Names.name(field)
+  defp read_field(field) when is_binary(field), do: field
+  defp read_field(_reading), do: nil
+
+  defp bound_field(bindings, slot, role) when is_map(bindings) do
+    case bindings |> Map.get(slot, %{}) |> Map.get(role) do
+      field when is_binary(field) -> field
+      _unbound -> role
+    end
+  end
+
+  defp bound_field(_bindings, _slot, role), do: role
+
+  defp measure(unit, {:ok, quantity}) when is_atom(quantity) and quantity != nil,
+    do: %{unit: unit, quantity: quantity}
+
+  defp measure(unit, _none), do: %{unit: unit}
 
   defp fetch_scale(model, name, path) do
     case Map.fetch(model.scales, name) do

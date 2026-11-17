@@ -235,7 +235,13 @@ defmodule Macaw.Frame.Layer.Draw do
   end
 
   defp group_style(%{static: static, paint: {key, color}} = ctx, opts) do
-    style = static |> Map.take(@element_keys) |> Map.put(:class, class(ctx))
+    # The style's motion in the scene's form (spec/10 §5): the renderer writes its classes,
+    # whose rules are the Frame's generated stylesheet.
+    style =
+      static
+      |> Map.take(@element_keys)
+      |> Map.merge(Macaw.Frame.Style.Motion.drawn(static))
+      |> Map.put(:class, class(ctx))
 
     style =
       if key != nil and Keyword.get(opts, :paint, true) and not match?({:field, _}, color),

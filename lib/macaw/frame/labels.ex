@@ -88,15 +88,37 @@ defmodule Macaw.Frame.Labels do
           )
 
         [
-          position(
-            text,
-            style_node,
-            outward(model, anchor),
-            {model.plot.width, model.plot.height}
-          )
+          text
+          |> position(style_node, outward(model, anchor), {model.plot.width, model.plot.height})
+          |> lined(Map.get(style, :line_height))
         ]
     end
   end
+
+  # A text with a newline is one text of several lines (spec/02 §6.2, D-210, D-234): each
+  # line a `tspan` at the text's `x`, the first where the text's own `dy` put it and each
+  # next `line_height` em below the last.
+  defp lined(%Element{content: content, attrs: attrs} = text, line_height)
+       when is_binary(content) do
+    case String.split(content, "\n") do
+      [_one] ->
+        text
+
+      [first | rest] ->
+        em = if is_number(line_height) and line_height > 0, do: line_height, else: 1.2
+        x = Map.get(attrs, :x, 0)
+        {dy, attrs} = Map.pop(attrs, :dy, 0)
+
+        lines = [
+          Element.tspan(first, %{x: x, dy: dy})
+          | Enum.map(rest, &Element.tspan(&1, %{x: x, dy: "#{em}em"}))
+        ]
+
+        %{text | attrs: attrs, content: nil, children: lines}
+    end
+  end
+
+  defp lined(text, _line_height), do: text
 
   defp style_node(stack, opts) do
     theme = Macaw.Frame.Coordinates.Common.theme(opts)
