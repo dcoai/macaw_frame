@@ -249,7 +249,8 @@ defmodule Macaw.Frame.CatalogTest do
           do: refute(Enum.any?([:width, :height, :size], &Map.has_key?(frame, &1)))
 
       # The roles profile refuses a literal color.
-      assert {:ok, _} = Document.check(fragment, profile: :roles)
+      assert {:ok, _} =
+               Document.check(fragment, profile: :roles, registry: Macaw.Frame.__registry__())
     end
 
     # Labels over fills read at 4.5:1 on the default and the dark theme.
@@ -608,7 +609,7 @@ defmodule Macaw.Frame.CatalogTest do
       again = %{composite: %{uses: Document.decompose(design)}}
       assert {:ok, ^design, _} = Document.flatten(again, fn _ -> :error end)
       {:ok, json} = Macaw.Layers.Form.to_json(design, Document)
-      assert Document.read(json) == {:ok, design}
+      assert Document.read(json, registry: Macaw.Frame.__registry__()) == {:ok, design}
     end
 
     # SVG goldens, one per catalog fixture.

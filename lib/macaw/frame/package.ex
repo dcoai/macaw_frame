@@ -59,7 +59,14 @@ defmodule Macaw.Frame.Package do
       Macaw.Frame.Charts.Bubble,
       Macaw.Frame.Charts.Heatmap,
       Macaw.Frame.Charts.Gauge,
-      Macaw.Frame.Charts.Radar
+      Macaw.Frame.Charts.Radar,
+      Macaw.Frame.Charts.Tree,
+      Macaw.Frame.Charts.Treemap,
+      Macaw.Frame.Charts.Partition,
+      Macaw.Frame.Charts.Pack,
+      Macaw.Frame.Charts.Sankey,
+      Macaw.Frame.Charts.Chord,
+      Macaw.Frame.Charts.ForceGraph
     ]
   end
 end

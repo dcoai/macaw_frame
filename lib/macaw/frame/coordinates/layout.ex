@@ -3,7 +3,9 @@ defmodule Macaw.Frame.Coordinates.Layout do
   The layout model (spec/03 §9): a layout assigns the positions, and **the frame runs its
   layout once** per realization; its layers read the layout's outputs.
 
-  - **What it owns** (§9.1): the key `layout`, a node of `kind` (or `op`, a layout's
+  - **What it owns** (§9.1): the key `layout` (absent when the frame's layers lay
+    themselves out by their spatial steps, as the catalog's hierarchies and graphs do,
+    spec/13 §5), a node of `kind` (or `op`, a layout's
     name: `tree`, `cluster`, `pack`, `partition`, `treemap`, `sankey`, `chord`, `force`),
     its options, and its slots: `nodes` (a hierarchy's single slot, a graph's optional
     node slot) and `links` (a graph's flows). A hierarchy's rows carry `id` and `parent`
@@ -76,7 +78,11 @@ defmodule Macaw.Frame.Coordinates.Layout do
   def keys,
     do: [
       {"layout",
-       %Option{type: :term, required: true, doc: "the layout node: kind, options, slots"}}
+       %Option{
+         type: :term,
+         required: false,
+         doc: "the layout node: kind, options, slots; none when the layers lay out by steps"
+       }}
     ]
 
   @doc "The layouts a layout frame may run."
@@ -149,7 +155,7 @@ defmodule Macaw.Frame.Coordinates.Layout do
   # -- one run per realization (§9.2) ------------------------------------------------------
 
   @impl true
-  def realize(frame, inputs, opts) when is_map(frame) and is_map(inputs) and is_list(opts),
+  def realize(%{layout: %{}} = frame, inputs, opts) when is_map(inputs) and is_list(opts),
     do: Common.realize(__MODULE__, frame, inputs, opts, @margin, &prepare(frame, &1))
 
   def realize(frame, inputs, opts),

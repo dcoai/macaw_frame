@@ -112,12 +112,23 @@ defmodule Macaw.Frame.Transforms.Hierarchies do
   def run(op, node, %Table{} = table, context) do
     columns = outputs(op, node, Operations.columns(table))
 
-    with {:ok, size} <- Transforms.size(node, context) do
+    with {:ok, size} <- Transforms.size(node, context),
+         size = across(op, node, size) do
       if Table.size(table) == 0,
         do: Transforms.table(columns, Map.new(columns, &{elem(&1, 0), []})),
         else: laid(op, node, table, size, columns)
     end
   end
+
+  # A horizontal tree or dendrogram is laid out across the plot: its breadth the plot's
+  # height and its depth the plot's width, as its links are drawn (spec/08 §3), unless the
+  # node gives its `size`.
+  defp across(op, node, {w, h}) when op in [:tree, :cluster] do
+    horizontal? = node["orientation"] in [:horizontal, "horizontal"]
+    if horizontal? and not is_list(node["size"]), do: {h, w}, else: {w, h}
+  end
+
+  defp across(_op, _node, size), do: size
 
   defp laid(op, node, table, size, columns) do
     ids = Transforms.values(table, node["id"])
@@ -172,7 +183,14 @@ defmodule Macaw.Frame.Transforms.Hierarchies do
   # Values: `field` summed up the tree, a `nil` reading 0; else the leaves counted.
   defp valued(root, %{"field" => nil}, _table), do: {:ok, Hierarchy.count(root)}
 
+  # A `field` the table lacks (a value role the cell left unbound) counts the leaves too.
   defp valued(root, %{"field" => field}, table) do
+    if Transforms.name_in(Table.names(table), field),
+      do: summed(root, field, table),
+      else: {:ok, Hierarchy.count(root)}
+  end
+
+  defp summed(root, field, table) do
     values = Transforms.values(table, field)
 
     if Enum.all?(values, &(is_nil(&1) or is_number(&1))) do

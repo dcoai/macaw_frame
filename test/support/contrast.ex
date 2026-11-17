@@ -5,8 +5,11 @@ defmodule Macaw.Frame.Test.Contrast do
   the contrast of its ink on that element's fill, composited over the theme's background
   when the fill is translucent. `failures/2` answers each pair under 4.5:1.
 
-  An element's area is its rectangle or circle, or a path's box of points; a label inside
-  several takes the smallest. A label inside none has nothing under it and is not judged.
+  A layer labeling each of its elements pairs them in order (a label outside its rectangle
+  or circle, as a Sankey node's, or one not centered on its path, as a chord group's
+  outward label, is beside it and not judged); otherwise an element's area is
+  its rectangle or circle, or a path's box of points, and a label inside several takes the
+  smallest. A label inside none has nothing under it and is not judged.
   """
 
   alias Macaw.Layers.{Color, Theme}
@@ -19,8 +22,9 @@ defmodule Macaw.Frame.Test.Contrast do
     for group <- groups(svg),
         shapes = shapes(group),
         shapes != [],
-        {text, x, y, ink, series} <- labels(group),
-        shape = by_series(shapes, series) || under(shapes, x, y),
+        labels = labels(group),
+        {{text, x, y, ink, series, _anchor}, i} <- Enum.with_index(labels),
+        shape = by_series(shapes, series) || paired(shapes, labels, i, x, y),
         shape != nil,
         fill = composite(shape.fill, shape.opacity, background),
         ink = parse(ink),
@@ -68,7 +72,14 @@ defmodule Macaw.Frame.Test.Contrast do
         box = box(tag, attrs),
         box != nil do
       opacity = (number(attr(attrs, "fill-opacity")) || 1) * group_opacity
-      %{box: box, fill: fill, opacity: opacity, series: attr(attrs, "data-series")}
+
+      %{
+        box: box,
+        fill: fill,
+        opacity: opacity,
+        series: attr(attrs, "data-series"),
+        exact?: tag != "path"
+      }
     end
   end
 
@@ -81,16 +92,33 @@ defmodule Macaw.Frame.Test.Contrast do
         y = number(attr(attrs, "y")),
         ink = attr(attrs, "fill"),
         x != nil and y != nil and ink != nil,
-        do: {text, x, y, ink, attr(attrs, "data-series")}
+        do: {text, x, y, ink, attr(attrs, "data-series"), attr(attrs, "text-anchor")}
   end
 
   # A label carrying its element's series is paired with that element.
   defp by_series(_shapes, nil), do: nil
   defp by_series(shapes, series), do: Enum.find(shapes, &(&1.series == series))
 
+  # A layer labeling every element writes its labels in its elements' order, so the i-th
+  # label is the i-th element's; otherwise the element whose area holds the label's point.
+  defp paired(shapes, labels, i, x, y) when length(shapes) == length(labels) do
+    shape = Enum.at(shapes, i)
+    {_text, _x, _y, _ink, _series, anchor} = Enum.at(labels, i)
+
+    cond do
+      shape.exact? and not inside?(shape, x, y) -> nil
+      not shape.exact? and anchor != "middle" -> nil
+      true -> shape
+    end
+  end
+
+  defp paired(shapes, _labels, _i, x, y), do: under(shapes, x, y)
+
+  defp inside?(%{box: {x0, y0, x1, y1}}, x, y), do: x >= x0 and x <= x1 and y >= y0 and y <= y1
+
   defp under(shapes, x, y) do
     shapes
-    |> Enum.filter(fn %{box: {x0, y0, x1, y1}} -> x >= x0 and x <= x1 and y >= y0 and y <= y1 end)
+    |> Enum.filter(&inside?(&1, x, y))
     |> Enum.min_by(fn %{box: {x0, y0, x1, y1}} -> (x1 - x0) * (y1 - y0) end, fn -> nil end)
   end
 

@@ -139,7 +139,7 @@ defmodule Macaw.Frame.Value.Draw do
     # Each layer's leading data steps too, as `stepped/2` runs them before realization.
     data =
       for layer <- compiled.layers,
-          {steps, run} = data_run(pipeline, context, layer),
+          {steps, run} = data_run(pipeline, context, layer, compiled),
           steps != [],
           do: %{steps: steps, context: run}
 
@@ -687,7 +687,7 @@ defmodule Macaw.Frame.Value.Draw do
           table = Map.get(tables, layer.slot),
           table != nil,
           made?(layer, table),
-          {steps, context} = data_run(pipeline, value.context, layer),
+          {steps, context} = data_run(pipeline, value.context, layer, compiled),
           steps != [],
           do: {layer, %{steps: steps, table: table, context: context}}
 
@@ -729,14 +729,28 @@ defmodule Macaw.Frame.Value.Draw do
   end
 
   # A layer's leading data steps and the context they run in: its slot's schema read by
-  # its roles, and nothing of a frame, so a step bound to the plot's width ends them.
-  defp data_run(%Pipeline{registry: registry}, context, layer) do
+  # its roles, and nothing of a frame, so a step bound to the plot's width ends them. In
+  # a layout frame a hierarchy, sankey or chord step runs too, over a nominal frame: what
+  # a scale infers from its rows (a node's `id`, a `branch`, a flow's `source`) does not
+  # depend on the plot, while every position a layout frame reads is pixels (spec/03 §9.3);
+  # so does one in any frame that gives the step its own `size` (a sunburst's angles and
+  # depths).
+  @nominal %{width: 100, height: 100, center: [50, 50]}
+  @laid ~w(tree cluster pack partition treemap sankey chord)
+
+  defp data_run(%Pipeline{registry: registry}, context, layer, compiled) do
+    layout? = layout_frame?(compiled, layer.frame)
+
     steps =
       Enum.take_while(layer.steps, fn
         %{"op" => op} = step ->
           case Macaw.Data.Operations.transform(registry, op) do
-            {:ok, module} -> module.needs() == [] and "plot" not in Map.values(step)
-            _unknown -> false
+            {:ok, module} ->
+              (module.needs() == [] or (op in @laid and (layout? or sized?(step)))) and
+                "plot" not in Map.values(step)
+
+            _unknown ->
+              false
           end
 
         _other ->
@@ -744,8 +758,22 @@ defmodule Macaw.Frame.Value.Draw do
       end)
 
     schema = context.schemas |> Value.by_role(context.bindings) |> Map.get(layer.slot)
-    {steps, %{schema: schema}}
+    laid? = Enum.any?(steps, &(&1["op"] in @laid))
+    {steps, if(laid?, do: %{schema: schema, frame: @nominal}, else: %{schema: schema})}
   end
+
+  # A layout step given its own `size` lays out the same in any frame.
+  defp sized?(%{"size" => [w, h]}) when is_number(w) and is_number(h), do: true
+  defp sized?(_step), do: false
+
+  defp layout_frame?(%{model: %{} = model}, frame) do
+    case Map.get(model, frame) do
+      %{name: name} -> Macaw.Layers.Names.name(name) == "layout"
+      _none -> false
+    end
+  end
+
+  defp layout_frame?(_compiled, _frame), do: false
 
   defp panel(%Pipeline{registry: registry}, table, by, value) do
     node = %{"op" => "filter", "field" => to_string(by), "test" => :eq, "value" => value}

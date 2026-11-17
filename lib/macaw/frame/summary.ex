@@ -8,7 +8,7 @@ defmodule Macaw.Frame.Summary do
 
   `new/1` reads a realized Frame (its `Macaw.Frame.Value` over its latest deliveries) into
   `%Macaw.Frame.Summary{name, frames}`, each of the design's frames in drawing order (`z`,
-  ties by name) as `%{name, kind, series, rows, noun, axes, extremes, panels}`:
+  ties by name) as `%{name, kind, series, rows, noun, axes, extremes, panels, network}`:
 
   - **The name** is the design's `meta.name`, else the first frame's kind with its first
     letter capitalized (`"Line chart"`).
@@ -20,6 +20,9 @@ defmodule Macaw.Frame.Summary do
     `"chart"`. Nothing here lists layer kinds: a registered kind summarizes itself.
   - **The series, rows, axes, extremes and panels** are §2.3's, every value written as its
     axis writes it (§2.4), a category value by its declared name.
+  - **A network** (a tree's, a cluster's, a sankey's or a force layout's, spec/13 §5) says
+    its nodes and links as its layers' layout steps answer them, a tree's depth and a flow
+    diagram's total value, in a sentence after the kind's.
 
   `text/1` writes it as sentences (§2.5). `table/2` is the data-table fallback
   (`Macaw.Frame.Summary.Table`, §4), and `attrs/2` and `description/2` name the element
@@ -67,7 +70,8 @@ defmodule Macaw.Frame.Summary do
           noun: String.t(),
           axes: [axis()],
           extremes: [extreme()],
-          panels: %{count: non_neg_integer(), by: String.t() | nil} | nil
+          panels: %{count: non_neg_integer(), by: String.t() | nil} | nil,
+          network: map() | nil
         }
 
   @type t :: %__MODULE__{name: String.t(), frames: [frame()]}
@@ -194,8 +198,47 @@ defmodule Macaw.Frame.Summary do
       noun: noun(model, counted, kind),
       axes: axes(model, entries, valued, value, opts),
       extremes: extremes(valued, formatters),
-      panels: panels(model)
+      panels: panels(model),
+      network: network(entries)
     }
+  end
+
+  # A network's or a tree's counts (spec/13 §5): its nodes and links as its layers' layout
+  # steps answer them (a layer per output, the node layers' rows summed), a tree's depth
+  # and a flow diagram's total value; `nil` for a frame laying out none.
+  @networks %{"tree" => :tree, "cluster" => :tree, "sankey" => :flows, "force" => :graph}
+
+  defp network(entries) do
+    laid =
+      for entry <- entries,
+          step = Enum.find(entry.steps, &Map.has_key?(@networks, &1["op"])),
+          step != nil,
+          do:
+            {Map.fetch!(@networks, step["op"]), to_string(step["output"] || "nodes"), entry.table}
+
+    case laid do
+      [] ->
+        nil
+
+      [{form, _, _} | _] ->
+        nodes = for {_, "nodes", table} <- laid, do: table
+        links = for {_, "links", table} <- laid, do: table
+        size = &Enum.sum(Enum.map(&1, fn t -> Macaw.Data.Table.size(t) end))
+
+        depth =
+          nodes
+          |> Enum.flat_map(&Columns.read(&1, "depth"))
+          |> Enum.filter(&is_number/1)
+          |> Enum.max(fn -> 0 end)
+
+        total =
+          links
+          |> Enum.flat_map(&Columns.read(&1, "value"))
+          |> Enum.filter(&is_number/1)
+          |> Enum.sum()
+
+        %{form: form, nodes: size.(nodes), links: size.(links), depth: depth, total: total}
+    end
   end
 
   defp valued?(%{readings: n}), do: n > 0
@@ -563,12 +606,29 @@ defmodule Macaw.Frame.Summary do
         many -> "#{kind}, #{length(many)} series: #{listed(many)}"
       end
 
-    case frame.panels do
-      %{count: n, by: by} when is_binary(by) -> "#{said}, in #{n} panels by #{by}."
-      %{count: n} -> "#{said}, in #{n} panels."
-      nil -> said <> "."
+    said =
+      case frame.panels do
+        %{count: n, by: by} when is_binary(by) -> "#{said}, in #{n} panels by #{by}."
+        %{count: n} -> "#{said}, in #{n} panels."
+        nil -> said <> "."
+      end
+
+    case Map.get(frame, :network) do
+      nil -> said
+      network -> said <> " " <> network_sentence(network)
     end
   end
+
+  defp network_sentence(%{form: :tree} = n),
+    do: "#{counted(n.nodes, "nodes")}, #{counted(n.links, "links")}, depth #{trunc(n.depth)}."
+
+  defp network_sentence(%{form: :flows} = n),
+    do: "#{counted(n.nodes, "nodes")}, #{counted(n.links, "flows")}, total #{number(n.total)}."
+
+  defp network_sentence(n), do: "#{counted(n.nodes, "nodes")}, #{counted(n.links, "links")}."
+
+  defp number(n) when is_float(n) and n == trunc(n), do: Integer.to_string(trunc(n))
+  defp number(n), do: to_string(n)
 
   defp counted(1, noun), do: "1 " <> String.trim_trailing(noun, "s")
   defp counted(n, noun), do: "#{n} #{noun}"
