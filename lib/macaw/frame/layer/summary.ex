@@ -72,6 +72,137 @@ defmodule Macaw.Frame.Layer.Summary do
     alias Macaw.Frame.Layer.Read
 
     read = Read.pixels(layer, table, model)
+
+    case packed(layer, table, read, value, required) do
+      {:ok, placed, extremes} ->
+        auxiliary? = Keyword.get(opts, :auxiliary, false)
+        series = if placed == [], do: [], else: [nil]
+
+        %__MODULE__{
+          kind: if(auxiliary?, do: nil, else: word),
+          auxiliary: auxiliary?,
+          series: series,
+          count: length(placed),
+          extremes:
+            for(
+              s <- series,
+              do: Map.merge(%{series: s, label: measure_label(layer, value)}, extremes)
+            ),
+          reach: if(auxiliary?, do: [], else: placed),
+          value: value,
+          where: Keyword.get(opts, :where, if(value, do: "x", else: []))
+        }
+
+      :unpacked ->
+        listed(layer, table, read, word, value, required, opts)
+    end
+  end
+
+  # The packed path (macaw_frame#62): a layer of one series whose required channels are
+  # all placed, from pixel binaries, with `x` already in order, and whose value is a
+  # `:number` column read from its buffers. One pass over the pixel binaries checks both,
+  # one over the value buffer finds its extremes, and the reach is the rows in order, so
+  # no term is built a row but the reach's index.
+  defp packed(layer, table, read, value, required) do
+    alias Macaw.Frame.Layer.Read
+
+    channels = Map.get(layer, "channels", %{})
+
+    with false <- Read.has?(read, "series"),
+         pixels when pixels != [] <- Enum.map(required, &Read.binary(read, &1)),
+         true <- Enum.all?(pixels, &is_binary/1),
+         xs = if("x" in required, do: Read.binary(read, "x")),
+         true <- all_placed?(pixels, xs, read.count),
+         {:ok, extremes} <- value_extremes(Map.get(channels, value), table) do
+      {:ok, :lists.seq(0, read.count - 1), extremes}
+    else
+      _other -> :unpacked
+    end
+  end
+
+  # Whether every row of every binary is placed and `xs` (when given) is non-decreasing:
+  # the common pair, `x` and one other, in one pass.
+  defp all_placed?([a, b], a, count) when byte_size(a) == count * 8 and byte_size(b) == count * 8,
+    do: ordered_pair?(a, b, nil)
+
+  defp all_placed?(pixels, xs, count) do
+    Enum.all?(pixels, &(byte_size(&1) == count * 8 and every_float?(&1))) and
+      (xs == nil or ascending?(xs, nil))
+  end
+
+  defp ordered_pair?(<<x::float-little-64, xs::binary>>, <<_y::float-little-64, ys::binary>>, was)
+       when was == nil or x >= was,
+       do: ordered_pair?(xs, ys, x)
+
+  defp ordered_pair?(<<>>, <<>>, _was), do: true
+  defp ordered_pair?(_xs, _ys, _was), do: false
+
+  defp every_float?(<<_x::float-little-64, rest::binary>>), do: every_float?(rest)
+  defp every_float?(<<>>), do: true
+  defp every_float?(_nan), do: false
+
+  defp ascending?(<<x::float-little-64, rest::binary>>, was) when was == nil or x >= was,
+    do: ascending?(rest, x)
+
+  defp ascending?(<<>>, _was), do: true
+  defp ascending?(_rest, _was), do: false
+
+  defp value_extremes({:field, f}, table) do
+    with name when name != nil <- Macaw.Frame.Layer.Read.name(table, f),
+         :number <- Macaw.Frame.Columns.type(table, name),
+         pieces when is_list(pieces) <- Macaw.Frame.Columns.numbers(table, name),
+         true <- Macaw.Frame.Columns.count_valid(table, name) == Macaw.Data.Table.size(table) do
+      {lo, hi, _at} =
+        Enum.reduce(pieces, {nil, nil, 0}, fn {{form, data, _validity}, offset, count},
+                                              {lo, hi, at} ->
+          {lo, hi} = slot_extremes(form, binary_part(data, offset * 8, count * 8), at, lo, hi)
+          {lo, hi, at + count}
+        end)
+
+      {:ok, %{least: lo && elem(lo, 1), greatest: hi && elem(hi, 1)}}
+    else
+      _other -> :unpacked
+    end
+  end
+
+  defp value_extremes(_reading, _table), do: {:ok, %{least: nil, greatest: nil}}
+
+  # The first least and the first greatest, `{value, index}` each, one step a slot.
+  defp slot_extremes(form, data, i, nil, nil) do
+    case first_slot(form, data) do
+      {v, rest} -> slot_extremes(form, rest, i + 1, {v, i}, {v, i})
+      nil -> {nil, nil}
+    end
+  end
+
+  defp slot_extremes(:int64, <<v::signed-little-64, rest::binary>>, i, {lo, _} = l, {hi, _} = h),
+    do:
+      slot_extremes(
+        :int64,
+        rest,
+        i + 1,
+        if(v < lo, do: {v, i}, else: l),
+        if(v > hi, do: {v, i}, else: h)
+      )
+
+  defp slot_extremes(:float64, <<v::float-little-64, rest::binary>>, i, {lo, _} = l, {hi, _} = h),
+    do:
+      slot_extremes(
+        :float64,
+        rest,
+        i + 1,
+        if(v < lo, do: {v, i}, else: l),
+        if(v > hi, do: {v, i}, else: h)
+      )
+
+  defp slot_extremes(_form, <<>>, _i, lo, hi), do: {lo, hi}
+
+  defp first_slot(:int64, <<v::signed-little-64, rest::binary>>), do: {v, rest}
+  defp first_slot(:float64, <<v::float-little-64, rest::binary>>), do: {v, rest}
+  defp first_slot(_form, _data), do: nil
+
+  defp listed(layer, table, read, word, value, required, opts) do
+    alias Macaw.Frame.Layer.Read
     placed = Read.zip(read, required, required) |> Enum.map(&elem(&1, 0))
 
     series_column =

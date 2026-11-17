@@ -112,7 +112,7 @@ defmodule Macaw.Frame.Layer.Device do
   defp visits([], _at, _left, _resolution, visit, kept), do: :lists.reverse(flush(visit, kept))
 
   defp visits([{x, y} | rest], at, left, resolution, visit, kept) do
-    c = column(x, left, resolution)
+    c = floor((x + left) * resolution)
 
     case visit do
       {^c, first, low, low_y, high, high_y, _last} ->
@@ -137,6 +137,157 @@ defmodule Macaw.Frame.Layer.Device do
   defp take(_run, _at, [], acc), do: :lists.reverse(acc)
   defp take([point | rest], at, [at | kept], acc), do: take(rest, at + 1, kept, [point | acc])
   defp take([_point | rest], at, kept, acc), do: take(rest, at + 1, kept, acc)
+
+  # -- over pixel binaries (macaw_frame#62) ------------------------------------------------
+
+  @doc """
+  The runs of a path drawn from two pixel binaries (§1.12): `{first, last}` row ranges of
+  consecutive rows where both `xs` and `ys` are placed, broken at an unplaced row and
+  before every row of `breaks` (ascending), in one pass over the binaries and no term a
+  row.
+
+      iex> xs = <<0.0::float-little-64, 1.0::float-little-64, 2.0::float-little-64, 3.0::float-little-64>>
+      iex> ys = <<5.0::float-little-64, 0, 0, 0, 0, 0, 0, 0xF8, 0x7F, 6.0::float-little-64, 7.0::float-little-64>>
+      iex> Macaw.Frame.Layer.Device.runs(xs, ys, [3])
+      [{0, 0}, {2, 2}, {3, 3}]
+  """
+  @spec runs(binary(), binary(), [non_neg_integer()]) :: [{non_neg_integer(), non_neg_integer()}]
+  def runs(xs, ys, breaks) when is_binary(xs) and is_binary(ys) and is_list(breaks),
+    do: slot_runs(xs, ys, 0, breaks, nil, [])
+
+  defp slot_runs(
+         <<x::float-little-64, xs::binary>>,
+         <<_y::float-little-64, ys::binary>>,
+         i,
+         [i | breaks],
+         run,
+         acc
+       )
+       when is_float(x) do
+    slot_runs(xs, ys, i + 1, breaks, {i, i}, ended(run, acc))
+  end
+
+  # A placed row inside a run, no break due: one step and no call.
+  defp slot_runs(
+         <<_x::float-little-64, xs::binary>>,
+         <<_y::float-little-64, ys::binary>>,
+         i,
+         breaks,
+         {first, _last},
+         acc
+       )
+       when breaks == [] or hd(breaks) > i,
+       do: slot_runs(xs, ys, i + 1, breaks, {first, i}, acc)
+
+  defp slot_runs(
+         <<_x::float-little-64, xs::binary>>,
+         <<_y::float-little-64, ys::binary>>,
+         i,
+         breaks,
+         run,
+         acc
+       ) do
+    run = if run, do: {elem(run, 0), i}, else: {i, i}
+    slot_runs(xs, ys, i + 1, skip(breaks, i), run, acc)
+  end
+
+  defp slot_runs(<<_x::64, xs::binary>>, <<_y::64, ys::binary>>, i, breaks, run, acc),
+    do: slot_runs(xs, ys, i + 1, skip(breaks, i), nil, ended(run, acc))
+
+  defp slot_runs(_xs, _ys, _i, _breaks, run, acc), do: :lists.reverse(ended(run, acc))
+
+  defp skip([at | breaks], i) when at <= i, do: skip(breaks, i)
+  defp skip(breaks, _i), do: breaks
+
+  defp ended(nil, acc), do: acc
+  defp ended(run, acc), do: [run | acc]
+
+  @doc """
+  The points `{x, y}` of rows `first` to `last` of two pixel binaries, each read in place:
+  a run's points, `m4_slots/5`'s when the run is over the limit.
+  """
+  @spec points(binary(), binary(), non_neg_integer(), non_neg_integer()) :: [{float(), float()}]
+  def points(xs, ys, first, last) do
+    n = last - first + 1
+    pairs(binary_part(xs, first * 8, n * 8), binary_part(ys, first * 8, n * 8))
+  end
+
+  defp pairs(<<x::float-little-64, xs::binary>>, <<y::float-little-64, ys::binary>>),
+    do: [{x, y} | pairs(xs, ys)]
+
+  defp pairs(_xs, _ys), do: []
+
+  @doc """
+  M4 of the run of rows `first` to `last` of two pixel binaries at its device pixel
+  columns (§1.12), as `m4/2` reduces the same run's points: when the run is over the limit,
+  the first, lowest, highest and last point of each column it visits, in order, read in
+  one pass over the binaries; else every point.
+  """
+  @spec m4_slots(binary(), binary(), non_neg_integer(), non_neg_integer(), at()) ::
+          [{float(), float()}]
+  def m4_slots(xs, ys, first, last, {left, resolution, limit}) do
+    n = last - first + 1
+
+    if n > limit do
+      xb = binary_part(xs, first * 8, n * 8)
+      yb = binary_part(ys, first * 8, n * 8)
+      <<x::float-little-64, xr::binary>> = xb
+      <<y::float-little-64, yr::binary>> = yb
+      visit = {column(x, left, resolution), 0, 0, y, 0, y, 0}
+      kept = slot_visits(xr, yr, 1, left, resolution, visit, [])
+      Enum.map(kept, &slot_point(xb, yb, &1))
+    else
+      points(xs, ys, first, last)
+    end
+  end
+
+  defp slot_visits(
+         <<x::float-little-64, xr::binary>>,
+         <<y::float-little-64, yr::binary>>,
+         at,
+         left,
+         resolution,
+         visit,
+         kept
+       ) do
+    c = floor((x + left) * resolution)
+
+    case visit do
+      {^c, first, low, low_y, high, high_y, _last} ->
+        {low, low_y} = if y < low_y, do: {at, y}, else: {low, low_y}
+        {high, high_y} = if y > high_y, do: {at, y}, else: {high, high_y}
+
+        slot_visits(
+          xr,
+          yr,
+          at + 1,
+          left,
+          resolution,
+          {c, first, low, low_y, high, high_y, at},
+          kept
+        )
+
+      _another ->
+        slot_visits(
+          xr,
+          yr,
+          at + 1,
+          left,
+          resolution,
+          {c, at, at, y, at, y, at},
+          flush(visit, kept)
+        )
+    end
+  end
+
+  defp slot_visits(_xr, _yr, _at, _left, _resolution, visit, kept),
+    do: :lists.reverse(flush(visit, kept))
+
+  defp slot_point(xb, yb, i) do
+    <<x::float-little-64>> = binary_part(xb, i * 8, 8)
+    <<y::float-little-64>> = binary_part(yb, i * 8, 8)
+    {x, y}
+  end
 
   # -- covered points ------------------------------------------------------------------------
 

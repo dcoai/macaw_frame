@@ -111,12 +111,20 @@ defmodule Macaw.Draw.Scale.Column do
         do: <<r0 + (v - d0) / span * width::float-little-64>>
       )
 
-  defp linear(:int64, slots, d0, span, r0, width, true),
-    do:
-      for(<<v::signed-little-64 <- slots>>, into: <<>>, do: finite(r0 + (v - d0) / span * width))
+  # The finite bound written inline, so a slot costs the loop's one step and no call.
+  defp linear(:int64, slots, d0, span, r0, width, true) do
+    for <<v::signed-little-64 <- slots>>, into: <<>> do
+      x = r0 + (v - d0) / span * width
+      if abs(x) < 1.0e300, do: <<x::float-little-64>>, else: @nan
+    end
+  end
 
-  defp linear(:float64, slots, d0, span, r0, width, true),
-    do: for(<<v::float-little-64 <- slots>>, into: <<>>, do: finite(r0 + (v - d0) / span * width))
+  defp linear(:float64, slots, d0, span, r0, width, true) do
+    for <<v::float-little-64 <- slots>>, into: <<>> do
+      x = r0 + (v - d0) / span * width
+      if abs(x) < 1.0e300, do: <<x::float-little-64>>, else: @nan
+    end
+  end
 
   defp clamped(:int64, slots, d0, span, r0, width, finite?),
     do:
@@ -139,6 +147,18 @@ defmodule Macaw.Draw.Scale.Column do
 
     for <<us::signed-little-64 <- slots>>, into: <<>> do
       if us >= lo and us <= hi, do: <<r0 + (us - t0) / span * width::float-little-64>>, else: @nan
+    end
+  end
+
+  defp instants(slots, t0, span, r0, width, false, true) do
+    {lo, hi} = Time.us_bounds()
+
+    for <<us::signed-little-64 <- slots>>, into: <<>> do
+      x = r0 + (us - t0) / span * width
+
+      if us >= lo and us <= hi and abs(x) < 1.0e300,
+        do: <<x::float-little-64>>,
+        else: @nan
     end
   end
 

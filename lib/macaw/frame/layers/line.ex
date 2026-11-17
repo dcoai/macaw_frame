@@ -75,11 +75,17 @@ defmodule Macaw.Frame.Layers.Line do
     at = if Paths.reduces?(layer, model), do: Device.at(layer, model)
 
     children =
-      for {value, points, runs} <- Paths.series(layer, read, gaps, ["x", "y"], placed?),
-          runs = Paths.closed(runs, points, layer, model, &advance/1),
-          xy = Enum.map(runs, fn run -> Enum.map(run, &{elem(&1, 1), elem(&1, 2)}) end),
-          child <- children(ctx, shape, xy, cut, at, value, hd(points), runs) do
-        child
+      case packed(layer, read, gaps, cut, model) do
+        {:ok, xs, ys} ->
+          packed_children(shape, xs, ys, Gaps.breaks(gaps), at, read.count)
+
+        :unpacked ->
+          for {value, points, runs} <- Paths.series(layer, read, gaps, ["x", "y"], placed?),
+              runs = Paths.closed(runs, points, layer, model, &advance/1),
+              xy = Enum.map(runs, fn run -> Enum.map(run, &{elem(&1, 1), elem(&1, 2)}) end),
+              child <- children(ctx, shape, xy, cut, at, value, hd(points), runs) do
+            child
+          end
       end
 
     Draw.group(ctx, children)
@@ -88,6 +94,50 @@ defmodule Macaw.Frame.Layers.Line do
   def draw(_layer, _table, _model), do: {:error, [{[], {:type, :layer}}]}
 
   defp advance({{i, x, y}, turn}), do: {i, x + turn, y}
+
+  # A line of one series in a cartesian frame, in its rows' order, with no claim to cut at,
+  # draws straight from its pixel binaries (spec/04 §1.12, macaw_frame#62): its runs found
+  # in one pass, each reduced by M4 over the binaries when over the limit, so it builds
+  # terms for the points it draws, not for the rows it reads.
+  defp packed(layer, read, gaps, nil, %Macaw.Frame.Coordinates.Model{name: :cartesian}) do
+    closed? = layer |> Map.get("options", %{}) |> Map.get("closed") == true
+
+    with false <- closed? or Read.has?(read, "series") or gaps.order != nil,
+         xs when is_binary(xs) <- Read.binary(read, "x"),
+         ys when is_binary(ys) <- Read.binary(read, "y") do
+      {:ok, xs, ys}
+    else
+      _other -> :unpacked
+    end
+  end
+
+  defp packed(_layer, _read, _gaps, _cut, _model), do: :unpacked
+
+  defp packed_children(_shape, _xs, _ys, _breaks, _at, 0), do: []
+
+  defp packed_children(shape, xs, ys, breaks, at, _count) do
+    case Device.runs(xs, ys, breaks) do
+      [] ->
+        []
+
+      runs ->
+        {_first, last} = List.last(runs)
+        [anchor] = Device.points(xs, ys, last, last)
+
+        reduced? = at != nil and Enum.any?(runs, fn {a, b} -> b - a + 1 > elem(at, 2) end)
+
+        xy =
+          for {a, b} <- runs,
+              do:
+                if(reduced?,
+                  do: Device.m4_slots(xs, ys, a, b, at),
+                  else: Device.points(xs, ys, a, b)
+                )
+
+        path = Macaw.Draw.IR.Element.path(Line.runs_path(shape, xy))
+        [%{element: path, row: 0, series: nil, anchor: anchor}]
+    end
+  end
 
   defp children(ctx, shape, runs, cut, at, value, {first, _x, _y}, point_runs) do
     anchor = Paths.last(point_runs, fn {_i, x, y} -> {x, y} end)

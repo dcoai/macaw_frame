@@ -352,8 +352,10 @@ defmodule Macaw.Frame.ScalesColumnsTest do
     Code.ensure_loaded!(Macaw.Data.Table)
     mfa = {Macaw.Data.Table, :get, 2}
     column = {Macaw.Data.Table, :column, 2}
+    extent = {Macaw.Data.Table, :extent, 2}
     1 = :erlang.trace_pattern(mfa, true, [:call_count])
     1 = :erlang.trace_pattern(column, true, [:call_count])
+    1 = :erlang.trace_pattern(extent, true, [:call_count])
 
     layer =
       Inputs.layer("line", %{"x" => "t", "y" => "v"}, [
@@ -371,16 +373,20 @@ defmodule Macaw.Frame.ScalesColumnsTest do
     {:ok, _} = Scales.realize(Models.Grid, frame, inputs, %{width: 10, height: 10}, [])
     {:call_count, gets} = :erlang.trace_info(mfa, :call_count)
     {:call_count, columns} = :erlang.trace_info(column, :call_count)
+    {:call_count, extents} = :erlang.trace_info(extent, :call_count)
 
     fixed = %{kind: "grid", scales: %{"step" => %{kind: :linear, domain: [0, 1]}}}
     {:ok, _} = Scales.realize(Models.Grid, fixed, inputs, %{width: 10, height: 10}, [])
-    {:call_count, after_fixed} = :erlang.trace_info(column, :call_count)
+    {:call_count, after_fixed} = :erlang.trace_info(extent, :call_count)
 
     :erlang.trace_pattern(mfa, false, [:call_count])
     :erlang.trace_pattern(column, false, [:call_count])
+    :erlang.trace_pattern(extent, false, [:call_count])
 
+    # A linear domain is the column's extent, read from its buffers: no column decoded (#62).
     assert gets == 0
-    assert columns == 1
-    assert after_fixed == columns
+    assert columns == 0
+    assert extents == 1
+    assert after_fixed == extents
   end
 end

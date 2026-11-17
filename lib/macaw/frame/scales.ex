@@ -457,8 +457,8 @@ defmodule Macaw.Frame.Scales do
     reads
     |> Enum.filter(fn {scale, _layer, _channel, _reading} -> MapSet.member?(inferring, scale) end)
     |> Enum.reduce({%{}, []}, fn {scale, layer, channel, reading}, {values, faults} ->
-      part = part(reading, Map.get(layer, :table))
       kind = kind(Map.fetch!(nodes, scale))
+      part = part(kind, reading, Map.get(layer, :table))
 
       if kind == :time and not Enum.all?(part, &instant?/1) do
         at = layer_path(layer) ++ [:channels, channel_key(channel)]
@@ -472,9 +472,48 @@ defmodule Macaw.Frame.Scales do
   defp channel_key(channel) when is_atom(channel), do: channel
   defp channel_key(channel), do: channel
 
+  # A scale whose domain is its parts' least and greatest number.
+  @extent_kinds [:linear, :power, :sqrt, :symlog, :radial, :diverging, :quantize, :sequential]
+
+  # What one reading contributes to a scale of `kind`: where the domain is the parts' least
+  # and greatest, a `:number` column's two extremes, and for a time scale a column of
+  # instants' two, read from the packed buffers with only those two decoded
+  # (`Macaw.Frame.Columns.extent/2`, macaw_frame#62); else every value (`part/2`).
+  defp part(kind, {:field, field}, table), do: part(kind, field, table)
+
+  defp part(kind, field, %Table{} = table) when is_binary(field) do
+    name = Macaw.Frame.Layer.Read.name(table, field)
+
+    case {kind, name && Macaw.Frame.Columns.type(table, name)} do
+      {kind, :number} when kind in @extent_kinds ->
+        extremes(table, name)
+
+      {:time, :time} ->
+        if instants?(table, name), do: extremes(table, name), else: part(field, table)
+
+      _other ->
+        part(field, table)
+    end
+  end
+
+  defp part(_kind, reading, table), do: part(reading, table)
+
+  defp extremes(table, name) do
+    case Macaw.Frame.Columns.extent(table, name) do
+      {least, greatest} -> [least, greatest]
+      nil -> []
+    end
+  end
+
+  # Whether every chunk holds the column as UTC or zoned instants: `DateTime`s each.
+  defp instants?(table, name) do
+    table
+    |> Macaw.Frame.Columns.packed(name)
+    |> Enum.all?(fn {encoding, _offset, _count} -> elem(encoding, 0) in [:utc, :zoned] end)
+  end
+
   # What one reading contributes: its column's values, `nil` dropped; a constant once the
   # layer has a row; a scale end nothing, since it reads the domain.
-  defp part({:field, field}, table), do: column(table, field)
   defp part({:scale, _end}, _table), do: []
   defp part(n, table) when is_number(n), do: if(rows?(table), do: [n], else: [])
   defp part(field, table) when is_binary(field), do: column(table, field)

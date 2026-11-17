@@ -22,13 +22,7 @@ defmodule Macaw.Frame.GapsTest do
     schema
   end
 
-  defp gaps(gaps),
-    do:
-      gaps.gap
-      |> Tuple.to_list()
-      |> Enum.with_index()
-      |> Enum.filter(&elem(&1, 0))
-      |> Enum.map(&elem(&1, 1))
+  defp gaps(gaps), do: Gaps.breaks(gaps)
 
   # layers-gaps-rule
   @tag verifies: ["spec/04-layer-kinds.md#layers-gaps-rule"]
@@ -110,7 +104,7 @@ defmodule Macaw.Frame.GapsTest do
     assert Table.rows!(table) == rows
 
     ordered = table(Enum.sort_by(rows, & &1["t"]))
-    assert Gaps.of(layer(channels, numeric), ordered, ["y"]).order == [0, 1, 2, 3]
+    assert Gaps.of(layer(channels, numeric), ordered, ["y"]) |> Gaps.order(4) == [0, 1, 2, 3]
 
     {group, _, _, _} =
       draw(%{kind: "line", channels: %{"x" => "t", "y" => "v"}}, rows, @frame,
@@ -140,7 +134,7 @@ defmodule Macaw.Frame.GapsTest do
     table = table(rows)
     channels = %{"x" => {:field, "t"}, "y" => {:field, "v"}, "y0" => {:field, "lo"}}
     gaps = Gaps.of(layer(channels, numeric), table, ["y", "y0", "y1"])
-    assert tuple_size(gaps.gap) == Table.size(table)
+    assert Table.size(table) == length(rows)
     assert gaps(gaps) == [3]
 
     # An area breaks where its baseline's field does.

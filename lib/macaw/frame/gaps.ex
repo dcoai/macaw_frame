@@ -35,7 +35,7 @@ defmodule Macaw.Frame.Gaps do
 
   @type t :: %__MODULE__{
           order: [non_neg_integer()] | nil,
-          gap: tuple() | nil,
+          gap: tuple() | MapSet.t(non_neg_integer()) | nil,
           window: String.t() | nil
         }
 
@@ -71,8 +71,6 @@ defmodule Macaw.Frame.Gaps do
          {:field, field} <- Map.get(channels, "x"),
          window when window != nil <- Schema.window_field(schema),
          true <- window == field do
-      readings = table |> Read.field(field) |> Enum.map(&Device.measure/1)
-      order = order(readings)
       resolution = resolution(context |> Map.get(:served, %{}) |> Map.get(:resolution))
 
       thresholds =
@@ -81,13 +79,21 @@ defmodule Macaw.Frame.Gaps do
             {:ok, c} when is_number(c) <- [Schema.fetch(schema, f, :continuity)],
             do: max(c, resolution)
 
-      gap =
-        case thresholds do
-          [] -> nil
-          _some -> breaks(readings, order, series(layer, table, schema), Enum.min(thresholds))
-        end
+      threshold = if thresholds != [], do: Enum.min(thresholds)
 
-      %__MODULE__{order: order, gap: gap, window: field}
+      case packed(layer, table, schema, field, threshold) do
+        {:ok, gap} ->
+          %__MODULE__{order: nil, gap: gap, window: field}
+
+        :unpacked ->
+          readings = measures(table, field)
+          order = order(readings)
+
+          gap =
+            if threshold, do: breaks(readings, order, series(layer, table, schema), threshold)
+
+          %__MODULE__{order: order, gap: gap, window: field}
+      end
     else
       _not_placed -> %__MODULE__{}
     end
@@ -111,6 +117,7 @@ defmodule Macaw.Frame.Gaps do
   @doc "Whether a row's gap mask says a gap precedes it."
   @spec gap?(t(), non_neg_integer()) :: boolean()
   def gap?(%__MODULE__{gap: nil}, _i), do: false
+  def gap?(%__MODULE__{gap: %MapSet{} = gap}, i), do: MapSet.member?(gap, i)
   def gap?(%__MODULE__{gap: gap}, i) when i < tuple_size(gap), do: elem(gap, i)
   def gap?(_gaps, _i), do: false
 
@@ -138,6 +145,104 @@ defmodule Macaw.Frame.Gaps do
   defp sorted?([_a]), do: true
   defp sorted?([]), do: true
   defp sorted?(_unplaced), do: false
+
+  @doc """
+  The rows a gap precedes, ascending (§6): `[]` where nothing breaks. What a layer drawing
+  from its pixel binaries splits its runs at.
+  """
+  @spec breaks(t()) :: [non_neg_integer()]
+  def breaks(%__MODULE__{gap: nil}), do: []
+  def breaks(%__MODULE__{gap: %MapSet{} = gap}), do: gap |> MapSet.to_list() |> Enum.sort()
+
+  def breaks(%__MODULE__{gap: gap}) when is_tuple(gap),
+    do: for({true, i} <- Enum.with_index(Tuple.to_list(gap)), do: i)
+
+  # The packed path (macaw_frame#62): one series (no series field, no declared identity)
+  # whose window column has every value present is read from its buffers in one pass,
+  # which checks the column is non-decreasing and marks each row more than the threshold
+  # after the one before; it answers the gaps as a set of rows, the order its own. A
+  # column out of order, with a missing value, or of mixed forms is read by `measures/2`.
+  defp packed(layer, table, schema, field, threshold) do
+    one? =
+      not match?({:field, _}, layer |> Map.get("channels", %{}) |> Map.get("series")) and
+        Schema.identity(schema) == []
+
+    with true <- one?,
+         name when name != nil <- Read.name(table, field),
+         type when type in [:number, :time] <- Macaw.Frame.Columns.type(table, name),
+         pieces when is_list(pieces) <- Macaw.Frame.Columns.numbers(table, name),
+         true <- Macaw.Frame.Columns.count_valid(table, name) == Table.size(table),
+         {:ok, form, slots} <- slots(pieces) do
+      scale = if type == :time, do: 1_000_000, else: 1
+      walk(form, slots, threshold, scale, 0, nil, [])
+    else
+      _other -> :unpacked
+    end
+  end
+
+  defp slots(pieces) do
+    case Enum.uniq(for {{form, _data, _validity}, _offset, _count} <- pieces, do: form) do
+      [form] ->
+        bytes =
+          for {{_f, data, _v}, offset, count} <- pieces,
+              do: binary_part(data, offset * 8, count * 8)
+
+        {:ok, form, IO.iodata_to_binary(bytes)}
+
+      [] ->
+        {:ok, :int64, <<>>}
+
+      _mixed ->
+        :mixed
+    end
+  end
+
+  defp walk(_form, <<>>, nil, _scale, _i, _was, _gaps), do: {:ok, nil}
+  defp walk(_form, <<>>, _threshold, _scale, _i, _was, gaps), do: {:ok, MapSet.new(gaps)}
+
+  # One step a slot: out of order ends the walk; a reading further than the threshold
+  # after the one before is a gap.
+  defp walk(:int64, <<v::signed-little-64, _::binary>>, _threshold, _scale, _i, was, _gaps)
+       when is_integer(was) and v < was,
+       do: :unpacked
+
+  defp walk(:int64, <<v::signed-little-64, rest::binary>>, threshold, scale, i, was, gaps) do
+    gaps =
+      if threshold != nil and was != nil and
+           ((scale == 1 and v - was > threshold) or v / scale - was / scale > threshold),
+         do: [i | gaps],
+         else: gaps
+
+    walk(:int64, rest, threshold, scale, i + 1, v, gaps)
+  end
+
+  defp walk(:float64, <<v::float-little-64, _::binary>>, _threshold, _scale, _i, was, _gaps)
+       when is_float(was) and v < was,
+       do: :unpacked
+
+  defp walk(:float64, <<v::float-little-64, rest::binary>>, threshold, scale, i, was, gaps) do
+    gaps =
+      if threshold != nil and was != nil and
+           ((scale == 1 and v - was > threshold) or v / scale - was / scale > threshold),
+         do: [i | gaps],
+         else: gaps
+
+    walk(:float64, rest, threshold, scale, i + 1, v, gaps)
+  end
+
+  # Each row's window reading as its measure, read from the buffers (no decoded column):
+  # an instant in seconds, a number as itself.
+  defp measures(table, field) do
+    case Read.name(table, field) do
+      nil ->
+        List.duplicate(nil, Table.size(table))
+
+      name ->
+        table
+        |> Macaw.Frame.Columns.fold(name, [], fn v, acc -> [Device.measure(v) | acc] end)
+        |> :lists.reverse()
+    end
+  end
 
   # Each row's series key: the layer's series field, else the declared identity, else one.
   defp series(layer, table, schema) do

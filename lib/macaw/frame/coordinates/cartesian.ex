@@ -27,10 +27,9 @@ defmodule Macaw.Frame.Coordinates.Cartesian do
 
   alias Macaw.Data.Operations.Option
   alias Macaw.Data.Table
-  alias Macaw.Data.Table.Chunk
   alias Macaw.Draw.Scale
   alias Macaw.Draw.Scale.Band
-  alias Macaw.Frame.{Furniture, Scales, Writes}
+  alias Macaw.Frame.{Columns, Furniture, Scales, Writes}
   alias Macaw.Frame.Coordinates.{Common, Model}
   alias Macaw.Layers.Names
 
@@ -151,9 +150,11 @@ defmodule Macaw.Frame.Coordinates.Cartesian do
 
   defp prepare(_frame, _ctx), do: {:ok, %{}}
 
-  # The newest reading of the channels naming the viewport's scale, read by column, chunk
-  # by chunk: a `:time` column's instants compared as integers and the first greatest read
-  # as one value, so no time is built a row (visualize #1032, D-265).
+  # The newest reading of the channels naming the viewport's scale, read from the packed
+  # column: in a table sorted by the field, its last present value (its present values
+  # come first, so it is the one at their count, read as one value); in any other, the
+  # greatest of `Table.extent/2`, which scans the buffers and decodes only the two values
+  # answered, so no time is built a row (visualize #1032, D-265, macaw_frame#62).
   defp newest(reads) do
     reads
     |> Enum.flat_map(fn {_s, layer, _c, reading} -> greatest(reading, Map.get(layer, :table)) end)
@@ -164,52 +165,29 @@ defmodule Macaw.Frame.Coordinates.Cartesian do
 
   defp greatest(field, %Table{} = table) when is_binary(field) do
     case Enum.find(Table.names(table), &Names.same?(&1, field)) do
-      nil ->
-        []
-
-      name ->
-        type = Table.column_type(table, name)
-
-        # A table sorted by the field holds its newest reading last (spec/05 §8.2): the
-        # last chunk with a reading answers, and no other is read.
-        if Table.sorted(table) == name do
-          table
-          |> Table.chunks()
-          |> Enum.reverse()
-          |> Enum.find_value([], fn view -> nonempty(chunk_greatest(view, name, type)) end)
-        else
-          table |> Table.chunks() |> Enum.flat_map(&chunk_greatest(&1, name, type))
-        end
+      nil -> []
+      name -> newest_of(table, name)
     end
   end
 
   defp greatest(_reading, _table), do: []
 
-  defp nonempty([]), do: nil
-  defp nonempty(found), do: found
+  defp newest_of(table, name) do
+    if Table.sorted(table) == name do
+      case Columns.count_valid(table, name) do
+        n when is_integer(n) and n > 0 ->
+          [Columns.fold(Table.slice(table, n - 1, 1), name, nil, fn v, _held -> v end)]
 
-  defp chunk_greatest({chunk, first, count}, name, :time) do
-    case chunk |> Chunk.instants(name, first, count) |> top(0, nil) do
-      nil -> []
-      {_us, at} -> [Chunk.at(chunk, name, first + at)]
+        _none ->
+          []
+      end
+    else
+      case Columns.extent(table, name) do
+        {_least, greatest} -> [greatest]
+        nil -> []
+      end
     end
   end
-
-  defp chunk_greatest({chunk, first, count}, name, _type) do
-    case chunk |> Chunk.values(name, first, count) |> top(0, nil) do
-      nil -> []
-      {value, _at} -> [value]
-    end
-  end
-
-  # The first greatest number of a list and its index, `nil` skipped.
-  defp top([], _i, acc), do: acc
-  defp top([v | rest], i, nil) when is_number(v), do: top(rest, i + 1, {v, i})
-
-  defp top([v | rest], i, {best, _at}) when is_number(v) and v > best,
-    do: top(rest, i + 1, {v, i})
-
-  defp top([_v | rest], i, acc), do: top(rest, i + 1, acc)
 
   defp units(%DateTime{} = t), do: DateTime.to_unix(t, :microsecond)
   defp units(n) when is_number(n), do: n
