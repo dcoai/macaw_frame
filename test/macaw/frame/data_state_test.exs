@@ -528,10 +528,13 @@ defmodule Macaw.Frame.DataStateTest do
     assert Component.budget(Macaw.Frame, "series", line.settings, %{one | ratio: 2}) ==
              {:ok, 2 * css}
 
-    # A hook reports no observation: the Frame declares its observations, and ships no
-    # hook whose report a host would carry (macaw#167).
+    # A hook reports no observation: the Frame declares its observations, and its tooltip
+    # keeps them but sends nothing until the runtime's observation path exists (macaw#167,
+    # spec/10 §7.3).
     {:ok, info} = Component.info(Macaw.Frame)
-    assert info.hooks == %{}
+    assert info.hooks == Macaw.Frame.Hooks.hooks()
+    tooltip = File.read!("priv/static/macaw_frame/tooltip.js")
+    refute tooltip =~ ~r/pushEvent\(|emit\(this, ["']observ/
     {:ok, declarations} = Component.declarations(Macaw.Frame, scatter.settings)
     assert :view in declarations.observes
 

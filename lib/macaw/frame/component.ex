@@ -61,6 +61,7 @@ defmodule Macaw.Frame.Component do
       use Macaw.Component,
         name: unquote(name),
         kinds: [:content],
+        hooks: Macaw.Frame.Hooks.hooks(),
         assets: Macaw.Frame.Component.assets()
 
       @macaw_frame_registry unquote(Macro.escape(registry))

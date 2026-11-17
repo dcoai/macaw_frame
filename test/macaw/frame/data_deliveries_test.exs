@@ -146,8 +146,11 @@ defmodule Macaw.Frame.DataDeliveriesTest do
     # Measured 2026-11-17: 1,554 reductions a row for the three layers' tick over
     # 100,000 rows, the text summary each realization derives from the layers'
     # contributions included (spec/11 §2.1, 189 a row; 1,368 before it); pinned 10 % above.
+    # Re-measured 2026-11-17 (macaw_frame#70): 1,720 a row, the layers drawn on the binary
+    # canvas their budget picks (spec/10 §2.7) and its stream escaped once when the value
+    # draws rather than at every render (spec/10 §6); pinned 10 % above.
     {work, _value} = Work.gate(fn -> Value.delivery(value, "s", delivery) end)
-    assert work / @rows <= 1_710, "#{work / @rows} reductions a row"
+    assert work / @rows <= 1_890, "#{work / @rows} reductions a row"
 
     # Rows that do not pack: a fault at the slot, the drawing kept.
     bad = %Delivery{rows: [1, 2, 3], served: delivery.served}

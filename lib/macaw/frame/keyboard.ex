@@ -152,6 +152,14 @@ defmodule Macaw.Frame.Keyboard do
   payload the Frame cannot read, is answered `%{"error" => …}` with the value as it was.
   """
   @spec handle(Value.t(), term()) :: {map(), Value.t()}
+  def handle(%Value{} = value, {"arm", %{"hook" => "crosshair"}}) do
+    armed = crosshair(value)
+    {%{"armed" => armed != nil, "hook" => "crosshair"}, %{value | crosshair: armed}}
+  end
+
+  def handle(%Value{} = value, {"disarm", %{"hook" => "crosshair"}}),
+    do: {%{"armed" => false, "hook" => "crosshair"}, %{value | crosshair: nil}}
+
   def handle(%Value{} = value, {"arm", _payload}) do
     keyboard = value.keyboard || %{reach: reach(value), at: nil, seq: 0}
 
@@ -192,6 +200,30 @@ defmodule Macaw.Frame.Keyboard do
   defp reach(%Value{} = value), do: Reach.new(value, Placements.new(value))
 
   @doc false
+  # The crosshair's attributes with its arrays (spec/10 §7, §7.4), computed while its hook
+  # is armed: the first layer of the drawing the crosshair reads, `nil` for none.
+  @spec crosshair(Value.t(), keyword()) :: [{String.t(), String.t()}] | nil
+  def crosshair(value, opts \\ [])
+
+  def crosshair(%Value{drawing: %{layers: layers}} = value, opts) when is_list(layers) do
+    Enum.find_value(layers, fn %{index: index} ->
+      case Macaw.Frame.Hooks.Crosshair.attrs(value, index, opts) do
+        {:ok, attrs} -> attrs
+        {:error, _reason} -> nil
+      end
+    end)
+  end
+
+  def crosshair(_value, _opts), do: nil
+
+  @doc false
+  # An armed crosshair after a realization: its arrays computed again over the new
+  # drawing; an unarmed value as it is.
+  @spec rearm(Value.t()) :: Value.t()
+  def rearm(%Value{crosshair: [_ | _]} = value), do: %{value | crosshair: crosshair(value)}
+  def rearm(value), do: value
+
+  @doc false
   # An armed value after a realization: its reach indexed again over the new drawing and
   # the point stood on found in it (§5.4, `Reach.find/2`); an unarmed value as it is.
   @spec follow(Value.t(), Value.t()) :: Value.t()
@@ -222,74 +254,9 @@ defmodule Macaw.Frame.Keyboard do
       {"tabindex", "0"},
       {"role", "group"},
       {"aria-label", "#{name}, chart: arrow keys move between points"},
-      {"data-mw-name", name},
-      {"data-mw-focused", JSON.encode!(focused(value))}
-    ] ++ following
+      {"data-mw-name", name}
+    ] ++ Macaw.Frame.Hooks.States.attrs(value, :focused) ++ following
   end
 
   def attrs(value, _name), do: attrs(value, Summary.new(value).name)
-
-  # The focus marker's look: a 2-unit stroke in the theme's text color, dashed `4 2`, with
-  # the theme's `"focused"` style over it where the design or theme gives one, `:literal`.
-  defp focused(%Value{compiled: %{theme: theme, design: design}}) do
-    base = %{
-      "fill" => "none",
-      "stroke" => text_color(theme),
-      "stroke-width" => "2",
-      "stroke-dasharray" => "4 2"
-    }
-
-    styles = Map.get(design, :styles) || %{}
-
-    case Macaw.Frame.Style.resolve(
-           Macaw.Frame.Style.lookup(styles, "focused", theme),
-           theme,
-           :literal
-         ) do
-      {:ok, %{} = style} -> Map.merge(base, overlay(style))
-      _none -> base
-    end
-  end
-
-  defp focused(_value),
-    do: %{
-      "fill" => "none",
-      "stroke" => "currentColor",
-      "stroke-width" => "2",
-      "stroke-dasharray" => "4 2"
-    }
-
-  @overlay [
-    :fill,
-    :fill_opacity,
-    :stroke,
-    :stroke_width,
-    :stroke_opacity,
-    :stroke_dasharray,
-    :opacity
-  ]
-
-  defp overlay(style) do
-    for {key, value} <- style,
-        key in @overlay,
-        written = written(value),
-        written != nil,
-        into: %{},
-        do: {key |> Atom.to_string() |> String.replace("_", "-"), written}
-  end
-
-  defp written(%Macaw.Layers.Color{} = color), do: Macaw.Layers.Color.to_css(color)
-  defp written(value) when is_binary(value), do: value
-  defp written(value) when is_number(value), do: to_string(value)
-  defp written(:none), do: "none"
-  defp written(list) when is_list(list), do: Enum.map_join(list, " ", &to_string/1)
-  defp written(_other), do: nil
-
-  defp text_color(theme) do
-    case Macaw.Layers.Theme.resolve(theme, "text", :literal) do
-      {:ok, %Macaw.Layers.Color{} = color} -> Macaw.Layers.Color.to_css(color)
-      {:ok, written} when is_binary(written) -> written
-      _none -> "currentColor"
-    end
-  end
 end

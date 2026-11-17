@@ -108,7 +108,11 @@ defmodule Macaw.Frame.Render do
 
     root =
       [{"class", "mw-frame"}, {"id", Context.id(context, "frame")}] ++
-        token ++ client(assigns, context, hooked?)
+        token ++
+        client(assigns, context, hooked?) ++
+        if(hooked?, do: group(value) ++ hook(module, "FrameResize"), else: [])
+
+    live? = context.mode == :live
 
     notice = Drawn.notice(state, context)
 
@@ -126,19 +130,27 @@ defmodule Macaw.Frame.Render do
             [{"class", "mw-frame-layers"}] ++
               Enum.map(Summary.attrs(%{summary | name: title}, desc_id), fn {k, v} ->
                 {Atom.to_string(k), v}
-              end) ++ token
+              end) ++
+              token ++
+              tooltip(value, context, module, hooked?) ++
+              if(live?, do: hit_index(value), else: [])
+
+          {open, close} = wrappers(value, context, module, hooked?)
 
           [
             notice,
             "<div",
             attrs(drawing),
-            "><div",
+            ">",
+            open,
+            "<div",
             attrs(container),
             "><p class=\"mw-frame-hidden\" id=\"",
             desc_id,
             "\">",
             escape(description(assigns, value, summary, opts)),
             "</p>",
+            items(value, live?),
             Enum.with_index(canvases, &canvas(&1, &2, value, context, module)),
             "<svg",
             attrs([
@@ -153,7 +165,9 @@ defmodule Macaw.Frame.Render do
             svg,
             "</svg>",
             text_layers(canvases, w, h),
-            "</div></div>"
+            "</div>",
+            close,
+            "</div>"
           ]
 
         %{svg: _, size: {w, h}} = drawing ->
@@ -177,19 +191,25 @@ defmodule Macaw.Frame.Render do
                 else: []
               )
 
+          {open, close} = wrappers(value, context, module, hooked?)
+
           [
             notice,
             "<div",
             attrs(drawing),
-            "><svg",
-            attrs(image ++ token),
+            ">",
+            open,
+            "<svg",
+            attrs(image ++ token ++ tooltip(value, context, module, hooked?)),
             "><desc id=\"",
             desc_id,
             "\">",
             escape(description(assigns, value, summary, opts)),
             "</desc>",
             svg,
-            "</svg></div>"
+            "</svg>",
+            close,
+            "</div>"
           ]
 
         _none ->
@@ -234,10 +254,7 @@ defmodule Macaw.Frame.Render do
   # them and computes nothing.
   # A segment's key is its entry's `data-k`, what a keyed comprehension keys it by; an
   # incremental record's is its `data-seq`, which the hook replays in order (§4.9).
-  defp stream(%{stream: entries, target: target}) when is_list(entries) do
-    name = if target == :incremental, do: "data-seq", else: "data-k"
-    for {key, text} <- entries, do: ["<i", attrs([{"data-c", text}, {name, key}]), "></i>"]
-  end
+  defp stream(%{markup: markup}) when is_list(markup), do: for({_k, _t, html} <- markup, do: html)
 
   defp stream(_canvas), do: []
 
@@ -291,6 +308,126 @@ defmodule Macaw.Frame.Render do
     do: ["<g class=\"mw-frame-scene\">", drawn, rest]
 
   defp splice(svg, drawn), do: [drawn, svg]
+
+  # -- the hooks' elements (spec/10 §7) -------------------------------------------------------
+
+  # The cell's sync group, which names the Frame's `:local` keys (§7.1): none, no key.
+  defp group(%Value{compiled: %{context: %{sync: sync}}}) when is_binary(sync) and sync != "",
+    do: [{"data-mw-group", sync}]
+
+  defp group(_value), do: []
+
+  # The tooltip's attributes on the image (§7.3): its hook, the hover look.
+  defp tooltip(value, context, module, true) do
+    case hook(module, "FrameTooltip") do
+      [] ->
+        []
+
+      hook ->
+        [{"id", Context.id(context, "image")} | hook] ++
+          Macaw.Frame.Hooks.States.attrs(value, :hover)
+    end
+  end
+
+  defp tooltip(_value, _context, _module, false), do: []
+
+  # A canvas drawing's size, which its hit index is in (§7.3).
+  defp hit_index(%Value{drawing: %{size: {w, h}}}),
+    do: [{"data-mw-size", "#{number(w)},#{number(h)}"}]
+
+  # The hit index as the drawing holds it, keyed pieces in a hidden element (§7.3, §6).
+  defp items(%Value{drawing: %{items_markup: [_ | _] = markup}}, true),
+    do: ["<div data-mw-items hidden>", for({_key, _text, html} <- markup, do: html), "</div>"]
+
+  defp items(_value, _live?), do: []
+
+  # The hooks around the image, outermost first: the crosshair over a cartesian plot with
+  # a layer it reads, its arrays only while armed (§7, §7.4); the brush and the zoom where
+  # the document's interaction offers them (§7.5, §7.6); motion where the drawing names
+  # identities (§7.8). Each is an element of its own, since an element mounts one hook.
+  defp wrappers(value, context, module, true) do
+    list =
+      [
+        crosshair(value, context.mode),
+        brush(value),
+        zoom(value),
+        motion(value)
+      ]
+      |> Enum.reject(&is_nil/1)
+      |> Enum.filter(fn {name, _attrs} -> hook(module, name) != [] end)
+
+    open =
+      for {name, extra} <- list do
+        id = Context.id(context, String.downcase(String.trim_leading(name, "Frame")))
+
+        [
+          "<div",
+          attrs([{"class", "mw-frame-hook"}, {"id", id} | hook(module, name)] ++ extra),
+          ">"
+        ]
+      end
+
+    {open, List.duplicate("</div>", length(list))}
+  end
+
+  defp wrappers(_value, _context, _module, false), do: {[], []}
+
+  defp crosshair(%Value{crosshair: [_ | _] = armed}, :live), do: {"FrameCrosshair", armed}
+
+  defp crosshair(%Value{} = value, _mode) do
+    case Macaw.Frame.Keyboard.crosshair(value, arrays: false) do
+      nil ->
+        nil
+
+      attrs ->
+        {"FrameCrosshair", attrs}
+    end
+  end
+
+  defp brush(%Value{compiled: %{design: design}, drawing: %{models: models}}) do
+    with %{brush: brush} = interaction when brush != nil <- Map.get(design, :interaction) || %{},
+         %{} = model <- acting(models, Map.get(interaction, :frame)) do
+      [bx, by | _] = model.box
+      {left, top} = {bx + model.margin.left, by + model.margin.top}
+
+      {"FrameBrush",
+       [
+         {"data-mw-brush", to_string(brush)},
+         {"data-mw-brush-extent",
+          Enum.map_join(
+            [left, top, left + model.plot.width, top + model.plot.height],
+            ",",
+            &number/1
+          )}
+       ] ++ for({"data-mw-x" = k, v} <- Macaw.Frame.Hit.attrs(model), do: {k, v})}
+    else
+      _none -> nil
+    end
+  end
+
+  defp brush(_value), do: nil
+
+  defp zoom(%Value{compiled: %{design: design}, drawing: %{models: models}}) do
+    with %{zoom: zoom} = interaction when zoom != nil <- Map.get(design, :interaction) || %{},
+         %{} = model <- acting(models, Map.get(interaction, :frame)) do
+      {"FrameZoom",
+       [{"data-mw-zoom", "0.1,10"}] ++
+         for({"data-mw-x" = k, v} <- Macaw.Frame.Hit.attrs(model), do: {k, v})}
+    else
+      _none -> nil
+    end
+  end
+
+  defp zoom(_value), do: nil
+
+  defp motion(%Value{drawing: %{svg: svg}}) when is_binary(svg) do
+    if String.contains?(svg, "data-mw-exit"), do: {"FrameMotion", []}
+  end
+
+  defp motion(_value), do: nil
+
+  defp acting(models, nil), do: models |> Enum.sort() |> Enum.map(&elem(&1, 1)) |> List.first()
+  defp acting(models, frame), do: Map.get(models, to_string(frame))
 
   defp client(%{declarations: %Macaw.Component.Declarations{} = declarations}, context, true),
     do: Client.attributes(declarations, context)

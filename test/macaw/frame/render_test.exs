@@ -52,7 +52,7 @@ defmodule Macaw.Frame.RenderTest do
 
       assert [_drawing] = all(html, ".mw-frame-drawing")
       # The image is the drawing's svg, or the layer container of a drawing on a canvas.
-      assert [image] = all(html, ".mw-frame-drawing > [role=img]")
+      assert [image] = all(html, ".mw-frame-drawing [role=img]")
       assert attr(image, "aria-label") not in [nil, ""]
       [summary] = all(html, "#" <> attr(image, "aria-describedby"))
       assert LazyHTML.text(summary) != ""

@@ -423,9 +423,9 @@ defmodule Macaw.Frame.Client.CanvasTest do
     end
 
     # The canvas writes the product as one alpha: the flat circle is its picture.
-    {_w, _h, a} = Macaw.Frame.Test.Png.decode(raster.(scene))
-    {_w, _h, b} = Macaw.Frame.Test.Png.decode(raster.(flat))
-    assert Macaw.Frame.Test.Png.differing(a, b, 2) == 0
+    {_w, _h, a} = Macaw.Frame.Test.PNG.decode(raster.(scene))
+    {_w, _h, b} = Macaw.Frame.Test.PNG.decode(raster.(flat))
+    assert Macaw.Frame.Test.PNG.differing(a, b, 2) == 0
   end
 
   # The grid gate's canvas rows (spec/12 §5.1): visualize's bounds per target and grid.
@@ -436,13 +436,14 @@ defmodule Macaw.Frame.Client.CanvasTest do
     {:binary, {16, 30}} => 690_000
   }
 
-  # Measured 2026-11-17 (macaw_frame#69), the delivery and the render with the host's
-  # declarations held: canvas 3,041,053 and 636,527; binary 2,838,609 and 597,635.
+  # Measured 2026-11-17 (macaw_frame#70), the delivery and the render with the host's
+  # declarations held, the hit index and the hooks' elements written: canvas 1,756,260 and
+  # 402,549; binary 2,014,027 and 452,312.
   @grid_measured %{
-    {:canvas, {50, 50}} => 3_041_053,
-    {:canvas, {16, 30}} => 636_527,
-    {:binary, {50, 50}} => 2_838_609,
-    {:binary, {16, 30}} => 597_635
+    {:canvas, {50, 50}} => 1_756_260,
+    {:canvas, {16, 30}} => 402_549,
+    {:binary, {50, 50}} => 2_014_027,
+    {:binary, {16, 30}} => 452_312
   }
 
   # perf-grid-work
@@ -474,7 +475,7 @@ defmodule Macaw.Frame.Client.CanvasTest do
   @tag verifies: ["spec/12-performance.md#perf-grid-wire"]
   test "perf-grid-wire", do: perf_grid_wire()
 
-  # Measured 2026-11-17: canvas 1,497 bytes of 2,424,239; binary 1,056 of 1,312,985.
+  # Measured 2026-11-17: canvas 2,935 bytes of 3,074,945; binary 2,491 of 1,963,693.
   defp perf_grid_wire do
     alias Macaw.Frame.Test.Grid
 

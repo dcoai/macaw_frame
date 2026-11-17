@@ -51,6 +51,12 @@
   left: 0;
 }
 
+.mw-frame-hook {
+  display: block;
+  position: relative;
+  width: max-content;
+}
+
 .mw-frame-canvas {
   display: block;
 }
@@ -213,7 +219,7 @@
 }
 
 /* FrameLegend (§7.7): an entry toggleable, and one whose series is hidden. */
-.mw-legend-item[data-mw-series] {
+.mw-legend-item[data-series] {
   cursor: pointer;
 }
 

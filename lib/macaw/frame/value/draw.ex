@@ -60,8 +60,10 @@ defmodule Macaw.Frame.Value.Draw do
                  capped: Enum.any?(layers, & &1.capped),
                  targets: targets,
                  targets_for: targets_for(value),
+                 looks: looks(compiled, value.drawing),
                  canvases: canvases(value.drawing, models, layers, context)
-               }, []}
+               }
+               |> with_items(value.drawing), []}
 
             {:error, found} ->
               {value.drawing, for({path, reason} <- found, do: {[:drawing | path], reason})}
@@ -87,7 +89,10 @@ defmodule Macaw.Frame.Value.Draw do
             faults: kept ++ for({path, reason} <- all, do: {["design" | path], reason})
         }
 
-        drawn |> summarized(value.drawing) |> then(&Keyboard.follow(value, &1))
+        drawn
+        |> summarized(value.drawing)
+        |> then(&Keyboard.follow(value, &1))
+        |> Keyboard.rearm()
 
       {:error, faults} ->
         %{value | faults: kept ++ for({path, reason} <- faults, do: {["design" | path], reason})}
@@ -165,6 +170,20 @@ defmodule Macaw.Frame.Value.Draw do
   defp targets_for(%Value{compiled_for: compiled_for, context: context}),
     do: {compiled_for, context.size, context.mode, context.ratio, context.bindings}
 
+  # The hover and focus looks the hooks read (spec/10 §7.2), resolved once per theme and
+  # document styles, never per tick: a drawing reuses its held drawing's while the
+  # compiled theme and the document's styles are the same terms, so a delivery resolves
+  # no look (spec/12 §7). Not compiled with the document, since the budget compiles it
+  # too and reads no look.
+  defp looks(%{theme: theme, design: design}, held) do
+    key = {theme, Map.get(design, :styles)}
+
+    case held do
+      %{looks: %{for: ^key} = looks} -> looks
+      _other -> Map.put(Macaw.Frame.Hooks.States.looks(theme, design), :for, key)
+    end
+  end
+
   # The canvases of a drawing (spec/10 §2.6): one per plot and target, each the layers of
   # that plot drawn on it in layer order, placed at the plot's origin.
   defp canvases(held, models, layers, context) do
@@ -204,6 +223,8 @@ defmodule Macaw.Frame.Value.Draw do
         scene: scene,
         stream: stream,
         kept: kept,
+        markup:
+          markup(stream, if(target == :incremental, do: "data-seq", else: "data-k"), before),
         text: text_layer(target, scene)
       }
     end
@@ -237,6 +258,30 @@ defmodule Macaw.Frame.Value.Draw do
   defp cache(%{kept: kept}) when is_map(kept), do: kept
   defp cache(_before), do: %{}
 
+  @doc false
+  # The entries of a stream or a hit index as the render writes them, `<i data-c="…"
+  # name="key">`, each escaped once: an entry whose key and text the held drawing wrote
+  # reuses that markup, so a move escapes only what it changed (spec/10 §6).
+  @spec markup([{String.t(), String.t()}], String.t(), map() | nil) ::
+          [{String.t(), String.t(), binary()}]
+  def markup(entries, name, held) do
+    written = for {key, text, html} <- markup_of(held), into: %{}, do: {key, {text, html}}
+
+    for {key, text} <- entries do
+      case written do
+        %{^key => {^text, html}} ->
+          {key, text, html}
+
+        _other ->
+          {:safe, attrs} = Phoenix.HTML.attributes_escape([{"data-c", text}, {name, key}])
+          {key, text, IO.iodata_to_binary(["<i", attrs, "></i>"])}
+      end
+    end
+  end
+
+  defp markup_of(%{markup: markup}) when is_list(markup), do: markup
+  defp markup_of(_held), do: []
+
   # How the plot maps its window (spec/10 §4.9): the viewport scale's pixels per unit
   # `k`, its domain's low end `d0` in the same units, and the plot's rectangle, so a tick
   # reads its offset as `(d0' − d0)·k`. A frame with no window maps nothing.
@@ -257,6 +302,23 @@ defmodule Macaw.Frame.Value.Draw do
   defp unit(%DateTime{} = t), do: DateTime.to_unix(t, :microsecond) / 1_000_000
   defp unit(n) when is_number(n), do: n
   defp unit(_other), do: 0
+
+  # A canvas drawing's hit index (spec/10 §7.3) as keyed pieces, built from the scenes its
+  # canvases draw: what the tooltip reads where no element carries an item.
+  defp with_items(%{canvases: [_ | _] = canvases} = drawing, held) do
+    scene = Element.group(for(%{scene: scene} <- canvases, do: scene))
+    cache = with %{items_kept: %{} = kept} <- held || %{}, do: kept
+
+    {pieces, kept} =
+      Macaw.Frame.Hooks.Items.pieces(scene, if(is_map(cache), do: cache, else: %{}))
+
+    held_markup = with %{items_markup: m} <- held || %{}, do: %{markup: m}
+    markup = markup(pieces, "data-k", held_markup)
+    Map.merge(drawing, %{items: pieces, items_kept: kept, items_markup: markup})
+  end
+
+  defp with_items(drawing, _held),
+    do: Map.merge(drawing, %{items: [], items_kept: %{}, items_markup: []})
 
   # The text layer of a binary canvas (spec/10 §2.6, §4.6): the stream carries no text, so
   # the canvas's texts are SVG over it, each where the canvas places it, its groups'

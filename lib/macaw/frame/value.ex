@@ -28,7 +28,9 @@ defmodule Macaw.Frame.Value do
   `registry` is the registry of the Frame module that built it (§2.3), and `component` its
   name, the name its proxy routes are served under (spec/09 §7.5). `keyboard` is the
   keyboard's armed reach and the point it stands on (`Macaw.Frame.Keyboard`, spec/11
-  §5.4), `nil` while unarmed; `request/2` answers the keyboard hook's requests.
+  §5.4), `nil` while unarmed; `crosshair` the crosshair's arrays while its hook is armed
+  (`Macaw.Frame.Hooks.Crosshair`, spec/10 §7, §7.4), `nil` otherwise; `request/2` answers
+  the keyboard's and the crosshair's requests.
 
   | `request/2` | answers a hook's `"arm"`, `"disarm"` or `"key"` request (spec/11 §5.6) |
   """
@@ -52,7 +54,8 @@ defmodule Macaw.Frame.Value do
             faults: [],
             registry: nil,
             component: "macaw.frame",
-            keyboard: nil
+            keyboard: nil,
+            crosshair: nil
 
   @type t :: %__MODULE__{
           settings: map(),
@@ -69,7 +72,8 @@ defmodule Macaw.Frame.Value do
           faults: [{list(), term()}],
           registry: map() | nil,
           component: String.t(),
-          keyboard: %{reach: Macaw.Frame.Reach.t(), at: term(), seq: integer()} | nil
+          keyboard: %{reach: Macaw.Frame.Reach.t(), at: term(), seq: integer()} | nil,
+          crosshair: [{String.t(), String.t()}] | nil
         }
 
   @tick 16
