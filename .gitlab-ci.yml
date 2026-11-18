@@ -112,11 +112,22 @@ raises:
 test:
   extends: [.elixir, .resvg]
   stage: test
+  variables:
+    # The run's flips (a test that passed and now fails, or the reverse), kept as an
+    # artifact even when the job fails, for `mix surfex.failures --ingest`
+    # (dco-tek/macaw/macaw#363). The stress job extends this one and keeps them too; the
+    # parity project records no surfex evidence, so it has none.
+    SURFEX_TRANSITIONS_OUT: _build/surfex/transitions.out
   script:
     - !reference [.resvg, script]
     - mix test --warnings-as-errors
     # Spec, tests and code aligned: the status reads this job's run as evidence.
     - mix surfex.status
+  artifacts:
+    when: always
+    expire_in: 90 days
+    paths:
+      - _build/surfex/transitions.out
 
 # The parity gate (spec/12 §7): parity/, a project of its own depending on macaw_frame by
 # path and on visualize at the commit parity/mix.exs pins (its lock beside it), both

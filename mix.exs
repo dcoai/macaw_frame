@@ -81,7 +81,7 @@ defmodule Macaw.Frame.MixProject do
       {:tz, "~> 0.28", only: :test},
       {:ex_doc, "~> 0.34", only: :dev, runtime: false},
       # Spec, tests and code kept aligned (macaw spec/00 §4.1); dev/test only.
-      {:surfex, "~> 0.12.0", only: [:dev, :test], runtime: false}
+      {:surfex, "~> 0.13.0", only: [:dev, :test], runtime: false}
     ]
   end
 end
