@@ -12,7 +12,7 @@ defmodule Macaw.Frame.Transforms.Layered do
   edges and the nodes are the ids in order of first appearance, each labeled by its id.
 
   Each node's box is sized from its label by the text estimate at `font_size` (`12`) with
-  `padding` (`8`) around it (`Macaw.Draw.Text.width/2`), squared for a `circle`, widened
+  `padding` (`8`) around it (the Frame's measurer, `Macaw.Draw.Text.width/3`), squared for a `circle`, widened
   for a `diamond`; each edge label's box likewise. `direction` (`tb`, `bt`, `lr`, `rl`),
   `routing` (`spline`, `polyline`, `orthogonal`), `rank_sep` (`50`) and `node_sep` (`20`)
   reach the layout; the drawing is centered in the plot where it fits. `diagram`
@@ -183,16 +183,19 @@ defmodule Macaw.Frame.Transforms.Layered do
          {:ok, graph} <- graph_of(node, nodes, edges) do
       fs = node["font_size"]
       pad = node["padding"]
+      measure = Diagrams.measure(context)
       labels = node_values(nodes, node["label"], graph.ids)
       shapes = node_values(nodes, node["shape"], List.duplicate(nil, length(graph.ids)))
 
       sizes =
         Enum.zip_with(labels, shapes, fn label, shape ->
-          Diagrams.box(label, Diagrams.name(shape), fs, pad)
+          Diagrams.box(label, Diagrams.name(shape), fs, pad, measure)
         end)
 
       edge_labels =
-        edges |> Transforms.values(node["label"]) |> Enum.map(&Diagrams.label_box(&1, fs, pad))
+        edges
+        |> Transforms.values(node["label"])
+        |> Enum.map(&Diagrams.label_box(&1, fs, pad, measure))
 
       {:ok,
        %{

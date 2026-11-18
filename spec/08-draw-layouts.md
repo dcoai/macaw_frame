@@ -528,7 +528,7 @@ points bin to the nearest lattice center in row-then-column order, the hexagon h
 `Layered.generate(layered, graph, sizes, opts) :: {:ok, Result.t()} | {:error, faults}`:
 
 - `graph`, a `Graph` (§1.3): its links are the edges, each with its `value` as the edge's **weight** (`1` by default).
-- `sizes`, one `{width, height}` per node in node order, the node's box as the layer kind measured it (text measured by `Macaw.Draw.Text`'s one estimate, [07-draw-shapes.md](07-draw-shapes.md)); a negative or non-numeric size is `{[:sizes, i], {:type, :size}}`.
+- `sizes`, one `{width, height}` per node in node order, the node's box as the layer kind measured it (text measured by the Frame's measurer, which the step's context carries as `metrics`, the estimate without one, [07-draw-shapes.md](07-draw-shapes.md) §20); a negative or non-numeric size is `{[:sizes, i], {:type, :size}}`.
 - `opts`: per-edge `labels: [{w, h} | nil]` (a label's box, in edge order) and `min_lengths: [pos_integer()]` (the fewest ranks an edge spans, `1` each by default).
 
 ### 11.2 Options {#layouts-layered-options}

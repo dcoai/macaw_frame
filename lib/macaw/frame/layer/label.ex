@@ -29,7 +29,10 @@ defmodule Macaw.Frame.Layer.Label do
   when not one fits; `:hide` draws nothing unless the whole text fits. The element's width
   is its `extent` (a rect's width, a circle's diameter, an arc's length at the label's
   radius; `:none` fits everything); a label on a rectangle also needs the rectangle as
-  tall as its font under any fit but `:none`. The text's width is `Macaw.Draw.Text.width/2`.
+  tall as its font under any fit but `:none`. The text's width is the Frame's measurer's
+  (`Macaw.Draw.Text.width/3`, macaw_layers#59): by the estimate `:truncate` keeps
+  `capacity/2` characters, by another measurer the longest prefix whose width with the `…`
+  fits.
 
   **Ink** (§1.8.3): a label color of `{:contrast, :under}` is resolved per label against
   the color under it, composited over the theme's background, as the theme's ink of it,
@@ -37,7 +40,8 @@ defmodule Macaw.Frame.Layer.Label do
   """
 
   alias Macaw.Draw.IR.{Element, Transform}
-  alias Macaw.Draw.Text, as: Estimate
+  alias Macaw.Draw.Text, as: Measure
+  alias Macaw.Layers.Text.Estimate
   alias Macaw.Frame.{Labels, Text}
   alias Macaw.Frame.Coordinates.Model
   alias Macaw.Layers.{Color, Theme}
@@ -151,7 +155,7 @@ defmodule Macaw.Frame.Layer.Label do
 
     content =
       content
-      |> fitted(fit, extent(ctx, child, {x, y}, center), font_size)
+      |> fitted(fit, extent(ctx, child, {x, y}, center), font_size, measure(ctx, style))
       |> held(fit, bounds, anchor, font_size)
 
     case content do
@@ -297,22 +301,59 @@ defmodule Macaw.Frame.Layer.Label do
 
   defp span(width, _point, _center), do: width
 
-  defp fitted(content, :none, _width, _font_size), do: content
-  defp fitted(content, _fit, :none, _font_size), do: content
-  defp fitted(content, _fit, nil, _font_size), do: content
+  defp fitted(content, :none, _width, _font_size, _measure), do: content
+  defp fitted(content, _fit, :none, _font_size, _measure), do: content
+  defp fitted(content, _fit, nil, _font_size, _measure), do: content
 
-  defp fitted(content, fit, width, font_size) when is_number(width) do
-    room = Estimate.capacity(width, font_size)
-
+  defp fitted(content, fit, width, font_size, measure) when is_number(width) do
     cond do
-      Estimate.width(content, font_size) <= width -> content
+      Measure.width(content, font_size, measure) <= width -> content
       fit == :hide -> nil
-      room <= 1 -> nil
-      true -> String.slice(content, 0, room - 1) <> "…"
+      true -> truncated(content, width, font_size, measure)
     end
   end
 
-  defp fitted(content, _fit, _width, _font_size), do: content
+  defp fitted(content, _fit, _width, _font_size, _measure), do: content
+
+  # The text cut to what fits with its `…`, nothing when not one character does. By the
+  # estimate that is its inverse, `capacity/2`; by another measurer, the longest prefix
+  # whose width with the `…` it measures within the width.
+  defp truncated(content, width, font_size, measure) do
+    if Keyword.get(measure, :metrics) in [nil, Estimate] do
+      room = Measure.capacity(width, font_size)
+      if room <= 1, do: nil, else: String.slice(content, 0, room - 1) <> "…"
+    else
+      graphemes = content |> String.graphemes() |> List.to_tuple()
+      fits? = fn k -> Measure.width(prefix(graphemes, k) <> "…", font_size, measure) <= width end
+
+      case longest(1, tuple_size(graphemes) - 1, fits?, 0) do
+        0 -> nil
+        k -> prefix(graphemes, k) <> "…"
+      end
+    end
+  end
+
+  defp prefix(graphemes, k), do: graphemes |> Tuple.to_list() |> Enum.take(k) |> Enum.join()
+
+  # The largest k in `lo..hi` that fits, `best` when none does: a bisection, a prefix
+  # measuring no narrower than a shorter one.
+  defp longest(lo, hi, _fits?, best) when lo > hi, do: best
+
+  defp longest(lo, hi, fits?, best) do
+    mid = div(lo + hi, 2)
+    if fits?.(mid), do: longest(mid + 1, hi, fits?, mid), else: longest(lo, mid - 1, fits?, best)
+  end
+
+  # The Frame's measurer (the model's, macaw_layers#59) and the label's font: its style's
+  # family, else the theme's.
+  defp measure(ctx, style) do
+    measure = Macaw.Frame.Text.measure(Map.get(ctx, :model), Map.get(ctx, :theme))
+
+    case Map.get(style, :font_family) do
+      family when is_binary(family) -> Keyword.put(measure, :font, family)
+      _theme_s -> measure
+    end
+  end
 
   defp held(nil, _fit, _bounds, _anchor, _font_size), do: nil
   defp held(content, :none, _bounds, _anchor, _font_size), do: content

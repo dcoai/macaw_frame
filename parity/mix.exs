@@ -43,6 +43,14 @@ defmodule Macaw.Frame.Parity.MixProject do
        ref: "f5509f3a937daf03c544c179c759a60f0e40397d",
        override: true,
        only: :test},
+      # visualize asks for Hex macaw_layers and macaw_frame for its main by git (the text
+      # measurement seam and Color.interpolate/4, ../mix.exs, macaw_layers#59 and #60): one
+      # copy is loaded, macaw_frame's at the same commit. Hex ~> once macaw_layers releases.
+      {:macaw_layers,
+       git: "git@gitlab.conet.yarina.org:dco-tek/macaw/macaw_layers.git",
+       ref: "2b3619a184e946168c50caf8cda1905a3f974368",
+       override: true,
+       only: :test},
       # visualize's LiveView component (its grid's `drawn/4` and diff) compiles only with
       # LiveView loaded; the diffs of both sides are LiveView's (spec/12 §5.1).
       {:phoenix_live_view, "~> 1.0", only: :test},

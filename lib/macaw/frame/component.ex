@@ -15,6 +15,11 @@ defmodule Macaw.Frame.Component do
   that is no package) fails the module's compilation with every fault named. Nothing is
   read from the application environment or a process.
 
+  **The text measurer is the module's too**: `metrics:` names a module implementing
+  `Macaw.Layers.Text.Metrics` (macaw_layers#59), which every text the Frame lays out is
+  measured with: its legends, its labels' fit, its margins and its diagrams' boxes.
+  Without it the Frame measures by `Macaw.Layers.Text.Estimate`, 0.6 em per grapheme.
+
   The module defined is a `:contained` component of kind `:content` (`use
   Macaw.Component`), and its callbacks are the Frame's: `parameters/0` (§2.1),
   `declarations/1` (§2.2), `variables/1` (§5.4), `budget/3` and `budget/4` (spec/05 §2,
@@ -32,7 +37,7 @@ defmodule Macaw.Frame.Component do
 
   alias Macaw.Frame.Layers
 
-  @options [:name, :packages]
+  @options [:name, :packages, :metrics]
 
   @doc false
   defmacro __using__(opts) do
@@ -45,6 +50,7 @@ defmodule Macaw.Frame.Component do
     end
 
     name = Keyword.fetch!(opts, :name)
+    metrics = opts |> Keyword.get(:metrics) |> Macro.expand(__CALLER__)
 
     packages =
       case Keyword.get(opts, :packages, []) do
@@ -107,7 +113,8 @@ defmodule Macaw.Frame.Component do
         do:
           Macaw.Frame.Value.init(settings, context,
             registry: @macaw_frame_registry,
-            component: unquote(name)
+            component: unquote(name),
+            metrics: unquote(metrics)
           )
 
       @impl Macaw.Component
@@ -116,6 +123,7 @@ defmodule Macaw.Frame.Component do
           Macaw.Frame.Value.init(settings, context,
             registry: @macaw_frame_registry,
             component: unquote(name),
+            metrics: unquote(metrics),
             from: from
           )
 

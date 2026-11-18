@@ -13,7 +13,8 @@ defmodule Macaw.Frame.Furniture.Legend do
     margin 8 out from it; a top or bottom row wraps to the plot's width and in a margin
     grows that margin, `(rows − 1) × 16 + 12 + 8`. `max_label` cuts a label to
     `max_label − 1` characters and `…`, the full label kept as its `<title>` and
-    `aria-label`. Text widths are `Macaw.Draw.Text.width/2`'s one estimate.
+    `aria-label`. Text widths are the Frame's measurer's (`Macaw.Draw.Text.width/3`,
+    macaw_layers#59), the estimate by default.
   - **Omission** (§3.3.3): a legend that cannot be laid out is omitted, not a fault: no
     group, no margin, extent zero; the reason the first of `:min_entries`, `:cell`,
     `:row`, `:height`, `:width` that holds.
@@ -168,6 +169,7 @@ defmodule Macaw.Frame.Furniture.Legend do
     theme = Common.theme(opts)
     style = Furniture.style(Map.get(legend, :style, "label"), opts)
     font_size = font_size(style, theme)
+    measure = measure(model, theme, style)
     entries = entries(model, legend, theme, opts)
     count = length(entries)
     title = title(Map.get(legend, :title))
@@ -184,7 +186,8 @@ defmodule Macaw.Frame.Furniture.Legend do
     fill = Map.take(style, [:fill])
 
     with :ok <- at_least(count, Map.get(legend, :min_entries, 1)),
-         %{} = laid <- lay_out(base, entries, title, font_size, fill, model.plot.width, legend),
+         %{} = laid <-
+           lay_out(base, entries, title, {font_size, measure}, fill, model.plot.width, legend),
          :ok <- room(laid, model) do
       laid
     else
@@ -204,6 +207,17 @@ defmodule Macaw.Frame.Furniture.Legend do
 
   defp title(title) when is_binary(title) and title != "", do: title
   defp title(_title), do: nil
+
+  # The Frame's measurer (the model's, macaw_layers#59) and the font the legend is set in:
+  # its style's family, else the theme's.
+  defp measure(model, theme, style) do
+    measure = Macaw.Frame.Text.measure(model, theme)
+
+    case Map.get(style, :font_family) do
+      family when is_binary(family) -> Keyword.put(measure, :font, family)
+      _theme_s -> measure
+    end
+  end
 
   defp font_size(style, theme) do
     case Map.get(style, :font_size) do
@@ -228,12 +242,12 @@ defmodule Macaw.Frame.Furniture.Legend do
     if Map.fetch!(margin, side) < @inset + layout.extent.width, do: {:omitted, :width}, else: :ok
   end
 
-  defp lay_out(base, entries, title, font_size, fill, plot_width, legend) do
+  defp lay_out(base, entries, title, font, fill, plot_width, legend) do
     if base.position in @horizontal do
       wrap? = Map.get(legend, :wrap, true) != false
 
       with {:ok, {elements, rows, widest}} <-
-             rows(entries, title, font_size, fill, plot_width, wrap?) do
+             rows(entries, title, font, fill, plot_width, wrap?) do
         Map.merge(base, %{
           elements: elements,
           rows: rows,
@@ -244,7 +258,7 @@ defmodule Macaw.Frame.Furniture.Legend do
     else
       right? = base.inside? and base.position in @right
       count = length(entries) + if(title, do: 1, else: 0)
-      width = width(entries, title, font_size)
+      width = width(entries, title, font)
 
       Map.merge(base, %{
         elements: stacked(entries, title, right?, fill),
@@ -443,9 +457,13 @@ defmodule Macaw.Frame.Furniture.Legend do
     heading ++ items
   end
 
-  defp rows(entries, title, font_size, fill, plot_width, wrap?) do
-    title_cell = if title, do: [{:title, title, Text.width(title, font_size)}], else: []
-    cells = title_cell ++ Enum.map(entries, &{:entry, &1, Text.width(elem(&1, 1), font_size)})
+  defp rows(entries, title, {font_size, measure}, fill, plot_width, wrap?) do
+    title_cell = if title, do: [{:title, title, Text.width(title, font_size, measure)}], else: []
+
+    cells =
+      title_cell ++
+        Enum.map(entries, &{:entry, &1, Text.width(elem(&1, 1), font_size, measure)})
+
     placed = if wrap?, do: wrap(cells, plot_width), else: unwrapped(cells, plot_width)
 
     with {:ok, rows} <- placed, do: {:ok, laid_out(rows, fill)}
@@ -531,9 +549,9 @@ defmodule Macaw.Frame.Furniture.Legend do
     )
   end
 
-  defp width(entries, title, font_size) do
+  defp width(entries, title, {font_size, measure}) do
     labels = Enum.map(entries, &elem(&1, 1)) ++ List.wrap(title)
-    @gap + (labels |> Enum.map(&Text.width(&1, font_size)) |> Enum.max(fn -> 0.0 end))
+    @gap + (labels |> Enum.map(&Text.width(&1, font_size, measure)) |> Enum.max(fn -> 0.0 end))
   end
 
   # -- position ----------------------------------------------------------------------------

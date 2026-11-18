@@ -78,6 +78,7 @@ defmodule Macaw.Frame.Layers.Lane do
     read = Read.pixels(layer, table, model)
     header = number((layer["options"] || %{})["header"], 120)
     fs = Diagram.font_size(ctx)
+    measure = Diagram.measure(ctx)
     surface = Diagram.role(ctx, "surface")
 
     text = %{
@@ -96,8 +97,19 @@ defmodule Macaw.Frame.Layers.Lane do
 
         {parts, anchor} =
           if is_number(x0) and is_number(x1),
-            do: vertical(min(x0, x1), max(x0, x1), top, bottom, header, label, fs, surface, text),
-            else: horizontal(width, top, bottom, header, label, fs, surface, text)
+            do:
+              vertical(
+                min(x0, x1),
+                max(x0, x1),
+                top,
+                bottom,
+                header,
+                label,
+                {fs, measure},
+                surface,
+                text
+              ),
+            else: horizontal(width, top, bottom, header, label, {fs, measure}, surface, text)
 
         %{
           element: Element.group(parts, style: %{class: "lane"}),
@@ -112,10 +124,10 @@ defmodule Macaw.Frame.Layers.Lane do
 
   def draw(_layer, _table, _model), do: {:error, [{[], {:type, :layer}}]}
 
-  defp horizontal(width, top, bottom, header, label, fs, surface, text) do
+  defp horizontal(width, top, bottom, header, label, {fs, measure}, surface, text) do
     h = bottom - top
     head = min(header, width)
-    lines = Diagram.fit(label, max(head - fs, fs), fs, max(1, trunc(h / (fs * 1.2))))
+    lines = Diagram.fit(label, max(head - fs, fs), fs, max(1, trunc(h / (fs * 1.2))), measure)
 
     {[
        Element.rect(0, top, width, h, %{fill: "none"}),
@@ -123,11 +135,11 @@ defmodule Macaw.Frame.Layers.Lane do
      ] ++ Diagram.texts(lines, head / 2, top + h / 2, fs, text), {head / 2, top + h / 2}}
   end
 
-  defp vertical(x0, x1, top, bottom, header, label, fs, surface, text) do
+  defp vertical(x0, x1, top, bottom, header, label, {fs, measure}, surface, text) do
     w = x1 - x0
     head = min(header, bottom - top)
     mid = (x0 + x1) / 2
-    lines = Diagram.fit(label, max(w - fs / 2, fs), fs, max(1, trunc(head / (fs * 1.2))))
+    lines = Diagram.fit(label, max(w - fs / 2, fs), fs, max(1, trunc(head / (fs * 1.2))), measure)
 
     {[
        Element.line(mid, top + head, mid, bottom, %{stroke_dasharray: "4 4"}),

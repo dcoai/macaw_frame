@@ -66,6 +66,7 @@ defmodule Macaw.Frame.Layers.Grid do
     ctx = Draw.context(layer, table, model)
     read = Read.pixels(layer, table, model)
     fs = Diagram.font_size(ctx)
+    measure = Diagram.measure(ctx)
     height = model.plot.height
     band = fs * 1.5
 
@@ -82,7 +83,7 @@ defmodule Macaw.Frame.Layers.Grid do
     children =
       for {i, x0, x1, label, s} <- Read.zip(read, ~w(x0 x1 label series), ["x0", "x1"]) do
         mid = (x0 + x1) / 2
-        lines = Diagram.fit(label, max(abs(x1 - x0) - fs / 2, fs), fs, 1)
+        lines = Diagram.fit(label, max(abs(x1 - x0) - fs / 2, fs), fs, 1, measure)
 
         %{
           element:

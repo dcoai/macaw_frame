@@ -22,7 +22,7 @@ Names in a design are strings, matched by spelling. The library's own vocabulari
 | `Macaw.Frame.Document.Tags` | the type's `$` tag table (`use Macaw.Layers.Tags`) | `Visualize.Chart.Type.Tags`, `Visualize.Chart.Codec.Tags` |
 | `Macaw.Frame.Document.Words` | `keys/0` and `atoms/0`, the closed vocabularies a reader looks words up in | `Visualize.Chart.Words` (lookups through `Macaw.Layers.Vocabulary`) |
 | `Macaw.Frame.Document.Limits` | the type's counts: ticks, iterations and the counts a step reads | `Visualize.Chart.Limits` (`counts/2`; `structure/2` is `Macaw.Layers.Limits`) |
-| `Macaw.Frame.Text` | a text's parts, holes and lines; widths through `Macaw.Draw.Text.width/2` (07 §20) | `Visualize.Chart.Text` |
+| `Macaw.Frame.Text` | a text's parts, holes and lines; widths through `Macaw.Draw.Text.width/2,3` and the Frame's measuring options, `measure/2` (07 §20) | `Visualize.Chart.Text` |
 | `Macaw.Frame.Style` | style resolution, merge, projection and binding | `Visualize.Chart.Style` |
 | `Macaw.Frame.Style.Parts`, `.Defaults`, `.Sizes`, `.Motion`, `.Generated`, `.Inherited`, `.Explain` | the parts and their shorthands, defaults by container, unit sizes, motion parts, generator results, inherited keys, and `explain/2` of an element | `Visualize.Chart.Style.Parts`, `.Defaults`, `.Sizes`, `.Motion`, `.Generated`, `.Inherited`, `.Explain` |
 | `Macaw.Frame.Fact` | a schema fact in a design | `Visualize.Chart.Fact` |
@@ -923,7 +923,7 @@ A `:layer_label` node labels the layer from its own data (visualize spec/14 §5.
 - A `#{field(f)}` hole in `text` reads the datum; a binding in `style` reads the same datum.
 - **A label is drawn in its own style, never its layer's** (D-235): it sits beside the layer's elements, so a slice's separator never outlines a glyph. A stroke in a label's style is a halo under the glyphs.
 - **`{:contrast, :under}` inks a label against its element's fill**, composited over the background (D-123); `fit` keeps a label inside the element it is inked for.
-- **`fit`** compares the text's estimated width (`Macaw.Draw.Text.width/2`, 0.6 × the font size a character, [07-draw-shapes](07-draw-shapes.md) §20) with the element's width; on a rectangle a fit other than `:none` also needs the element as tall as the font.
+- **`fit`** compares the text's width by the Frame's measurer (`Macaw.Draw.Text.width/3`, the estimate of 0.6 × the font size a character without one, [07-draw-shapes](07-draw-shapes.md) §20) with the element's width; on a rectangle a fit other than `:none` also needs the element as tall as the font.
 - Each kind declares its anchor point and which anchors it reads ([04-layer-kinds](04-layer-kinds.md)); the polar anchors place a label along the ray from the center.
 
 ```test:document-layer-label

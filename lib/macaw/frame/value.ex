@@ -88,7 +88,11 @@ defmodule Macaw.Frame.Value do
   preferences; no delivery is held, so nothing is drawn until the first.
 
   Options: `registry:` the Frame module's registry (`Macaw.Frame`'s by default),
-  `component:` the Frame module's name (`"macaw.frame"`), and
+  `component:` the Frame module's name (`"macaw.frame"`), `metrics:` the text measurer
+  everything that lays text out measures with (a module implementing
+  `Macaw.Layers.Text.Metrics`, macaw_layers#59; `Macaw.Layers.Text.Estimate` without
+  one, and any other module the fault `{:type, :metrics}` at `[:context, :metrics]`
+  under `"design"`), and
   `from:` the value this one replaces (macaw_component spec/02 §7.1), whose pipeline (its
   cache and warm layouts) and drawing are carried, so a re-initialization keeps what still
   holds and shows its last drawing until the first delivery. A `from` that is no value of
@@ -114,7 +118,7 @@ defmodule Macaw.Frame.Value do
         Keyword.get(opts, :from)
       )
 
-    case compile(settings, context, registry) do
+    case compile(settings, context, registry, Keyword.get(opts, :metrics)) do
       {:ok, compiled, document} ->
         %{
           value
@@ -279,8 +283,11 @@ defmodule Macaw.Frame.Value do
   # The settings' document compiled in a context's theme, size, schemas, preferences and
   # motion: `{:ok, compiled, document}` or the faults, by the document's paths. What
   # `init/3` and the budget (`Macaw.Frame.Budget`) compile alike.
-  @spec compile(map(), map(), map()) :: {:ok, Compiled.t(), map()} | {:error, list()}
-  def compile(%{"design" => design} = settings, context, registry)
+  @spec compile(map(), map(), map(), module() | nil) ::
+          {:ok, Compiled.t(), map()} | {:error, list()}
+  def compile(settings, context, registry, metrics \\ nil)
+
+  def compile(%{"design" => design} = settings, context, registry, metrics)
       when is_map(design) and not is_struct(design) do
     design = Macaw.Frame.Slots.expand(design, Map.get(context, :bindings))
 
@@ -295,7 +302,8 @@ defmodule Macaw.Frame.Value do
                schemas: by_role(context.schemas, Map.get(context, :bindings)),
                sync: Map.get(settings, "sync"),
                units: Map.get(context.preferences, :units, :as_posted),
-               zone: Map.get(context.preferences, :zone, "Etc/UTC")
+               zone: Map.get(context.preferences, :zone, "Etc/UTC"),
+               metrics: metrics
              },
              registry: registry,
              vars:
@@ -308,10 +316,10 @@ defmodule Macaw.Frame.Value do
     end
   end
 
-  def compile(%{"design" => _other}, _context, _registry),
+  def compile(%{"design" => _other}, _context, _registry, _metrics),
     do: {:error, [{[], {:type, :document}}]}
 
-  def compile(_settings, _context, _registry), do: {:error, [{[], :required}]}
+  def compile(_settings, _context, _registry, _metrics), do: {:error, [{[], :required}]}
 
   # Each slot's schema read by the design's roles (spec/02 §7.3): a fact names a slot's
   # role, so each role bound to a field holds that field's description under the role's

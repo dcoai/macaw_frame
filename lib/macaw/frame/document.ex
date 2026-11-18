@@ -322,7 +322,9 @@ defmodule Macaw.Frame.Document do
   (the page's, the default theme without one), `size:` (`{width, height}`, `{600, 400}`),
   `schemas:` (each slot's `Macaw.Data.Schema`, its facts read from it), `standalone:`
   (`true` when the Frame draws alone, so the design's theme applies), `sync:` (the cell's
-  group), `units:` and `zone:`. Options: `vars:` (each variable's value, `{:state,
+  group), `units:`, `zone:` and `metrics:` (the text measurer, a module implementing
+  `Macaw.Layers.Text.Metrics`; the estimate without one, any other module
+  `{:type, :metrics}` at `[:context, :metrics]`). Options: `vars:` (each variable's value, `{:state,
   source}` for one bound to state), `fetch:` (a store's fetch, for a composite's
   references), `registry:` (`%{layers: %{name => module}, models: %{name => module},
   operations: registry, step_context: map}`; macaw_frame's models when it gives none;

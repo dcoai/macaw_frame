@@ -97,6 +97,7 @@ defmodule Macaw.Frame.Layers.Node do
     default = Diagram.spelled(options["shape"], Diagram.shapes(), "rect")
     padding = number(options["padding"], 8)
     fs = Diagram.font_size(ctx)
+    measure = Diagram.measure(ctx)
     paper = %{fill: Diagram.role(ctx, "background")}
     ink = Diagram.role(ctx, "text")
     names = ~w(x y width height label shape series)
@@ -109,7 +110,7 @@ defmodule Macaw.Frame.Layers.Node do
           element:
             Macaw.Draw.IR.Element.group(
               Diagram.shape(shape, x, y, w, h, paper) ++
-                label(shape, label, {x, y, w, h}, padding, fs, ink),
+                label(shape, label, {x, y, w, h}, padding, {fs, measure}, ink),
               style: %{class: "node node-#{shape}"}
             ),
           row: i,
@@ -126,7 +127,7 @@ defmodule Macaw.Frame.Layers.Node do
 
   # The label's text elements inside the box: an actor's below its figure, a compartmented
   # one's title centered over a rule and its body set from the left edge.
-  defp label(shape, label, {x, y, w, h}, padding, fs, ink) do
+  defp label(shape, label, {x, y, w, h}, padding, {fs, measure}, ink) do
     text = %{fill: ink, stroke: "none", text_anchor: "middle", font_size: fs}
 
     {cy, room} =
@@ -135,7 +136,7 @@ defmodule Macaw.Frame.Layers.Node do
         else: {y, h - 2 * padding}
 
     max_lines = max(1, trunc(room / (fs * 1.2)))
-    lines = Diagram.fit(label, max(w - 2 * padding, fs), fs, max_lines)
+    lines = Diagram.fit(label, max(w - 2 * padding, fs), fs, max_lines, measure)
     n = length(lines)
 
     if n > 1 and shape not in ["actor", "circle", "diamond"] do

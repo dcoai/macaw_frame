@@ -39,7 +39,7 @@ defmodule Macaw.Frame.Clip do
       {x, y, w, h} = rect || rect(model)
       shape = Element.rect(x, y, w, h)
       clip = %{shape: shape, keep: :inside}
-      element = cull(element, {x, y, w, h})
+      element = cull(element, {x, y, w, h}, Macaw.Frame.Text.measure(model, nil))
 
       case element do
         %Element{clip: ^clip} -> element
@@ -70,45 +70,51 @@ defmodule Macaw.Frame.Clip do
   @doc """
   An element with what cannot reach `rect` left out (§3.5): runs of path points beyond
   one edge cut to their ends, shapes wholly outside dropped, what cannot be bounded kept.
+  A text is bounded by `measure`, the Frame's measuring options (`Macaw.Frame.Text.measure/2`,
+  the estimate without them).
   """
-  @spec cull(term(), term()) :: Element.t() | {:error, list()}
-  def cull(%Element{} = element, {x, y, w, h})
-      when is_number(x) and is_number(y) and is_number(w) and is_number(h) do
-    case visit(element, {x, y, x + w, y + h}, {0, 0}, %{}) do
+  @spec cull(term(), term(), keyword()) :: Element.t() | {:error, list()}
+  def cull(element, rect, measure \\ [])
+
+  def cull(%Element{} = element, {x, y, w, h}, measure)
+      when is_number(x) and is_number(y) and is_number(w) and is_number(h) and is_list(measure) do
+    case visit(element, {x, y, x + w, y + h}, {0, 0}, %{}, measure) do
       nil -> %{element | children: [], path: nil, type: :group}
       kept -> kept
     end
   end
 
-  def cull(element, rect),
+  def cull(element, rect, measure),
     do:
       Macaw.Frame.Coordinates.types([
         {element, {:struct, Element}, :element},
-        {rect, :rect, :rect}
+        {rect, :rect, :rect},
+        {measure, :list, :measure}
       ])
 
-  defp visit(%Element{} = element, edges, offset, inherited) do
+  defp visit(%Element{} = element, edges, offset, inherited, measure) do
     style = Map.merge(inherited, element.style || %{})
 
     with {:ok, offset} <- translated(element.transform, offset),
          false <- moving?(element),
          false <- effect?(style) do
-      shape(element, edges, offset, style)
+      shape(element, edges, offset, style, measure)
     else
       _cannot_bound -> element
     end
   end
 
-  defp visit(other, _edges, _offset, _inherited), do: other
+  defp visit(other, _edges, _offset, _inherited, _measure), do: other
 
-  defp shape(%Element{type: :group, children: children} = group, edges, offset, style),
+  defp shape(%Element{type: :group, children: children} = group, edges, offset, style, measure),
     do: %{
       group
-      | children: for(child <- children, kept = visit(child, edges, offset, style), do: kept)
+      | children:
+          for(child <- children, kept = visit(child, edges, offset, style, measure), do: kept)
     }
 
-  defp shape(%Element{type: :text} = text, edges, offset, style) do
-    with box when box != nil <- text_box(text, style),
+  defp shape(%Element{type: :text} = text, edges, offset, style, measure) do
+    with box when box != nil <- text_box(text, style, measure),
          m when is_number(m) <- reach(style),
          true <- outside?(box, edges, offset, m) do
       nil
@@ -121,7 +127,8 @@ defmodule Macaw.Frame.Clip do
          %Element{type: :path, path: %Path{commands: commands}} = element,
          edges,
          offset,
-         style
+         style,
+         _measure
        ) do
     case reach(style) do
       nil -> element
@@ -129,7 +136,7 @@ defmodule Macaw.Frame.Clip do
     end
   end
 
-  defp shape(%Element{} = element, edges, offset, style) do
+  defp shape(%Element{} = element, edges, offset, style, _measure) do
     with m when is_number(m) <- reach(style),
          box when box != nil <- Geometry.bounds(element),
          true <- outside?(box, edges, offset, m) do
@@ -228,12 +235,12 @@ defmodule Macaw.Frame.Clip do
     end
   end
 
-  defp text_box(%Element{attrs: attrs} = text, style) do
+  defp text_box(%Element{attrs: attrs} = text, style, measure) do
     with x when is_number(x) <- Map.get(attrs, :x),
          y when is_number(y) <- Map.get(attrs, :y),
          size when is_number(size) <- Map.get(style, :font_size, 16) do
-      # Generous: twice the one width estimate and an em each side, whatever the anchor.
-      across = 2 * Macaw.Draw.Text.width(text.content || "", size) + 2 * size
+      # Generous: twice the Frame's measure of it and an em each side, whatever the anchor.
+      across = 2 * Macaw.Draw.Text.width(text.content || "", size, measure) + 2 * size
       down = 2 * 1.5 * size
       {x - across, y - down, 2 * across, 2 * down}
     else

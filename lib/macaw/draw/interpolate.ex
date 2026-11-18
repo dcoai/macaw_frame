@@ -14,8 +14,9 @@ defmodule Macaw.Draw.Interpolate do
   **Colors are `Macaw.Layers.Color` terms.** `rgb/2`, `hsl/2` and `hsl_long/2` take two
   literal colors (`%Macaw.Layers.Color{}`) and nothing else, an endpoint that is none
   `{[i], {:type, :color}}`; they answer an opaque 8-bit literal, as visualize's factories
-  have since #1006. The HSL arithmetic is `Macaw.Layers.Color`'s (`to_hsl/1`, `hsl/4`), and
-  an endpoint's opacity is not blended.
+  have since #1006. The blending is macaw_layers' (`Macaw.Layers.Color.interpolate/4` in
+  `:rgb`, `:hsl` and `:hsl_long`): each endpoint goes in as its opaque 8-bit channels, so
+  an endpoint's opacity is not blended, and each answer comes out rounded to them.
 
   The other refusals: `discrete/1` of `[]` is `{[], {:type, :non_empty}}`, `array/2` of
   unequal lengths `{[], {:lengths, la, lb}}`, `basis/1` of fewer than two values
@@ -65,67 +66,30 @@ defmodule Macaw.Draw.Interpolate do
 
   @doc "Each channel linear, rounded and clamped: an opaque 8-bit literal color."
   @spec rgb(Color.t(), Color.t()) :: {:ok, interpolator(Color.t())} | error
-  def rgb(a, b) do
-    with :ok <- colors(a, b) do
-      {r0, g0, b0} = Color.to_rgb(a)
-      {r1, g1, b1} = Color.to_rgb(b)
-
-      {:ok,
-       fn t ->
-         Color.rgb(
-           channel(r0 + (r1 - r0) * t),
-           channel(g0 + (g1 - g0) * t),
-           channel(b0 + (b1 - b0) * t)
-         )
-       end}
-    end
-  end
+  def rgb(a, b), do: blend(a, b, :rgb)
 
   @doc "HSL with the shorter hue arc: an opaque 8-bit literal color."
   @spec hsl(Color.t(), Color.t()) :: {:ok, interpolator(Color.t())} | error
-  def hsl(a, b), do: hsl_arc(a, b, :short)
+  def hsl(a, b), do: blend(a, b, :hsl)
 
   @doc "HSL with the longer hue arc: an opaque 8-bit literal color."
   @spec hsl_long(Color.t(), Color.t()) :: {:ok, interpolator(Color.t())} | error
-  def hsl_long(a, b), do: hsl_arc(a, b, :long)
+  def hsl_long(a, b), do: blend(a, b, :hsl_long)
 
-  defp hsl_arc(a, b, arc) do
-    with :ok <- colors(a, b) do
-      # The endpoints as their 8-bit channels, as visualize read them.
-      %{h: h0, s: s0, l: l0} = a |> opaque() |> Color.to_hsl()
-      %{h: h1, s: s1, l: l1} = b |> opaque() |> Color.to_hsl()
-      dh = hue_step(h1 - h0, arc)
-
-      {:ok,
-       fn t ->
-         h = h0 + dh * t
-
-         h =
-           cond do
-             h < 0 -> h + 360
-             h >= 360 -> h - 360
-             true -> h
-           end
-
-         {r, g, b} = Color.to_rgb(Color.hsl(h, s0 + (s1 - s0) * t, l0 + (l1 - l0) * t))
-         Color.rgb(r, g, b)
-       end}
+  # The arithmetic is macaw_layers' (`Macaw.Layers.Color.interpolate/4`, macaw_layers#60).
+  # visualize read each endpoint as its opaque 8-bit channels and answered an opaque 8-bit
+  # literal, so the endpoints go in as that and every answer comes out rounded to it.
+  defp blend(a, b, space) do
+    with :ok <- colors(a, b),
+         {:ok, fun} <- Color.interpolate(opaque(a), opaque(b), space) do
+      {:ok, fn t -> opaque(fun.(t)) end}
     end
   end
-
-  defp hue_step(dh, :short) when dh > 180, do: dh - 360
-  defp hue_step(dh, :short) when dh < -180, do: dh + 360
-  defp hue_step(dh, :short), do: dh
-  defp hue_step(dh, :long) when dh > 0 and dh < 180, do: dh - 360
-  defp hue_step(dh, :long) when dh < 0 and dh > -180, do: dh + 360
-  defp hue_step(dh, :long), do: dh
 
   defp opaque(color) do
     {r, g, b} = Color.to_rgb(color)
     Color.rgb(r, g, b)
   end
-
-  defp channel(v), do: v |> Kernel.round() |> max(0) |> min(255)
 
   defp colors(a, b) do
     case for({c, i} <- [{a, 0}, {b, 1}], not Color.literal?(c), do: {[i], {:type, :color}}) do

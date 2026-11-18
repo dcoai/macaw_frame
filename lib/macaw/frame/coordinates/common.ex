@@ -135,6 +135,7 @@ defmodule Macaw.Frame.Coordinates.Common do
         domains: realized.domains,
         system: base.system,
         zone: Keyword.get(base.opts, :zone),
+        metrics: Keyword.get(base.opts, :metrics),
         node: base.frame,
         scale_nodes: realized.nodes,
         reads:

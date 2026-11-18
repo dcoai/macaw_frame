@@ -81,6 +81,7 @@ defmodule Macaw.Frame.Layers.Edge do
     ctx = Draw.context(layer, table, model)
     read = Read.pixels(layer, table, model)
     fs = Diagram.font_size(ctx)
+    measure = Diagram.measure(ctx)
     paper = Diagram.role(ctx, "background")
     ink = Diagram.role(ctx, "text")
     {_key, paint} = ctx.paint
@@ -112,7 +113,7 @@ defmodule Macaw.Frame.Layers.Edge do
               color,
               paper
             ) ++
-            label(label, mid, fs, paper, ink)
+            label(label, mid, {fs, measure}, paper, ink)
 
         %{
           element: Element.group(parts, style: %{class: "edge edge-#{line}"}),
@@ -128,9 +129,9 @@ defmodule Macaw.Frame.Layers.Edge do
   def draw(_layer, _table, _model), do: {:error, [{[], {:type, :layer}}]}
 
   # A label on a background box at the route's midpoint, nothing without one.
-  defp label(label, {x, y}, fs, paper, ink) when label not in [nil, ""] do
+  defp label(label, {x, y}, {fs, measure}, paper, ink) when label not in [nil, ""] do
     lines = Diagrams.lines(label)
-    w = (lines |> Enum.map(&Text.width(&1, fs)) |> Enum.max()) + fs / 2
+    w = (lines |> Enum.map(&Text.width(&1, fs, measure)) |> Enum.max()) + fs / 2
     h = length(lines) * fs * 1.2
 
     [Element.rect(x - w / 2, y - h / 2, w, h, %{fill: paper, stroke: "none"})] ++

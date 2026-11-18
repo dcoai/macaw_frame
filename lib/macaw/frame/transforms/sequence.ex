@@ -115,11 +115,12 @@ defmodule Macaw.Frame.Transforms.Sequence do
     columns = outputs(node, Operations.columns(table))
     fs = node["font_size"]
     pad = node["padding"]
+    measure = Diagrams.measure(context)
 
     with {:ok, size} <- Transforms.size(node, context),
          {:ok, participants} <- participants(node, table, context),
          {:ok, layout} <- layout(node),
-         events = events(node, table, fs, pad),
+         events = events(node, table, fs, pad, measure),
          {:ok, result} <- generate(layout, participants, events) do
       offset = Diagrams.centered(size, result.width, result.height)
       answer(node["output"], table, result, participants, offset, columns)
@@ -132,10 +133,11 @@ defmodule Macaw.Frame.Transforms.Sequence do
     with {:ok, ids, labels} <- lanes(node, table, context) do
       fs = node["font_size"]
       pad = node["padding"]
+      measure = Diagrams.measure(context)
 
       {:ok,
        Enum.zip_with(ids, labels, fn id, label ->
-         {w, _h} = Diagrams.box(label, nil, fs, pad)
+         {w, _h} = Diagrams.box(label, nil, fs, pad, measure)
          %{id: id, width: w, height: node["header"], label: label}
        end)}
     end
@@ -164,7 +166,7 @@ defmodule Macaw.Frame.Transforms.Sequence do
 
   # Each row an event: a message, a note, or `{:gap, 0}` for a row of no known kind, so
   # every event's index is its row.
-  defp events(%{"fields" => [from, to]} = node, table, fs, pad) do
+  defp events(%{"fields" => [from, to]} = node, table, fs, pad, measure) do
     [
       Transforms.values(table, from),
       Transforms.values(table, to),
@@ -175,25 +177,33 @@ defmodule Macaw.Frame.Transforms.Sequence do
     ]
     |> Enum.zip()
     |> Enum.map(fn {f, t, kind, label, activate, deactivate} ->
-      event(Diagrams.name(kind), f, t, label, side(activate), side(deactivate), fs, pad)
+      event(
+        Diagrams.name(kind),
+        f,
+        t,
+        label,
+        side(activate),
+        side(deactivate),
+        {fs, pad, measure}
+      )
     end)
   end
 
-  defp event(kind, f, t, label, activate, deactivate, fs, pad)
+  defp event(kind, f, t, label, activate, deactivate, {fs, pad, measure})
        when kind in @messages or kind == nil do
     {:message,
      %{
        from: f,
        to: t,
        kind: kind || "sync",
-       label: Diagrams.label_box(label, fs, pad),
+       label: Diagrams.label_box(label, fs, pad, measure),
        activate: activate,
        deactivate: deactivate
      }}
   end
 
-  defp event(kind, f, t, label, _activate, _deactivate, fs, pad) do
-    size = Diagrams.box(label, "note", fs, pad)
+  defp event(kind, f, t, label, _activate, _deactivate, {fs, pad, measure}) do
+    size = Diagrams.box(label, "note", fs, pad, measure)
 
     case Map.get(@notes, kind) do
       :over -> {:note, %{over: Enum.uniq(Enum.reject([f, t], &is_nil/1)), size: size}}

@@ -74,7 +74,7 @@ defmodule Macaw.Frame.Transforms.Swimlanes do
     with {:ok, size} <- Transforms.size(node, context),
          {:ok, graph} <- Layered.graph(node, table, context),
          lane_of = lane_of(node, graph),
-         lanes = lanes(lane_of, node),
+         lanes = lanes(lane_of, node, Diagrams.measure(context)),
          {:ok, swimlanes} <- layout(node),
          {:ok, result} <- generate(swimlanes, graph, lanes, lane_of) do
       offset = Diagrams.centered(size, result.width, result.height)
@@ -94,10 +94,12 @@ defmodule Macaw.Frame.Transforms.Swimlanes do
   defp lane_of(node, %{nodes: nodes}),
     do: nodes |> Transforms.values(node["lane"]) |> Enum.map(&(Diagrams.name(&1) || ""))
 
-  defp lanes(lane_of, node) do
+  defp lanes(lane_of, node, measure) do
     lane_of
     |> Enum.uniq()
-    |> Enum.map(&%{id: &1, label: Diagrams.box(&1, nil, node["font_size"], node["padding"])})
+    |> Enum.map(
+      &%{id: &1, label: Diagrams.box(&1, nil, node["font_size"], node["padding"], measure)}
+    )
   end
 
   defp layout(node) do

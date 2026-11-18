@@ -42,6 +42,19 @@ defmodule Macaw.Frame.Layers.Diagram do
   end
 
   @doc false
+  # The measuring options of a diagram layer's text: the Frame's measurer, the model's
+  # (macaw_layers#59), and the font family of its style, else of its theme.
+  @spec measure(map()) :: keyword()
+  def measure(%{model: model, theme: theme} = ctx) do
+    measure = Macaw.Frame.Text.measure(model, theme)
+
+    case ctx |> Map.get(:static, %{}) |> Map.get(:font_family) do
+      family when is_binary(family) -> Keyword.put(measure, :font, family)
+      _theme_s -> measure
+    end
+  end
+
+  @doc false
   # The font size of a layer's style, `12` without one.
   @spec font_size(map()) :: number()
   def font_size(%{static: static}) do
@@ -181,14 +194,15 @@ defmodule Macaw.Frame.Layers.Diagram do
   # -- labels --------------------------------------------------------------------------------
 
   @doc false
-  # A label's lines fitted to `width` by the text estimate: each line wrapped at its
-  # words, at most `max_lines`, the last of a cut cut short with an ellipsis.
-  @spec fit(term(), number(), number(), pos_integer()) :: [String.t()]
-  def fit(label, width, font_size, max_lines) do
+  # A label's lines fitted to `width` by the Frame's measurer (`measure/1`, the estimate by
+  # default): each line wrapped at its words, at most `max_lines`, the last of a cut cut
+  # short with an ellipsis.
+  @spec fit(term(), number(), number(), pos_integer(), keyword()) :: [String.t()]
+  def fit(label, width, font_size, max_lines, measure) do
     lines =
       label
       |> Diagrams.lines()
-      |> Enum.flat_map(&wrap(&1, width, font_size))
+      |> Enum.flat_map(&wrap(&1, width, font_size, measure))
 
     if length(lines) <= max_lines do
       lines
@@ -198,10 +212,10 @@ defmodule Macaw.Frame.Layers.Diagram do
     end
   end
 
-  defp wrap("", _width, _fs), do: [""]
+  defp wrap("", _width, _fs, _measure), do: [""]
 
-  defp wrap(line, width, fs) do
-    if Text.width(line, fs) <= width do
+  defp wrap(line, width, fs, measure) do
+    if Text.width(line, fs, measure) <= width do
       [line]
     else
       line
@@ -213,7 +227,10 @@ defmodule Macaw.Frame.Layers.Diagram do
 
           [current | done] ->
             joined = current <> " " <> word
-            if Text.width(joined, fs) <= width, do: [joined | done], else: [word, current | done]
+
+            if Text.width(joined, fs, measure) <= width,
+              do: [joined | done],
+              else: [word, current | done]
         end
       end)
       |> Enum.reverse()

@@ -41,7 +41,18 @@ defmodule Macaw.Frame.MixProject do
   # macaw_layers and macaw_data (spec/06 §1.1).
   defp deps do
     [
-      {:macaw_layers, "~> 0.5.0"},
+      # git until macaw_layers releases the text measurement seam (`Macaw.Layers.Text`, its
+      # `Text.Metrics` behaviour and estimate, macaw_layers#59) and `Color.interpolate/4`
+      # (#60); Hex ~> then. Pinned to its main by commit; CI fetches it with the job's token
+      # like macaw_data, and macaw_layers' job token allowlist must name this project.
+      {
+        :macaw_layers,
+        # macaw_data and macaw_component ask for Hex macaw_layers ~> 0.5.0, which a git
+        # dependency cannot satisfy; this one serves all three.
+        git: "git@gitlab.conet.yarina.org:dco-tek/macaw/macaw_layers.git",
+        ref: "2b3619a184e946168c50caf8cda1905a3f974368",
+        override: true
+      },
       # git until macaw_data releases the packed-column API; Hex ~> then. The packed reads
       # (`Table.packed/2`, `window/4`, `fold_column/4`, `extent/2`, `count_valid/2`,
       # macaw_data spec/01 §1.1.6, macaw_data#317) are on its main, pinned here by commit.

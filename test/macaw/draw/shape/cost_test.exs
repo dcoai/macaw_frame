@@ -152,12 +152,21 @@ defmodule Macaw.Draw.Shape.CostTest do
       assert b <= 11 * a, "#{name}: 10,000 data #{b}, 1,000 #{a}"
     end
 
-    # Text.width/2 reads no font: it calls String and arithmetic alone, and costs its
+    # Text.width/2 reads no font: it calls macaw_layers' text seam (its estimate, and the
+    # measurer a caller passes), its own checks and arithmetic alone, and costs its
     # grapheme count.
     {:ok, {Macaw.Draw.Text, [imports: imports]}} =
       :beam_lib.chunks(:code.which(Macaw.Draw.Text), [:imports])
 
-    assert Enum.all?(imports, fn {m, _f, _a} -> m in [:erlang, String, Macaw.Draw.Scale.Check] end)
+    seam = [
+      :erlang,
+      Keyword,
+      Macaw.Draw.Scale.Check,
+      Macaw.Layers.Text,
+      Macaw.Layers.Text.Estimate
+    ]
+
+    assert Enum.all?(imports, fn {m, _f, _a} -> m in seam end)
 
     {short, _} = Work.gate(fn -> Macaw.Draw.Text.width(String.duplicate("x", 100), 11) end)
     {long, _} = Work.gate(fn -> Macaw.Draw.Text.width(String.duplicate("x", 1000), 11) end)

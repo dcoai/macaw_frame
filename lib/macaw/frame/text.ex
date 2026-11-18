@@ -119,14 +119,46 @@ defmodule Macaw.Frame.Text do
   def lines(_other), do: [[]]
 
   @doc """
-  The estimated width of a text at a font size: `Macaw.Draw.Text.width/2`, the one
-  estimate the library makes, which layout and the raster target share (spec/07 §20).
+  The estimated width of a text at a font size: `Macaw.Draw.Text.width/2`, the estimate a
+  Frame measures by without a measurer, which layout and the raster target share (spec/07
+  §20).
 
       iex> Macaw.Frame.Text.width("Wednesday", 11)
       59.4
   """
   @spec width(term(), term()) :: float() | {:error, [Macaw.Layers.Fault.t(), ...]}
   defdelegate width(text, size), to: Macaw.Draw.Text
+
+  @doc """
+  The width of a text at a font size by the measurer `opts` name: `Macaw.Draw.Text.width/3`,
+  `metrics:` the Frame's measurer (macaw_layers' `Macaw.Layers.Text.Metrics`, the estimate
+  by default) and `font:` the family measured; `measure/2` builds them.
+
+      iex> Macaw.Frame.Text.width("Wednesday", 11, Macaw.Frame.Text.measure(nil, nil))
+      59.4
+  """
+  @spec width(term(), term(), keyword()) :: number() | {:error, [Macaw.Layers.Fault.t(), ...]}
+  defdelegate width(text, size, opts), to: Macaw.Draw.Text
+
+  @doc """
+  The measuring options of a text laid out over `source`: its measurer (a realized
+  `Macaw.Frame.Coordinates.Model`'s `metrics`, a context map's or keyword's `:metrics`, or
+  the module itself; `nil` the estimate) and, from `theme`, the font family it is set in.
+
+      iex> Macaw.Frame.Text.measure(nil, Macaw.Layers.Theme.default())
+      [metrics: nil, font: "sans-serif"]
+  """
+  @spec measure(term(), term()) :: [metrics: module() | nil, font: String.t() | nil]
+  def measure(source, theme), do: [metrics: metrics(source), font: family(theme)]
+
+  defp metrics(%Macaw.Frame.Coordinates.Model{metrics: metrics}), do: metrics
+  defp metrics(source) when is_map(source), do: metrics(Map.get(source, :metrics))
+  defp metrics(source) when is_list(source), do: metrics(Keyword.get(source, :metrics))
+  defp metrics(module) when is_atom(module), do: module
+  defp metrics(_source), do: nil
+
+  defp family(%Macaw.Layers.Theme{font_family: family}) when is_binary(family), do: family
+  defp family(_theme), do: nil
 
   # -- reading ----------------------------------------------------------------------------
 

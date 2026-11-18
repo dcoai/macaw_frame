@@ -77,7 +77,7 @@ defmodule Macaw.Frame.Transforms.Radial do
          {:ok, root} <- stratified(node, table),
          {:ok, radial} <- layout(node, {w, h}, center) do
       case Radial.generate(radial, root) do
-        %Hierarchy{} = laid -> answer(node, table, laid, columns)
+        %Hierarchy{} = laid -> answer(node, table, laid, columns, Diagrams.measure(context))
         {:error, faults} -> Transforms.fault(faults, %{})
       end
     end
@@ -114,7 +114,7 @@ defmodule Macaw.Frame.Transforms.Radial do
     end
   end
 
-  defp answer(%{"output" => :links} = node, _table, laid, columns) do
+  defp answer(%{"output" => :links} = node, _table, laid, columns, _measure) do
     case Radial.columns(laid, :links, shape: node["link"]) do
       %{"path" => paths} = links ->
         starts = Enum.map(paths, &Diagrams.start/1)
@@ -137,7 +137,7 @@ defmodule Macaw.Frame.Transforms.Radial do
     end
   end
 
-  defp answer(node, table, laid, _columns) do
+  defp answer(node, table, laid, _columns, measure) do
     case Radial.columns(laid, :nodes) do
       %{"row" => rows, "id" => ids} = nodes ->
         labels = Transforms.values(table, node["label"]) |> List.to_tuple()
@@ -145,7 +145,7 @@ defmodule Macaw.Frame.Transforms.Radial do
         sizes =
           Enum.zip_with(rows, ids, fn row, id ->
             label = if is_integer(row), do: elem(labels, row)
-            Diagrams.box(label || id, nil, node["font_size"], node["padding"])
+            Diagrams.box(label || id, nil, node["font_size"], node["padding"], measure)
           end)
 
         added =

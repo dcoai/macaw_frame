@@ -31,7 +31,7 @@ All coordinates are user units with the SVG convention (x right, y down); all an
 | `Macaw.Draw.Interpolate` | interpolator factories (§17) | `Visualize.Interpolate` |
 | `Macaw.Draw.Ease` | the 25 easing curves (§18) | `Visualize.Ease` |
 | — (`Macaw.Layers.Color`, `Macaw.Layers.Color.Vision`) | colors and color-vision simulation (§19) | `Visualize.Color`, `Visualize.Color.Vision`, already moved to `macaw_layers` |
-| `Macaw.Draw.Text` | the one estimate of a text's width, and its inverse (§20) | `Visualize.Chart.Text` (`width/2`), `Visualize.Chart.Mark.Label` (the inverse) |
+| `Macaw.Draw.Text` | a text's width through macaw_layers' measurer seam, and the estimate's inverse (§20) | `Visualize.Chart.Text` (`width/2`), `Visualize.Chart.Mark.Label` (the inverse) |
 | `Macaw.Draw.Polygon` | polygon measures (§21) | `Visualize.Polygon` |
 | `Macaw.Draw.Random` | seeded random variates over an explicit state (§22) | `Visualize.Random` |
 | `Macaw.Draw.Units` | lengths with screen units, and world lengths (§23) | `Visualize.Units` |
@@ -539,7 +539,7 @@ Every function of `Macaw.Draw.Interpolate` answers a **1-arity function of `t`**
 | `basis/1` | a list of at least two numbers | a uniform cubic B-spline through the values, clamped ends; `t` clamped to `[0, 1]`, `t = 0` and `1` exactly the first and last |
 | `zoom/2` | two views `[cx, cy, w]` | van Wijk–Nuij smooth zoom, `ρ = 1.4`, a view; when the centers coincide (distance below `1.0e-6`) only `w` changes, exponentially |
 
-**Colors are terms** (macaw_layers spec/04 §1.1; visualize spec/08 §1.10, §2.1, #1006). A color is a `%Macaw.Layers.Color{}` inside the library, and CSS text is its encoding at an edge, read where it enters and written where it leaves. visualize's color factories now take a `%Macaw.Layers.Color{}` as well as its older hex strings, `{r, g, b}` tuples and thirteen basic names (anything else read as black), and answer `Macaw.Layers.Color.rgb(r, g, b)`: an opaque 8-bit color with whole channels, which `Macaw.Layers.Color.to_css/1` writes as lower-case `#rrggbb` (visualize answered upper-case `"#RRGGBB"` text before #1006). Here each endpoint is a `%Macaw.Layers.Color{}` and nothing else, the HSL arithmetic is `Macaw.Layers.Color`'s (`to_hsl/1`, `hsl/4`), the endpoints' opacity is not blended, and the answer is the same opaque literal visualize's factory answers for the same endpoints and `t`.
+**Colors are terms** (macaw_layers spec/04 §1.1; visualize spec/08 §1.10, §2.1, #1006). A color is a `%Macaw.Layers.Color{}` inside the library, and CSS text is its encoding at an edge, read where it enters and written where it leaves. visualize's color factories now take a `%Macaw.Layers.Color{}` as well as its older hex strings, `{r, g, b}` tuples and thirteen basic names (anything else read as black), and answer `Macaw.Layers.Color.rgb(r, g, b)`: an opaque 8-bit color with whole channels, which `Macaw.Layers.Color.to_css/1` writes as lower-case `#rrggbb` (visualize answered upper-case `"#RRGGBB"` text before #1006). Here each endpoint is a `%Macaw.Layers.Color{}` and nothing else, and **the blending is macaw_layers'**: `rgb/2`, `hsl/2` and `hsl_long/2` are `Macaw.Layers.Color.interpolate/4` in `:rgb`, `:hsl` and `:hsl_long` (macaw_layers spec/04 §1.2, macaw_layers#60), each endpoint passed as its opaque 8-bit channels (so the endpoints' opacity is not blended) and each answer rounded to an opaque 8-bit literal, so the answer is the same opaque literal visualize's factory answers for the same endpoints and `t`. `Macaw.Draw.Interpolate` keeps no color arithmetic of its own.
 
 **Factories refuse what they cannot interpolate**, answering `{:error, faults}` instead of a function: an endpoint that is no literal color `{[i], {:type, :color}}`; `discrete/1` of `[]` `{[], {:type, :non_empty}}`; `array/2` of unequal lengths `{[], {:lengths, la, lb}}`; `basis/1` of fewer than two `{[], {:type, :values}}`. Each answers `{:ok, fun}` otherwise, and has a `!` twin.
 
@@ -606,24 +606,29 @@ no Macaw.Draw module defines a color struct, parser, conversion or transform; ev
 
 ## 20. Text measurement {#shapes-text}
 
-**One estimate of a text's width is shared by everything that lays text out and by the raster that draws it** (macaw#334 §8, visualize spec/14 §5.5, #489):
+**Text is measured through macaw_layers' seam** (macaw_layers spec/05, macaw_layers#59): `Macaw.Layers.Text.width/4` with the measurer passed as `metrics:`, a module implementing `Macaw.Layers.Text.Metrics`. `Macaw.Draw.Text` holds no arithmetic of its own: `width/2` is the estimate, `Macaw.Layers.Text.Estimate`, and `width/3` takes the measurer and the font a caller names. **The estimate** is the measurer used without one (macaw#334 §8, visualize spec/14 §5.5, #489):
 
 ```
 width(text, font_size) = 0.6 × font_size × String.length(text)
 ```
 
-0.6 em per character (grapheme count by `String.length/1`). It is the only estimate `Macaw.Draw` and `Macaw.Frame` make: a legend's layout, a mark label's fit, a coordinate model's margins for its tick labels and a design that sizes a ring for the labels outside it all read it, and so does the raster target's layout ([10-rendering.md](10-rendering.md), the raster target and its fonts), which never re-measures text with a font. **Where a label goes is decided once, by this estimate, whatever draws it:** the SVG in a browser, the canvases and the PNG place the same text at the same coordinates with the same anchors, so a label laid out on the server is where the raster draws it, and the raster's fixed font configuration (bundled faces, no system fonts) makes the drawn glyphs the same on every host, which the raster goldens hold ([14-conformance.md](14-conformance.md)). A design cannot measure a glyph, so it is an estimate: a wide glyph runs over it, and a label the estimate keeps may overrun a narrow neighbor by a pixel.
+0.6 em per character (grapheme count by `String.length/1`), the number visualize's `Visualize.Chart.Text.width/2` gives, so a layout moving onto the seam keeps its numbers. **Every text the Frame lays out is measured by one measurer, the Frame's**: a legend's layout, a mark label's fit, a coordinate model's margins for its tick labels, a design that sizes a ring for the labels outside it, a diagram step's boxes and a diagram layer's wrapped labels, and the culling of a clipped frame's texts. The Frame's measurer is its module's `metrics:` option (`use Macaw.Frame.Component, metrics: MyApp.Fonts`, [01-components.md](01-components.md)), never configured: it reaches compilation as the context's `metrics`, each realized model holds it, and the layers, the furniture and the steps run over a model read it there; the font measured is the text's style's `font_family`, else the theme's. Without one, the Frame measures by the estimate. **Where a label goes is decided once, by the Frame's measurer, whatever draws it:** the SVG in a browser, the canvases and the PNG place the same text at the same coordinates with the same anchors, so a label laid out on the server is where the raster draws it, and the raster's fixed font configuration (bundled faces, no system fonts) makes the drawn glyphs the same on every host, which the raster goldens hold ([14-conformance.md](14-conformance.md)). The raster target never re-measures text with a font ([10-rendering.md](10-rendering.md)). The estimate cannot measure a glyph: a wide glyph runs over it, and a label the estimate keeps may overrun a narrow neighbor by a pixel; a measurer that reads the bundled face's glyphs (fnfont) is how a host closes that gap, and nothing above the seam changes.
 
-**`capacity(width, font_size)`** is its inverse: the characters that fit a width, `trunc(width / (0.6 × font_size))`, at least 0. A label's `fit: :truncate` cuts to it ([04-layer-kinds.md](04-layer-kinds.md)). visualize computed it privately in its label module; here the two live together, so they can never disagree.
+**`capacity(width, font_size)`** is the estimate's inverse: the characters that fit a width, `trunc(width / (0.6 × font_size))`, at least 0. A label's `fit: :truncate` cuts to it under the estimate ([04-layer-kinds.md](04-layer-kinds.md)); under another measurer it keeps the longest prefix whose width with its `…` the measurer puts within the element's. visualize computed it privately in its label module; here the two live together, so they can never disagree.
 
 | Function | Contract |
 |---|---|
-| `Macaw.Draw.Text.width/2` | `width(text :: String.t(), font_size :: number()) :: float()`; `width("Wednesday", 11)` is `59.4`, `width("", 11)` is `0.0` |
+| `Macaw.Draw.Text.width/2` | `width(text :: String.t(), font_size :: number()) :: float()`, the estimate; `width("Wednesday", 11)` is `59.4`, `width("", 11)` is `0.0` |
+| `Macaw.Draw.Text.width/3` | `width(text, font_size, opts) :: number()`: `metrics:` the measurer (the estimate without one, or `nil`), `font:` the font family (`"sans-serif"`); a measurer is `Macaw.Layers.Text.width/4`'s, its number or its faults (`{:type, :metrics}` for a module that is none, `{:bad_answer, :width}` for one answering no number) |
 | `Macaw.Draw.Text.capacity/2` | `capacity(width :: number(), font_size :: number()) :: non_neg_integer()`; a non-positive font size is `0` |
-| `Macaw.Draw.Text.em/0` | `0.6`, the advance per character in ems |
+| `Macaw.Draw.Text.em/0` | `0.6`, the estimate's advance per character in ems |
 
 ```test:shapes-text-estimate
 width is 0.6 × font size × the grapheme count, 59.4 for Wednesday at 11 and 0.0 for empty; capacity is its inverse, never negative; the legend, the label fit and the raster target all call this module and no other width estimate exists in Macaw.Draw or Macaw.Frame
+```
+
+```test:shapes-text-measurer
+width/3 measures by the measurer metrics names and by the estimate without one, refusing a module that is no measurer as a fault; a Frame built with a measurer lays its legend and its labels' fit out by it, so a wider measurer changes its label layout where the estimate's is unchanged
 ```
 
 ## 21. Polygons {#shapes-polygon}
@@ -802,7 +807,7 @@ Generators run per realization over the points a layer gives them; their cost is
 - **Every curve is linear in its points** (§5.1): ten times the points costs at most eleven times the reductions, for all twelve types.
 - **A line or an area over point tuples costs no more than the curve over the same points plus one pass to split runs**: within 1.15× of `Curve.generate/3` alone over 100,000 points.
 - **Element generators (`Band`, `Rule`, `XBand`) are linear in their data**, and a scale they map through costs a constant per datum (06 §20).
-- **`Text.width/2` costs a grapheme count**, linear in the text's length, and nothing else: no font is read.
+- **`Text.width/2` costs a grapheme count**, linear in the text's length, and nothing else: no font is read. The estimate is called directly, so measuring through the seam costs the estimate what it cost before; a measurer passed as `metrics:` is judged by `Macaw.Layers.Text.width/4` on each call and costs what it costs.
 - **`Polygon.hull/1`** is `O(n log n)`; every other polygon measure is one pass.
 - **No generator walks a row through `Macaw.Data.Table.get/2` on a layer's path** (§1.4).
 
@@ -820,7 +825,8 @@ every curve type is linear in its points within 1.1x per decade of points; a lin
 - **A rose's unplaced datum is the empty path**, as visualize's `span/3` now does, so a rose's paths stay index-aligned with its data.
 - **Unknown names are faults, not raises:** a curve type, a symbol type, a needle cap and an easing name are read by spelling and refused as values where visualize raised (`CaseClauseError`, `FunctionClauseError`).
 - **`Macaw.Draw.Random` threads an explicit state**, `{value, state}` per draw from `new(seed)`, which seeds `:rand.seed_s(:exsss, {s, 2s, 3s})` so a seed draws visualize's values; out-of-range parameters are faults. visualize mutated the process's `:rand` state, which a pure library cannot.
-- **`Macaw.Draw.Text` holds the width estimate and its inverse, `capacity/2`**, so a label's fit and the layout can never disagree; the raster never re-measures text.
+- **Text is measured through macaw_layers' seam** (macaw_layers#59): `Macaw.Draw.Text` holds no width arithmetic, only the estimate's inverse, `capacity/2`, beside it, so a label's fit and the layout can never disagree; the Frame's measurer is passed down from its module's `metrics:` option, never configured; the raster never re-measures text.
+- **The color interpolators are macaw_layers'** (macaw_layers#60): `rgb/2`, `hsl/2` and `hsl_long/2` call `Macaw.Layers.Color.interpolate/4` over the endpoints' opaque 8-bit channels and round each answer to them, which keeps visualize's answers exactly; no copy of the blending stays here.
 - **No Nx, and no `LineNx`** (owner-coordinator decision). visualize kept Nx optional; here a dense line over packed columns is `Line.runs_path/2` over runs walked from the columns, and the binary canvas writes its f64 records without Nx ([10-rendering.md](10-rendering.md)).
 - **Lengths with units refuse as values** (`to_px/1` of a relative unit, `resolve/2` without its measure), and stay separate from `macaw_data`'s UCUM units, which name data, not screen lengths.
 - **visualize's `Visualize.SVG.Path` shim is not carried over**; the builder never writes a `style` attribute of its own.

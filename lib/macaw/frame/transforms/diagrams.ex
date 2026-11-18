@@ -1,8 +1,8 @@
 defmodule Macaw.Frame.Transforms.Diagrams do
   @moduledoc false
   # What the diagram steps share (spec/04 §5.2, §7.2): `layered`, `swimlanes`, `sequence`,
-  # `gantt` and `radial` size each box from its label by the text estimate
-  # (`Macaw.Draw.Text.width/2`), read another slot's table by naming it (a graph's
+  # `gantt` and `radial` size each box from its label by the Frame's measurer
+  # (`Macaw.Draw.Text.width/3`, the estimate by default), read another slot's table by naming it (a graph's
   # `nodes` or `edges`), center their drawing in the plot, and answer the ends and
   # bearings an `edge` layer draws its markers at, so no kind reads a path to place one.
 
@@ -44,10 +44,10 @@ defmodule Macaw.Frame.Transforms.Diagrams do
   # The box a label needs, `{width, height}`: its widest line and its lines' height with
   # `padding` around them, made square for a circle, widened for a diamond and a hexagon
   # and tallened for an actor's figure.
-  @spec box(term(), term(), number(), number()) :: {float(), float()}
-  def box(label, shape, font_size, padding) do
+  @spec box(term(), term(), number(), number(), keyword()) :: {float(), float()}
+  def box(label, shape, font_size, padding, measure) do
     lines = lines(label)
-    widest = lines |> Enum.map(&Text.width(&1, font_size)) |> Enum.max(fn -> 0.0 end)
+    widest = lines |> Enum.map(&Text.width(&1, font_size, measure)) |> Enum.max(fn -> 0.0 end)
     w = max(widest + 2 * padding, 2 * font_size)
     h = length(lines) * font_size * @leading + 2 * padding
 
@@ -64,9 +64,18 @@ defmodule Macaw.Frame.Transforms.Diagrams do
 
   @doc false
   # The box of an edge's label, `nil` without one.
-  @spec label_box(term(), number(), number()) :: {float(), float()} | nil
-  def label_box(label, _font_size, _padding) when label in [nil, ""], do: nil
-  def label_box(label, font_size, padding), do: box(label, nil, font_size, padding / 2)
+  @spec label_box(term(), number(), number(), keyword()) :: {float(), float()} | nil
+  def label_box(label, _font_size, _padding, _measure) when label in [nil, ""], do: nil
+
+  def label_box(label, font_size, padding, measure),
+    do: box(label, nil, font_size, padding / 2, measure)
+
+  @doc false
+  # The measuring options a step sizes its boxes with: the Frame's measurer, which the
+  # step's context carries (macaw_layers#59), the estimate without one. A step reads no
+  # theme, so the font is the default family.
+  @spec measure(map()) :: keyword()
+  def measure(context), do: Macaw.Frame.Text.measure(context, nil)
 
   @doc false
   # The table of a slot another step's option names, read from the context's `sources`:

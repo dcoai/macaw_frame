@@ -134,12 +134,16 @@ defmodule Macaw.Frame.Coordinates.Polar do
   defp prepare(_frame, ctx) do
     layers = ctx.inputs |> Map.get(:layers, []) |> List.wrap() |> Enum.filter(&is_map/1)
     size = font_size(ctx.opts)
+    measure = Macaw.Frame.Text.measure(ctx.opts, Common.theme(ctx.opts))
 
     reaches =
       for %{label: %{anchor: anchor} = label} = layer <- layers,
           anchor in [:outward, "outward"] do
         longest =
-          layer |> texts(label) |> Enum.map(&Text.width(&1, size)) |> Enum.max(fn -> 0 end)
+          layer
+          |> texts(label)
+          |> Enum.map(&Text.width(&1, size, measure))
+          |> Enum.max(fn -> 0 end)
 
         4 + number(Map.get(label, :dr), 0) + longest + 4
       end
