@@ -61,6 +61,13 @@ defmodule Macaw.Frame.TextMeasureTest do
     assert Text.width("Wednesday", 11, metrics: NoMeasurer) ==
              {:error, [{[:metrics], {:type, :metrics}}]}
 
+    # ...the same widths on a measurer resolved once (macaw_layers#63), the estimate's
+    # included, whose options can fault only when it resolves.
+    {:ok, wide} = Text.measurer(metrics: Wide, font: "serif")
+    assert Text.width("Wednesday", 11, wide) == 1.8 * 11 * 9
+    assert Text.width("Wednesday", 11, Text.estimate()) == 59.4
+    assert Text.measurer(metrics: NoMeasurer) == {:error, [{[:metrics], {:type, :metrics}}]}
+
     # The estimate named outright draws what the Frame draws without a measurer.
     for name <- ["charts.line", "charts.pie"] do
       assert drawn(name, EstimateFrame) == drawn(name, Macaw.Frame), name

@@ -18,8 +18,9 @@ defmodule Macaw.Frame.Coordinates.Model do
       `panel_model` the inner model realized over one panel's plot;
     * `legend_fit` - `nil`, `%{status: :drawn, entries: n}` or `%{status: :omitted,
       reason: r, entries: n}` (§3.3.4);
-    * `metrics` - the text measurer everything laid out over the model measures with (a
-      `Macaw.Layers.Text.Metrics` module, macaw_layers#59), `nil` for the estimate;
+    * `measurer` - the Frame's resolved text measurer, which everything laid out over the
+      model measures on (a `Macaw.Layers.Text.Measurer`, macaw_layers#63), `nil` for a
+      model realized outside a Frame, which measures by the estimate;
     * `system` and `zone` - the viewer's unit system and display zone;
     * `node` - the frame node it was realized from, `reads` the slots a delivery to which
       realizes it again (§1.2), `realized` the scales this realization built rather than
@@ -46,7 +47,7 @@ defmodule Macaw.Frame.Coordinates.Model do
             inner: nil,
             panel_model: nil,
             legend_fit: nil,
-            metrics: nil,
+            measurer: nil,
             system: :as_posted,
             zone: nil,
             node: %{},
@@ -75,7 +76,7 @@ defmodule Macaw.Frame.Coordinates.Model do
           inner: atom() | nil,
           panel_model: t() | nil,
           legend_fit: map() | nil,
-          metrics: module() | nil,
+          measurer: Macaw.Layers.Text.Measurer.t() | nil,
           system: atom(),
           zone: String.t() | nil,
           node: map(),

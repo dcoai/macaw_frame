@@ -44,7 +44,8 @@ defmodule Macaw.Frame.Transforms.Diagrams do
   # The box a label needs, `{width, height}`: its widest line and its lines' height with
   # `padding` around them, made square for a circle, widened for a diamond and a hexagon
   # and tallened for an actor's figure.
-  @spec box(term(), term(), number(), number(), keyword()) :: {float(), float()}
+  @spec box(term(), term(), number(), number(), Macaw.Layers.Text.Measurer.t()) ::
+          {float(), float()}
   def box(label, shape, font_size, padding, measure) do
     lines = lines(label)
     widest = lines |> Enum.map(&Text.width(&1, font_size, measure)) |> Enum.max(fn -> 0.0 end)
@@ -64,17 +65,18 @@ defmodule Macaw.Frame.Transforms.Diagrams do
 
   @doc false
   # The box of an edge's label, `nil` without one.
-  @spec label_box(term(), number(), number(), keyword()) :: {float(), float()} | nil
+  @spec label_box(term(), number(), number(), Macaw.Layers.Text.Measurer.t()) ::
+          {float(), float()} | nil
   def label_box(label, _font_size, _padding, _measure) when label in [nil, ""], do: nil
 
   def label_box(label, font_size, padding, measure),
     do: box(label, nil, font_size, padding / 2, measure)
 
   @doc false
-  # The measuring options a step sizes its boxes with: the Frame's measurer, which the
-  # step's context carries (macaw_layers#59), the estimate without one. A step reads no
-  # theme, so the font is the default family.
-  @spec measure(map()) :: keyword()
+  # The resolved measurer a step sizes its boxes with: the Frame's, which the step's
+  # context carries as `measurer` (macaw_layers#63), in the theme's font; the estimate
+  # without one.
+  @spec measure(map()) :: Macaw.Layers.Text.Measurer.t()
   def measure(context), do: Macaw.Frame.Text.measure(context, nil)
 
   @doc false

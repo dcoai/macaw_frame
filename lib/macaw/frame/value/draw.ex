@@ -185,7 +185,7 @@ defmodule Macaw.Frame.Value.Draw do
   defp run_context(model, context, layer),
     do:
       model.module.context(model)
-      |> Map.put(:metrics, model.metrics)
+      |> Map.put(:measurer, model.measurer)
       |> Map.put(:schema, Map.get(Value.by_role(context.schemas, context.bindings), layer.slot))
 
   # Each layer's target (spec/10 §2.7), chosen when the frame compiles: a drawing reuses
@@ -905,7 +905,7 @@ defmodule Macaw.Frame.Value.Draw do
     schema = context.schemas |> Value.by_role(context.bindings) |> Map.get(layer.slot)
     laid? = Enum.any?(steps, &(&1["op"] in @laid))
     # A step laid out here sizes its boxes by the Frame's measurer, as one run over a model does.
-    run = %{schema: schema, metrics: Map.get(compiled.context, :metrics)}
+    run = %{schema: schema, measurer: Map.get(compiled.context, :measurer)}
     {steps, if(laid?, do: Map.put(run, :frame, @nominal), else: run)}
   end
 

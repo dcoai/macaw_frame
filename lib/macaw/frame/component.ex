@@ -17,8 +17,10 @@ defmodule Macaw.Frame.Component do
 
   **The text measurer is the module's too**: `metrics:` names a module implementing
   `Macaw.Layers.Text.Metrics` (macaw_layers#59), which every text the Frame lays out is
-  measured with: its legends, its labels' fit, its margins and its diagrams' boxes.
-  Without it the Frame measures by `Macaw.Layers.Text.Estimate`, 0.6 em per grapheme.
+  measured with: its legends, its labels' fit, its margins and its diagrams' boxes. It is
+  resolved once, with the theme's font, when the Frame compiles (`Macaw.Layers.Text.measurer/1`,
+  macaw_layers#63), and every text measures on that resolved measurer. Without it the
+  Frame measures by `Macaw.Layers.Text.Estimate`, 0.6 em per grapheme, resolved the same way.
 
   The module defined is a `:contained` component of kind `:content` (`use
   Macaw.Component`), and its callbacks are the Frame's: `parameters/0` (§2.1),

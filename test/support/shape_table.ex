@@ -197,6 +197,8 @@ defmodule Macaw.Frame.Test.ShapeTable do
       [
         {Text, :width, [{"a", {:string, []}}, num.(11, [1])]},
         {Text, :width, [{"a", {:string, []}}, num.(11, [1]), {[], {:list, [2]}}]},
+        {Text, :measurer, [{[], {:list, []}}]},
+        {Text, :estimate?, [{Text.estimate(), :any}]},
         {Text, :capacity, [num.(10, []), num.(11, [1])]},
         {Polygon, :contains?, [polygon, {{0, 0}, {:point, [1]}}]}
       ] ++

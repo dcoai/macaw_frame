@@ -20,6 +20,7 @@ defmodule Macaw.Frame.Clip do
   alias Macaw.Draw.IR.{Element, Path, Transform}
   alias Macaw.Frame.Coordinates.Model
   alias Macaw.Frame.Geometry
+  alias Macaw.Layers.Text.Measurer
 
   @slack 1
 
@@ -70,18 +71,24 @@ defmodule Macaw.Frame.Clip do
   @doc """
   An element with what cannot reach `rect` left out (§3.5): runs of path points beyond
   one edge cut to their ends, shapes wholly outside dropped, what cannot be bounded kept.
-  A text is bounded by `measure`, the Frame's measuring options (`Macaw.Frame.Text.measure/2`,
-  the estimate without them).
+  A text is bounded by `measure`, the Frame's resolved measurer
+  (`Macaw.Frame.Text.measure/2`, the estimate without one), or measuring options
+  (`Macaw.Draw.Text.measurer/1`) resolved once here, their faults answered.
   """
-  @spec cull(term(), term(), keyword()) :: Element.t() | {:error, list()}
-  def cull(element, rect, measure \\ [])
+  @spec cull(term(), term(), Measurer.t() | keyword()) :: Element.t() | {:error, list()}
+  def cull(element, rect, measure \\ Macaw.Draw.Text.estimate())
 
-  def cull(%Element{} = element, {x, y, w, h}, measure)
-      when is_number(x) and is_number(y) and is_number(w) and is_number(h) and is_list(measure) do
+  def cull(%Element{} = element, {x, y, w, h}, %Measurer{} = measure)
+      when is_number(x) and is_number(y) and is_number(w) and is_number(h) do
     case visit(element, {x, y, x + w, y + h}, {0, 0}, %{}, measure) do
       nil -> %{element | children: [], path: nil, type: :group}
       kept -> kept
     end
+  end
+
+  def cull(%Element{} = element, {x, y, w, h} = rect, opts)
+      when is_number(x) and is_number(y) and is_number(w) and is_number(h) and is_list(opts) do
+    with {:ok, measure} <- Macaw.Draw.Text.measurer(opts), do: cull(element, rect, measure)
   end
 
   def cull(element, rect, measure),

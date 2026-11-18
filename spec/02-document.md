@@ -22,7 +22,7 @@ Names in a design are strings, matched by spelling. The library's own vocabulari
 | `Macaw.Frame.Document.Tags` | the type's `$` tag table (`use Macaw.Layers.Tags`) | `Visualize.Chart.Type.Tags`, `Visualize.Chart.Codec.Tags` |
 | `Macaw.Frame.Document.Words` | `keys/0` and `atoms/0`, the closed vocabularies a reader looks words up in | `Visualize.Chart.Words` (lookups through `Macaw.Layers.Vocabulary`) |
 | `Macaw.Frame.Document.Limits` | the type's counts: ticks, iterations and the counts a step reads | `Visualize.Chart.Limits` (`counts/2`; `structure/2` is `Macaw.Layers.Limits`) |
-| `Macaw.Frame.Text` | a text's parts, holes and lines; widths through `Macaw.Draw.Text.width/2,3` and the Frame's measuring options, `measure/2` (07 §20) | `Visualize.Chart.Text` |
+| `Macaw.Frame.Text` | a text's parts, holes and lines; widths through `Macaw.Draw.Text.width/2,3` on the Frame's resolved measurer: `measurer/2` resolves it, `measure/2` reads it and `in_font/2` sets it in a style's font (07 §20) | `Visualize.Chart.Text` |
 | `Macaw.Frame.Style` | style resolution, merge, projection and binding | `Visualize.Chart.Style` |
 | `Macaw.Frame.Style.Parts`, `.Defaults`, `.Sizes`, `.Motion`, `.Generated`, `.Inherited`, `.Explain` | the parts and their shorthands, defaults by container, unit sizes, motion parts, generator results, inherited keys, and `explain/2` of an element | `Visualize.Chart.Style.Parts`, `.Defaults`, `.Sizes`, `.Motion`, `.Generated`, `.Inherited`, `.Explain` |
 | `Macaw.Frame.Fact` | a schema fact in a design | `Visualize.Chart.Fact` |

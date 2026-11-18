@@ -70,8 +70,11 @@ defmodule Macaw.Draw.Shape.CostTest do
   test "Text.width/2 over 1,000 labels counts within its pin" do
     labels = for i <- 1..1000, do: "label #{i} " <> String.duplicate("x", rem(i, 17))
     {count, _} = Work.gate(fn -> Enum.map(labels, &Macaw.Draw.Text.width(&1, 11)) end)
-    # Measured 2026-11-16 (macaw_frame#27): 24,910 reductions.
-    assert count <= 27_401, "#{count} over the pin 27,401 (measured 24,910)"
+    # Measured 2026-11-18 (macaw_frame#111): 29,910 reductions, 5 a label over the 24,910
+    # of 2026-11-16 (macaw_frame#27): a width on the resolved estimate costs
+    # macaw_layers#63's constant of 3 over the estimate's own, and unwrapping its
+    # {:ok, width} 2.
+    assert count <= 32_901, "#{count} over the pin 32,901 (measured 29,910)"
   end
 
   test "Polygon.hull/1 over 10,000 points counts within its pin" do
@@ -160,6 +163,7 @@ defmodule Macaw.Draw.Shape.CostTest do
 
     seam = [
       :erlang,
+      Enum,
       Keyword,
       Macaw.Draw.Scale.Check,
       Macaw.Layers.Text,
@@ -167,6 +171,9 @@ defmodule Macaw.Draw.Shape.CostTest do
     ]
 
     assert Enum.all?(imports, fn {m, _f, _a} -> m in seam end)
+    # One measuring path (macaw_frame#111): the estimate is measured on a resolved
+    # measurer like any other, never called directly; only its em is read.
+    assert for({Macaw.Layers.Text.Estimate, f, a} <- imports, do: {f, a}) == [em: 0]
 
     {short, _} = Work.gate(fn -> Macaw.Draw.Text.width(String.duplicate("x", 100), 11) end)
     {long, _} = Work.gate(fn -> Macaw.Draw.Text.width(String.duplicate("x", 1000), 11) end)

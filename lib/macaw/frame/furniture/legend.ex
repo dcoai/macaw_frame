@@ -208,16 +208,13 @@ defmodule Macaw.Frame.Furniture.Legend do
   defp title(title) when is_binary(title) and title != "", do: title
   defp title(_title), do: nil
 
-  # The Frame's measurer (the model's, macaw_layers#59) and the font the legend is set in:
-  # its style's family, else the theme's.
-  defp measure(model, theme, style) do
-    measure = Macaw.Frame.Text.measure(model, theme)
-
-    case Map.get(style, :font_family) do
-      family when is_binary(family) -> Keyword.put(measure, :font, family)
-      _theme_s -> measure
-    end
-  end
+  # The Frame's resolved measurer (the model's, macaw_layers#63) in the font the legend is
+  # set in: its style's family, else the theme's.
+  defp measure(model, theme, style),
+    do:
+      model
+      |> Macaw.Frame.Text.measure(theme)
+      |> Macaw.Frame.Text.in_font(Map.get(style, :font_family))
 
   defp font_size(style, theme) do
     case Map.get(style, :font_size) do

@@ -11,7 +11,7 @@ defmodule Macaw.Frame.Document.Compile do
 
   alias Macaw.Data.Parameter
   alias Macaw.Draw.Render.Motion
-  alias Macaw.Frame.{Compiled, Coordinates, Style, Writes}
+  alias Macaw.Frame.{Compiled, Coordinates, Style, Text, Writes}
   alias Macaw.Frame.Document
   alias Macaw.Frame.Document.{Apply, Choice, Facts, Migration, Schema}
   alias Macaw.Frame.Document.Validator.Generators
@@ -37,6 +37,10 @@ defmodule Macaw.Frame.Document.Compile do
          {:ok, read} <- facts(resolved, context.schemas),
          {:ok, checked} <- validate(read, registry, Keyword.merge(opts, generators)),
          {:ok, theme} <- theme(checked, context, Keyword.get(opts, :themes, %{})) do
+      # The Frame's measurer, resolved once in the theme's font (spec/07 §20): every text
+      # the Frame lays out measures on it.
+      context = %{context | measurer: Text.in_font(context.measurer, theme.font_family)}
+
       compiled = %Compiled{
         design: checked,
         template: flat,
@@ -99,7 +103,12 @@ defmodule Macaw.Frame.Document.Compile do
     theme = Map.get(context, :theme)
     size = Map.get(context, :size, @default_size)
     schemas = Map.get(context, :schemas, %{})
-    metrics = Map.get(context, :metrics)
+
+    {measurer, measurer_faults} =
+      case Text.measurer(Map.get(context, :metrics), theme) do
+        {:ok, measurer} -> {measurer, []}
+        {:error, faults} -> {nil, for({path, reason} <- faults, do: {[:context | path], reason})}
+      end
 
     faults =
       if(theme == nil or is_struct(theme, Theme),
@@ -108,7 +117,7 @@ defmodule Macaw.Frame.Document.Compile do
       ) ++
         if(size?(size), do: [], else: [{[:context, :size], {:type, :size}}]) ++
         if(schemas?(schemas), do: [], else: [{[:context, :schemas], {:type, :schemas}}]) ++
-        if(metrics?(metrics), do: [], else: [{[:context, :metrics], {:type, :metrics}}])
+        measurer_faults
 
     if faults == [] do
       {:ok,
@@ -119,7 +128,7 @@ defmodule Macaw.Frame.Document.Compile do
          sync: Map.get(context, :sync),
          units: Map.get(context, :units),
          zone: Map.get(context, :zone),
-         metrics: metrics,
+         measurer: measurer,
          standalone: Map.get(context, :standalone, false) == true
        }}
     else
@@ -128,16 +137,6 @@ defmodule Macaw.Frame.Document.Compile do
   end
 
   defp context(_context), do: {:error, [{[:context], {:type, :context}}]}
-
-  # The text measurer (`Macaw.Layers.Text.Metrics`, macaw_layers#59): `nil` is the estimate.
-  defp metrics?(nil), do: true
-
-  defp metrics?(module) when is_atom(module),
-    do:
-      Code.ensure_loaded?(module) and function_exported?(module, :width, 3) and
-        function_exported?(module, :lines, 4)
-
-  defp metrics?(_module), do: false
 
   defp size?({w, h}), do: is_number(w) and is_number(h) and w > 0 and h > 0
   defp size?(_size), do: false
@@ -624,7 +623,7 @@ defmodule Macaw.Frame.Document.Compile do
       sync: Map.get(compiled.context, :sync),
       units: Map.get(compiled.context, :units),
       zone: Map.get(compiled.context, :zone),
-      metrics: Map.get(compiled.context, :metrics),
+      measurer: Map.get(compiled.context, :measurer),
       styles: Map.get(compiled.design, :styles) || %{},
       # The models a facet resolves its inner model in: the Frame module's, as validated,
       # never a registry built again per realization.

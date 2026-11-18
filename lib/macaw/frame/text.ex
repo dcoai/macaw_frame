@@ -25,6 +25,7 @@ defmodule Macaw.Frame.Text do
 
   alias Macaw.Frame.Fact
   alias Macaw.Layers.{Var, Vocabulary}
+  alias Macaw.Layers.Text.Measurer
 
   @fact_keys Vocabulary.table(Fact.keys())
   @word ~r/\A[a-zA-Z_][a-zA-Z0-9_]*\z/
@@ -130,32 +131,74 @@ defmodule Macaw.Frame.Text do
   defdelegate width(text, size), to: Macaw.Draw.Text
 
   @doc """
-  The width of a text at a font size by the measurer `opts` name: `Macaw.Draw.Text.width/3`,
-  `metrics:` the Frame's measurer (macaw_layers' `Macaw.Layers.Text.Metrics`, the estimate
-  by default) and `font:` the family measured; `measure/2` builds them.
+  The width of a text at a font size on the Frame's resolved measurer, in its font:
+  `Macaw.Draw.Text.width/3`, the measurer `measure/2` answers (macaw_layers'
+  `Macaw.Layers.Text.Measurer`, the estimate by default).
 
       iex> Macaw.Frame.Text.width("Wednesday", 11, Macaw.Frame.Text.measure(nil, nil))
       59.4
   """
-  @spec width(term(), term(), keyword()) :: number() | {:error, [Macaw.Layers.Fault.t(), ...]}
-  defdelegate width(text, size, opts), to: Macaw.Draw.Text
+  @spec width(term(), term(), term()) :: number() | {:error, [Macaw.Layers.Fault.t(), ...]}
+  defdelegate width(text, size, measurer), to: Macaw.Draw.Text
 
   @doc """
-  The measuring options of a text laid out over `source`: its measurer (a realized
-  `Macaw.Frame.Coordinates.Model`'s `metrics`, a context map's or keyword's `:metrics`, or
-  the module itself; `nil` the estimate) and, from `theme`, the font family it is set in.
+  The Frame's measurer, resolved once when the Frame compiles (spec/07 §20): `metrics`
+  (a module implementing `Macaw.Layers.Text.Metrics`, `nil` the estimate) judged with the
+  font `theme` sets texts in (its `font_family`, `"sans-serif"` without a theme), by
+  `Macaw.Layers.Text.measurer/1`. `{:ok, measurer}` or its faults, `{:type, :metrics}` at
+  `[:metrics]` for a module that is no measurer.
 
-      iex> Macaw.Frame.Text.measure(nil, Macaw.Layers.Theme.default())
-      [metrics: nil, font: "sans-serif"]
+      iex> {:ok, measurer} = Macaw.Frame.Text.measurer(nil, Macaw.Layers.Theme.default())
+      iex> Macaw.Frame.Text.width("Wednesday", 11, measurer)
+      59.4
+      iex> Macaw.Frame.Text.measurer(:nope, nil)
+      {:error, [{[:metrics], {:type, :metrics}}]}
   """
-  @spec measure(term(), term()) :: [metrics: module() | nil, font: String.t() | nil]
-  def measure(source, theme), do: [metrics: metrics(source), font: family(theme)]
+  @spec measurer(term(), term()) ::
+          {:ok, Measurer.t()} | {:error, [Macaw.Layers.Fault.t(), ...]}
+  def measurer(metrics, theme),
+    do: Macaw.Draw.Text.measurer(metrics: metrics, font: family(theme))
 
-  defp metrics(%Macaw.Frame.Coordinates.Model{metrics: metrics}), do: metrics
-  defp metrics(source) when is_map(source), do: metrics(Map.get(source, :metrics))
-  defp metrics(source) when is_list(source), do: metrics(Keyword.get(source, :metrics))
-  defp metrics(module) when is_atom(module), do: module
-  defp metrics(_source), do: nil
+  @doc """
+  The resolved measurer a text laid out over `source` measures on: a realized
+  `Macaw.Frame.Coordinates.Model`'s `measurer`, a context map's or keyword's `:measurer`,
+  or the measurer itself; without one (a model realized outside a Frame), the estimate in
+  the font `theme` sets texts in.
+
+      iex> Macaw.Frame.Text.measure(nil, Macaw.Layers.Theme.default()) == Macaw.Draw.Text.estimate()
+      true
+  """
+  @spec measure(term(), term()) :: Measurer.t()
+  def measure(%Measurer{} = measurer, _theme), do: measurer
+
+  def measure(%Macaw.Frame.Coordinates.Model{measurer: measurer}, theme),
+    do: measure(measurer, theme)
+
+  def measure(source, theme) when is_map(source), do: measure(Map.get(source, :measurer), theme)
+
+  def measure(source, theme) when is_list(source),
+    do: measure(Keyword.get(source, :measurer), theme)
+
+  def measure(_source, theme), do: in_font(Macaw.Draw.Text.estimate(), family(theme))
+
+  @doc """
+  A resolved measurer set in `family` instead, the font a text's style names: the same
+  measurer when `family` is its font or no string, else its measurer resolved again in
+  `family`, once per laid-out element, never per text.
+
+      iex> Macaw.Frame.Text.in_font(Macaw.Draw.Text.estimate(), "serif").font
+      "serif"
+  """
+  @spec in_font(Measurer.t(), term()) :: Measurer.t()
+  def in_font(%Measurer{font: font} = measurer, family)
+      when is_binary(family) and family != font do
+    case Macaw.Draw.Text.measurer(metrics: measurer.metrics, font: family) do
+      {:ok, measurer} -> measurer
+      {:error, _faults} -> measurer
+    end
+  end
+
+  def in_font(measurer, _family), do: measurer
 
   defp family(%Macaw.Layers.Theme{font_family: family}) when is_binary(family), do: family
   defp family(_theme), do: nil

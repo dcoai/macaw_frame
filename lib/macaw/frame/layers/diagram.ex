@@ -42,16 +42,13 @@ defmodule Macaw.Frame.Layers.Diagram do
   end
 
   @doc false
-  # The measuring options of a diagram layer's text: the Frame's measurer, the model's
-  # (macaw_layers#59), and the font family of its style, else of its theme.
-  @spec measure(map()) :: keyword()
+  # The resolved measurer of a diagram layer's text: the Frame's, the model's
+  # (macaw_layers#63), in the font family of its style, else of its theme.
+  @spec measure(map()) :: Macaw.Layers.Text.Measurer.t()
   def measure(%{model: model, theme: theme} = ctx) do
-    measure = Macaw.Frame.Text.measure(model, theme)
-
-    case ctx |> Map.get(:static, %{}) |> Map.get(:font_family) do
-      family when is_binary(family) -> Keyword.put(measure, :font, family)
-      _theme_s -> measure
-    end
+    model
+    |> Macaw.Frame.Text.measure(theme)
+    |> Macaw.Frame.Text.in_font(ctx |> Map.get(:static, %{}) |> Map.get(:font_family))
   end
 
   @doc false
@@ -197,7 +194,9 @@ defmodule Macaw.Frame.Layers.Diagram do
   # A label's lines fitted to `width` by the Frame's measurer (`measure/1`, the estimate by
   # default): each line wrapped at its words, at most `max_lines`, the last of a cut cut
   # short with an ellipsis.
-  @spec fit(term(), number(), number(), pos_integer(), keyword()) :: [String.t()]
+  @spec fit(term(), number(), number(), pos_integer(), Macaw.Layers.Text.Measurer.t()) :: [
+          String.t()
+        ]
   def fit(label, width, font_size, max_lines, measure) do
     lines =
       label
