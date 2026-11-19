@@ -474,6 +474,71 @@ each diagram fragment declares its layout, slots and text form; a text form pars
 
 The second cut's shared Legend is a **component**, not a catalog fragment ([01-components.md](01-components.md)). It reads the color mapping from the schema of the field the charts color by, its declared values, names and colors (01 §7), so several catalog charts on one surface can drop their own legends (`legend: "none"`) and share one. A fragment needs nothing to take part: the mapping is the field's, and only which entries are hidden is the page's state.
 
+### 7.5 `diagrams.page_flow`: a page's data flow {#catalogs-page-flow}
+
+`Macaw.Frame.Diagrams.PageFlow`, `diagrams.page_flow`, draws how data flows through a Macaw page, from its sources through the state its controls change to the cells that show it, so a host can show a visitor the page's own declaration at work, on a page with no JavaScript (macaw#446, macaw#451). It is a **layered flowchart**: a layout frame of an `edge` and a `node` layer over one `layered` step (`diagram: page_flow`, named `"data flow diagram"`), rendered as SVG on the server.
+
+**Its data is macaw's `Macaw.Page.Graph.describe/1`** ([macaw 06 §1.4](https://github.com/dcoai/macaw/blob/main/spec/06-pages.md#pages-page-describe)), plain data, so neither library depends on the other. That shape, exactly, is `%{nodes, edges}`:
+- **`nodes`,** each `%{id, kind, label, surface, rank}`: `kind` one of `:source` (a host source), `:derived` (a derived source), `:state` (a state the controls change), `:export` and `:cell` (a cell that shows what it reads); `id` its kind and name, unique (`"source:services"`, `"state:health.filter"`, `"cell:health.load"`); `label` its name, `"<surface>.<name>"` for a surface's own; `surface` its surface's name or `nil`; `rank` its rank in the page's graph. In rank order.
+- **`edges`,** each `%{source, target, kind, label}`, one per binding: its ends' ids, the binding's kind (`:export`, `:mirror`, `:input`, `:slot`, `:request`, `:param`, `:window`, `:selection`) and a label naming it (`"slot rows"`, `"request rows.service"`, `"mirror"`).
+
+**Its slots read part of it:** `nodes` (`id`, the identity, `kind`, `label`) and `edges` (`source`, `target`, `label` opt). A node's `surface` and `rank` and an edge's `kind` are read by nothing: the layout ranks the nodes itself, and an edge's label already names its kind. **`PageFlow.rows/1`** turns the shape into those slots' rows, keys and kinds read by atom or by spelling and each kind written by its spelling: `{:ok, %{"nodes" => rows, "edges" => rows}}`, or every fault at once by path, a shape that is no such map `{[], {:type, :described}}`, an entry that is no map `{[:nodes, i], {:type, :map}}`, an id, label or end that is no text `{:type, :text}` there, an unknown kind `{[:nodes, i, :kind], {:kind, spelling}}`, an id given twice `{:duplicate, id}` and an end naming no node `{[:edges, i, side], {:unknown_node, id}}`. A host binds each slot to a source of those rows.
+
+**Each kind is told apart by its shape and its word, never by color alone:**
+
+| Kind | Shape |
+|---|---|
+| `source` | `cylinder` |
+| `derived` | `hexagon` |
+| `state` | `stadium` |
+| `export` | `parallelogram` |
+| `cell` | `rect` |
+
+The `layered` step reads the `kind` column as each node's shape through its **`shapes`** option, `[spelling, shape]` pairs, a spelling no pair names read as a shape itself: every node is sized by its kind's shape in both layers, so the routes meet the boxes, and the nodes output gains `shape`, the shape each was sized by, which the node layer draws. Pairs, not a map, because a document's map key may not be spelled like one of its keys (`cell`). Pairs that are not two names each are `{"shapes", {:type, :shapes}}`. Each node's kind is written beside it, an inline label of `kind` at its box's left edge (the node's `x0` anchor, [04 §1.8.1](04-layer-kinds.md#layers-label-anchors)), and the fragment's `description` says the shapes in words: "Sources are drawn as cylinders, derived sources as hexagons, states as stadiums, exports as parallelograms and cells as rectangles, each named by its kind on its left."
+
+**Its parameters:** §3's `title` (`"Page data flow"`), `description` (the shapes' sentence), `show_title` and `margin` (`%{top: 8, right: 8, bottom: 8, left: 64}`, room for the leftmost kind words), and `direction` (`"TB"`, `"LR"`, `"BT"`, `"RL"`; `"TB"`, sources at the top and cells at the bottom). The step's `node_sep` is `64`, room for a kind word between two boxes of a rank. **Its summary walks the flow** as §7.3 walks a layered graph, source by source: its entries, the sources and the states nothing writes, then where each node's bindings lead, each with its label.
+
+**Its text form, `pageFlow`** (`Macaw.Frame.TextForms.PageFlow`), is the flow walked as a nested list, source by source: the accessible alternative to the drawing, and how a flow is authored by hand. Like every diagram's, the fragment is the form's design (§7.3), so a use site's `"text"` fills the same slots macaw's rows do, and the picture is one.
+
+```
+pageFlow TB
+  source services
+    input 1 -> derived busy
+      slot rows -> cell notes.busy
+    slot rows -> cell health.load
+    slot rows -> cell notes.latency
+  state health.filter
+    export -> export health.service
+      input 0 -> derived busy
+      mirror -> state notes.service
+        request rows.service -> cell notes.latency
+```
+
+- **The header** is `pageFlow` and its direction (`TB`, `TD`, `BT`, `LR`, `RL`; `TB` by default), the parameter `direction` (`text_bind/1`).
+- **A line** names a node by its kind and its name, its id `<kind>:<name>`. An outermost line is an **entry**; a line indented under another is a node the other feeds, the binding's label before an arrow (`slot rows -> cell health.load`, or `-> cell x` for a binding of no label). A node named again is the same node, and it is expanded where it is first written.
+- **The walk, `print/1` and `PageFlow.text/2`:** each entry, a node no binding feeds, in the graph's node order (then any node no walk reaches); under a node, the first time it is written, each binding it feeds in the graph's edge order, one level deeper. So a source leads to the state, export or derived source it feeds and on to the cells that show it, each node and each edge written once, and a node fed twice named again under its second binding. `PageFlow.text/2` writes a described flow this way, `{:error, [{[], {:type, :text}}]}` for a name or label holding a line break or an arrow.
+- **Its faults,** every one at once at its line and column: `{:direction, word}`, `{:expected, :kind}`, `{:expected, :name}`, `{:unexpected, "->"}` (an arrow on an entry) and `{:expected, "->"}` (an indented line of none).
+
+```test:catalogs-page-flow-drawn
+over generated pages' flows, every node is drawn once by its id with its kind's shape and its kind's word, every edge once between its ends with its label, each edge from a lower rank to a higher one down the page and none reversed; shapes that are not pairs of names are a fault at the step
+```
+
+```test:catalogs-page-flow-rows
+a described flow becomes the slots' rows, keys and kinds read by atom or by spelling and each kind written by its spelling; a malformed flow is every fault at its path
+```
+
+```test:catalogs-page-flow-summary
+a page's flow renders socketless with no script, its image named and described by its kinds' shapes, its summary naming a data flow diagram and walking it from its sources with each binding's label; the flow written in its text form and placed as text draws it
+```
+
+```test:catalogs-page-flow-text
+over generated pages' flows, the text form names every node by its kind and name and writes every edge once under its source, the nodes nothing feeds as its entries; read back it is the same nodes and edges and prints the same text
+```
+
+```test:catalogs-page-flow-kit
+the component kit and its visual set pass over the page flow's fixture and the same design over another page's flow, accessibility among them
+```
+
 ## 8. Conformance of the catalog {#catalogs-conformance}
 
 Every catalog fragment, first cut and later:
@@ -501,6 +566,7 @@ every catalog fragment validates bound with each fixture, matches its SVG and ra
 - **A map is `maps.map` plus stacked `:layers` fragments.** Map layers prefix their styles and scales with their id, so two layers in one map don't share a color scale by accident.
 - **`maps.tiles` has no default URL.** The provider and its policy are the host's choice (visualize spec/14 §5.2).
 - **Diagrams' text forms fill static rows in the same slots a source could fill.** One fragment draws a diagram from text or from data.
+- **A page's data flow keeps a text form** (§7.5): the flow walked as a nested list is the accessible alternative to its drawing, so `diagrams.page_flow` is its form's design like every diagram, though its rows usually come from macaw's `describe/1`. Each kind's shape is the `layered` step's `shapes` pairs over the rows' own `kind`, so the fragment reads macaw's shape unchanged, and a kind's word is drawn beside its box, so no kind is told by color.
 - **A diagram fragment carries its text form by module, and a use site carries the text.** The fragment is the form's design with its parameters, so the picture from a text and from sources holding the same rows is one picture; the use site's `"text"` is the authored document, and the form's print writes it back canonically.
 - **Fragment style names carry the fragment's id as a prefix,** so stacking two fragments never merges their styles.
 - **A ridge's baseline is a band of the series down the plot, placed by the `ridge` spatial step** (macaw_frame#96). The density stays macaw_data's; the step writes each row's baseline pixel and its top, the baseline less the density scaled so the greatest density spans `1 + overlap` bands. The ridges are named by a `text` at each baseline, so the frame declares no `y` scale and the area reads pixels.

@@ -44,6 +44,13 @@ defmodule Macaw.Frame.CatalogDiagramsTest do
          "Plan: Design 2026-01-05 to 2026-01-09 and Review 2026-01-09 to 2026-01-11;",
          "Build: Build 2026-01-11 to 2026-01-20, Test 2026-01-20 to 2026-01-23 and Ship 2026-01-23."
        ]},
+    "diagrams.page_flow" =>
+      {"layered",
+       [
+         "Data flow diagram, 8 nodes.",
+         "Entries: services and health.filter.",
+         "health.service leads to busy (input 0) and notes.service (mirror)"
+       ]},
     "diagrams.timeline" =>
       {"gantt",
        [
@@ -86,7 +93,8 @@ defmodule Macaw.Frame.CatalogDiagramsTest do
 
   defp catalogs_second_diagrams_rule do
     assert Enum.map(diagrams(), & &1.id()) == ~w(diagrams.flowchart diagrams.sequence
-             diagrams.state diagrams.class diagrams.er diagrams.gantt diagrams.timeline)
+             diagrams.state diagrams.class diagrams.er diagrams.gantt diagrams.timeline
+             diagrams.page_flow)
 
     for module <- diagrams() do
       id = module.id()

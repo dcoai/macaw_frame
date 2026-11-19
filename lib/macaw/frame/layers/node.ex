@@ -22,7 +22,8 @@ defmodule Macaw.Frame.Layers.Node do
   compartmented: a rule under its first line, the rest set from the box's left edge (a
   class's members, an entity's attributes). An actor's label sits below its figure. A
   spelling the vocabulary lacks draws the option's shape; nothing is made an atom. Not
-  bent. Anchor: the center. Budget: `w`. Summary: "diagram", counting the nodes.
+  bent. Anchor: the center, and its box the bounds the edge anchors (`x0`, `x1`, `y0`, `y1`)
+  place a label by. Budget: `w`. Summary: "diagram", counting the nodes.
 
   The node's identity is the diagram's: a layer over the `nodes` slot keeps its declared
   identity through the layout step, so a pick on a node writes `selection` with its id.
@@ -116,7 +117,7 @@ defmodule Macaw.Frame.Layers.Node do
           row: i,
           series: s,
           anchor: {x, y},
-          bounds: {x - w / 2, y - h / 2, x + w / 2, y + h / 2}
+          bounds: {x - w / 2, y - h / 2, w, h}
         }
       end
 

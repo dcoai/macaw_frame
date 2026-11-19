@@ -78,6 +78,17 @@ defmodule Macaw.Frame.TextFormsTest do
            Build :crit, b1, after a2, 2026-01-20
            Ship :milestone, m1, after b1, 0d
        """, ~w(grid lane edge node)},
+    TextForms.PageFlow =>
+      {"""
+       pageFlow LR
+         source services
+           slot rows -> cell health.load
+           input 1 -> derived busy
+             -> cell notes.busy
+         state health.filter
+           export -> export health.service
+             input 0 -> derived busy
+       """, ~w(edge node)},
     TextForms.Timeline =>
       {"""
        timeline

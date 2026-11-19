@@ -15,6 +15,7 @@ defmodule Macaw.Frame.TextForms do
   | `Sequence` | `sequenceDiagram` | `nodes` (participants), `messages` | `sequence` |
   | `Gantt` | `gantt` | `tasks` | `gantt` |
   | `Timeline` | `timeline` | `events` | `gantt` (each event a milestone) |
+  | `PageFlow` | `pageFlow` | `nodes`, `edges` | `layered` (spec/13 §7.5) |
 
   Each answers every fault of a text at once, a syntax fault as
   `{[:text, line, column], {:parse, reason}}` (columns in grapheme clusters, from 1), and
@@ -23,12 +24,12 @@ defmodule Macaw.Frame.TextForms do
 
       iex> {:ok, registry} = Macaw.Frame.TextForms.registry()
       iex> Map.keys(registry) |> Enum.sort()
-      ["classDiagram", "erDiagram", "flowchart", "gantt", "sequenceDiagram", "stateDiagram", "timeline"]
+      ["classDiagram", "erDiagram", "flowchart", "gantt", "pageFlow", "sequenceDiagram", "stateDiagram", "timeline"]
   """
 
   alias Macaw.Frame.TextForm
 
-  @doc "Every diagram text form, in spec/13 §7.3's order."
+  @doc "Every diagram text form, in spec/13 §7.3's order, then §7.5's page flow."
   @spec all() :: [module()]
   def all do
     [
@@ -38,7 +39,8 @@ defmodule Macaw.Frame.TextForms do
       __MODULE__.Class,
       __MODULE__.Er,
       __MODULE__.Gantt,
-      __MODULE__.Timeline
+      __MODULE__.Timeline,
+      __MODULE__.PageFlow
     ]
   end
 

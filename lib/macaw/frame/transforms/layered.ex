@@ -16,8 +16,13 @@ defmodule Macaw.Frame.Transforms.Layered do
   for a `diamond`; each edge label's box likewise. `direction` (`tb`, `bt`, `lr`, `rl`),
   `routing` (`spline`, `polyline`, `orthogonal`), `rank_sep` (`50`) and `node_sep` (`20`)
   reach the layout; the drawing is centered in the plot where it fits. `diagram`
-  (`flowchart`, `state`, `class`, `er`) names the diagram in a summary (`phrase/1`) and
-  changes nothing drawn.
+  (`flowchart`, `state`, `class`, `er`, `page_flow`) names the diagram in a summary
+  (`phrase/1`) and changes nothing drawn. `shapes`, `[spelling, shape]` pairs (or a map of
+  them), reads the `shape` column as a kind each node is drawn by (spec/13 §7.5),
+  `[["source", "cylinder"]]`: each node is sized by its kind's shape, a spelling no pair
+  names as it is, and the nodes output gains `shape`, the shape each was sized by. A
+  document writes the pairs, since a map's keys could be spelled like a document's keys.
+  `shapes` that are no such pairs are `{"shapes", {:type, :shapes}}`.
 
   `output: "nodes"` answers one row per node: the nodes table's columns (or `id`,
   `label`, `shape`, `group` without one) with `x`, `y` (the center), `width`, `height`,
@@ -52,12 +57,14 @@ defmodule Macaw.Frame.Transforms.Layered do
     flowchart: "flowchart",
     state: "state diagram",
     class: "class diagram",
-    er: "ER diagram"
+    er: "ER diagram",
+    page_flow: "data flow diagram"
   }
 
   @doc """
   What the frame is called by this step's node (spec/13 §7.3): the diagram its `diagram`
-  option names, a `"flowchart"`, `"state diagram"`, `"class diagram"` or `"ER diagram"`.
+  option names, a `"flowchart"`, `"state diagram"`, `"class diagram"`, `"ER diagram"` or
+  `"data flow diagram"`.
   """
   @spec phrase(map()) :: String.t()
   def phrase(%{"diagram" => diagram}) when is_map_key(@diagrams, diagram),
@@ -103,6 +110,12 @@ defmodule Macaw.Frame.Transforms.Layered do
       {"label",
        %Option{type: :name, default: "label", doc: "the nodes' and edges' label column"}},
       {"shape", %Option{type: :name, default: "shape", doc: "the nodes' shape column"}},
+      {"shapes",
+       %Option{
+         type: :term,
+         default: nil,
+         doc: "[spelling, shape] pairs: the shape each spelling of the shape column is drawn by"
+       }},
       {"nodes",
        %Option{type: :name, default: nil, doc: "the slot of the nodes, the input the edges"}},
       {"edges",
@@ -151,8 +164,11 @@ defmodule Macaw.Frame.Transforms.Layered do
         do: [{"id", :term}, {"label", :term}, {"shape", :term}, {"group", :term}],
         else: columns
 
-    Diagrams.columns(base, numbers(@node_added) ++ lane)
+    Diagrams.columns(base, numbers(@node_added) ++ lane ++ mapped_shape(node))
   end
+
+  defp mapped_shape(%{"shapes" => shapes}) when shapes != nil, do: [{"shape", :category}]
+  defp mapped_shape(_node), do: []
 
   defp numbers(names), do: Enum.map(names, &{&1, :number})
 
@@ -168,7 +184,7 @@ defmodule Macaw.Frame.Transforms.Layered do
          {:ok, layered} <- layout(node),
          {:ok, result} <- generate(layered, graph) do
       offset = Diagrams.centered(size, result.width, result.height)
-      answer(node, graph, result.nodes, result.edges, offset, columns)
+      answer(node, graph, result.nodes, result.edges, offset, columns, drawn(node, graph, result))
     end
   end
 
@@ -185,28 +201,60 @@ defmodule Macaw.Frame.Transforms.Layered do
       pad = node["padding"]
       measure = Diagrams.measure(context)
       labels = node_values(nodes, node["label"], graph.ids)
-      shapes = node_values(nodes, node["shape"], List.duplicate(nil, length(graph.ids)))
+      spelled = node_values(nodes, node["shape"], List.duplicate(nil, length(graph.ids)))
 
-      sizes =
-        Enum.zip_with(labels, shapes, fn label, shape ->
-          Diagrams.box(label, Diagrams.name(shape), fs, pad, measure)
-        end)
+      with {:ok, shapes} <- shapes(Map.get(node, "shapes"), spelled) do
+        sizes =
+          Enum.zip_with(labels, shapes, fn label, shape ->
+            Diagrams.box(label, shape, fs, pad, measure)
+          end)
 
-      edge_labels =
-        edges
-        |> Transforms.values(node["label"])
-        |> Enum.map(&Diagrams.label_box(&1, fs, pad, measure))
+        edge_labels =
+          edges
+          |> Transforms.values(node["label"])
+          |> Enum.map(&Diagrams.label_box(&1, fs, pad, measure))
 
-      {:ok,
-       %{
-         nodes: nodes,
-         edges: edges,
-         graph: graph,
-         sizes: sizes,
-         labels: edge_labels
-       }}
+        {:ok,
+         %{
+           nodes: nodes,
+           edges: edges,
+           graph: graph,
+           sizes: sizes,
+           shapes: shapes,
+           labels: edge_labels
+         }}
+      end
     end
   end
+
+  # Each node's shape by name: its shape column's spelling, read through `shapes` when the
+  # step names its kinds' shapes.
+  defp shapes(nil, spelled), do: {:ok, Enum.map(spelled, &Diagrams.name/1)}
+
+  defp shapes(%{} = map, spelled) when not is_struct(map),
+    do: shapes(Enum.map(map, fn {k, v} -> [k, v] end), spelled)
+
+  defp shapes(pairs, spelled) when is_list(pairs) do
+    named = for [k, v] <- pairs, Diagrams.name(k) != nil and Diagrams.name(v) != nil, do: [k, v]
+
+    if length(named) == length(pairs) do
+      by = Map.new(named, fn [k, v] -> {Diagrams.name(k), Diagrams.name(v)} end)
+      {:ok, Enum.map(spelled, &Map.get(by, Diagrams.name(&1), Diagrams.name(&1)))}
+    else
+      {:error, {"shapes", {:type, :shapes}}}
+    end
+  end
+
+  defp shapes(_other, _spelled), do: {:error, {"shapes", {:type, :shapes}}}
+
+  # The nodes output's `shape` column when the step reads kinds through `shapes`: the shape
+  # each laid node was sized by.
+  defp drawn(%{"shapes" => given}, %{graph: graph, shapes: shapes}, result) when given != nil do
+    by_id = graph.ids |> Enum.zip(shapes) |> Map.new()
+    %{"shape" => Enum.map(result.nodes, &Map.get(by_id, &1.id))}
+  end
+
+  defp drawn(_node, _graph, _result), do: %{}
 
   defp tables(node, table, context) do
     case {Map.get(node, "edges"), Map.get(node, "nodes")} do

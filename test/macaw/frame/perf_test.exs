@@ -179,7 +179,9 @@ defmodule Macaw.Frame.PerfTest do
     "diagrams.class" => {6_532, 7_186},
     "diagrams.er" => {6_591, 7_251},
     "diagrams.gantt" => {3_607, 3_968},
-    "diagrams.timeline" => {1_700, 1_870}
+    "diagrams.timeline" => {1_700, 1_870},
+    # A page's data flow, counted on 2026-11-19 (macaw_frame#115) at 700 × 450.
+    "diagrams.page_flow" => {4_198, 4_618}
   }
 
   # perf-compile-cost

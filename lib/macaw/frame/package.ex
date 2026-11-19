@@ -109,7 +109,8 @@ defmodule Macaw.Frame.Package do
       Macaw.Frame.Diagrams.Class,
       Macaw.Frame.Diagrams.Er,
       Macaw.Frame.Diagrams.Gantt,
-      Macaw.Frame.Diagrams.Timeline
+      Macaw.Frame.Diagrams.Timeline,
+      Macaw.Frame.Diagrams.PageFlow
     ]
   end
 end
