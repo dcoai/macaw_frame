@@ -149,6 +149,14 @@ verify:parity:
 
 # A flake shows itself (ci/stress.exs, dco-tek/macaw/macaw#280): the weekly schedule whose
 # variable STRESS is true runs the suite repeatedly, each run with its own seed.
+# The stress script's self-test on every branch pipeline, on the stress job's image, so a
+# script that can't run there fails the MR, not the weekly schedule (dco-tek/macaw/macaw_data#420).
+stress-self-test:
+  extends: test
+  script:
+    - !reference [.resvg, script]
+    - elixir ci/stress.exs --self-test
+
 stress:
   extends: test
   rules:

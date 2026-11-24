@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **The weekly stress job runs on an image without `ps`, and every branch pipeline runs its self-test** (#117, #116, dco-tek/macaw/macaw_data#420). `ci/stress.exs`, re-vendored from the family reference, tells a run's pid from `/proc/PID`, else `ps`, else reports that it can't, never crashing; the `stress-self-test` job runs `elixir ci/stress.exs --self-test` on the stress job's image in every branch pipeline.
 - The package skeleton: the family's CI gates, the dependency, namespace, not-carried-over and pure-Elixir guards (macaw_frame#15).
 - The test infrastructure: reductions counted without collections (`Test.Work`), golden files, the totality helper and shared generators (macaw_frame#16).
 - The docs build with no warning, and CI runs them (macaw_frame#50).
