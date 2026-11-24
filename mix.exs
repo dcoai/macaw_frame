@@ -44,8 +44,8 @@ defmodule Macaw.Frame.MixProject do
       # git until macaw_layers releases the text measurement seam (`Macaw.Layers.Text`, its
       # `Text.Metrics` behaviour and estimate, macaw_layers#59) and `Color.interpolate/4`
       # (#60), and the resolved measurer (`Text.measurer/1`, #63); Hex ~> then. Pinned to
-      # its main by commit; CI fetches it with the job's token like macaw_data, and
-      # macaw_layers' job token allowlist must name this project.
+      # its main by commit; CI fetches it over HTTPS with the job's token (.gitlab-ci.yml's
+      # `insteadOf`), which macaw_layers' job token allowlist must name this project for.
       {
         :macaw_layers,
         # macaw_data and macaw_component ask for Hex macaw_layers ~> 0.5.0, which a git
@@ -54,26 +54,17 @@ defmodule Macaw.Frame.MixProject do
         ref: "93a732ef558d4d197733dfee53fb7a0ee5b4b8e9",
         override: true
       },
-      # git until macaw_data releases the packed-column API; Hex ~> then. The packed reads
-      # (`Table.packed/2`, `window/4`, `fold_column/4`, `extent/2`, `count_valid/2`,
-      # macaw_data spec/01 §1.1.6, macaw_data#317) are on its main, pinned here by commit.
-      # CI fetches it over HTTPS with the job's token (.gitlab-ci.yml's `insteadOf`), which
-      # macaw_data's job token allowlist must name this project for.
-      {
-        :macaw_data,
-        # macaw_component asks for Hex macaw_data ~> 0.18.0, which a git dependency cannot
-        # satisfy; main is 0.18.0 and the packed API, so this one serves both.
-        git: "git@gitlab.conet.yarina.org:dco-tek/macaw/macaw_data.git",
-        ref: "f5509f3a937daf03c544c179c759a60f0e40397d",
-        override: true
-      },
+      # The packed-column reads (`Table.packed/2`, `window/4`, `fold_column/4`, `extent/2`,
+      # `count_valid/2`, macaw_data spec/01 §1.1.6, macaw_data#317) Macaw.Draw draws from.
+      {:macaw_data, "~> 0.19.0"},
       # git until macaw_component releases the `segments/1` callback (macaw_component#71,
       # spec/02 §7.6) and the order-independent binding check (#73); Hex ~> then. Pinned to
-      # its main by commit; CI fetches it with the job's token like macaw_data, and
-      # macaw_component's job token allowlist names this project.
+      # its main by commit, at macaw_component#98's merge, which asks for macaw_data
+      # ~> 0.19.0 as this project does, so neither needs an override. CI fetches it like
+      # macaw_layers, and macaw_component's job token allowlist names this project.
       {:macaw_component,
        git: "git@gitlab.conet.yarina.org:dco-tek/macaw/macaw_component.git",
-       ref: "1890c990a1d79970fd9cf5eb2b2296a82a4e2227"},
+       ref: "f4956989205781b48bc2b311eba73c97d8dcbba0"},
       {:stream_data, "~> 1.1", only: :test},
       # The component kit reads renders as HTML with it (macaw_component spec/04 §1).
       {:lazy_html, "~> 0.1", only: :test},

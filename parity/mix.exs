@@ -35,14 +35,10 @@ defmodule Macaw.Frame.Parity.MixProject do
       {:macaw_frame, path: "..", only: :test},
       {:visualize,
        git: "git@gitlab.conet.yarina.org:dco-tek/visualize.git", ref: @visualize, only: :test},
-      # visualize asks for macaw_data ~> 0.16.0 and macaw_frame for its main by git (the
-      # packed-column API, ../mix.exs): one copy is loaded, macaw_frame's at the same commit,
-      # and visualize is compiled against it. Hex ~> once macaw_data releases it.
-      {:macaw_data,
-       git: "git@gitlab.conet.yarina.org:dco-tek/macaw/macaw_data.git",
-       ref: "f5509f3a937daf03c544c179c759a60f0e40397d",
-       override: true,
-       only: :test},
+      # visualize asks for macaw_data ~> 0.16.0 and macaw_frame for the release with the
+      # packed-column API (../mix.exs): one copy is loaded, macaw_frame's, and visualize is
+      # compiled against it.
+      {:macaw_data, "~> 0.19.0", override: true, only: :test},
       # visualize asks for Hex macaw_layers and macaw_frame for its main by git (the text
       # measurement seam, Color.interpolate/4 and the resolved measurer, ../mix.exs,
       # macaw_layers#59, #60 and #63): one copy is loaded, macaw_frame's at the same
