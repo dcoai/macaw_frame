@@ -61,12 +61,19 @@ spelling:
     - elixir ci/spelling.exs
 
 # No locked package has a security advisory or is retired, outside the reasoned
-# allowlist (ci/advisories.exs, the family's copy, dco-tek/macaw/macaw#214).
+# allowlist (ci/advisories.exs, the family's copy, dco-tek/macaw/macaw#214). Every lock in
+# the repository is audited, each in its own project's directory against that project's
+# allowlist: parity/ is a project of its own with its own lock, which went unaudited until
+# #120. ci/audit_coverage.exs fails when a tracked mix.lock has no line here. The subshell
+# keeps the job at the root.
 audit:
   extends: .elixir
   stage: check
   script:
+    - elixir ci/audit_coverage.exs --self-test
+    - elixir ci/audit_coverage.exs
     - elixir ci/advisories.exs
+    - (cd parity && elixir ../ci/advisories.exs)
 
 # The rules for tests and state (ci/rules.exs, dco-tek/macaw/macaw#280).
 rules:
