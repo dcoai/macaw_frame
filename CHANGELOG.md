@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **macaw_data `~> 0.20.0` from Hex** (#129, #123). 0.20.0 holds no color and reads units through `ucum`. macaw_frame and `parity/` take it from Hex where they were pinned by git at macaw_data#447's merge, and macaw_component moves to its main at #104's merge, which does the same.
 - **Upgrading: value colors come from the page, not the schema; a column of colors is `:term`** (#127, #123, dco-tek/macaw/macaw_data#446, spec/01 §7, spec/02 §2.4 and §7.3, spec/03, spec/11 §8.2).
   - **Why:** macaw_data holds no color now. Schema value entries carry no `color`, `Schema.value_colors/2` is gone, and `:color` is no data type.
   - **Declared colors:** `Macaw.Frame.Fact`'s `:colors`, the Legend and a Frame's ordinal color scale read a value's color from the render context's `colors`, the page's or design's (`Macaw.Component.Context`, macaw_component#101), else its `status` role, else its position. A Frame and its Legend still show a value in one color. `Fact.fetch/4` takes the mapping, and a Frame's compile context carries it, renamed to the roles its fields are bound to.

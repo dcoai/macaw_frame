@@ -56,23 +56,17 @@ defmodule Macaw.Frame.MixProject do
       },
       # The packed-column reads (`Table.packed/2`, `window/4`, `fold_column/4`, `extent/2`,
       # `count_valid/2`, macaw_data spec/01 §1.1.6, macaw_data#317) Macaw.Draw draws from.
-      # Pinned by commit to its main at macaw_data#447's merge, which holds no color (#123,
-      # #127), until the release carrying it (0.20.0); Hex ~> then. The override:
-      # macaw_component is pinned to the same commit. CI fetches it like macaw_layers, and
-      # macaw_data's job token allowlist names this project.
-      {:macaw_data,
-       git: "git@gitlab.conet.yarina.org:dco-tek/macaw/macaw_data.git",
-       ref: "7cc7d6aa3b959b40b44e0a071f3bb743c8ee2a85",
-       override: true},
+      # 0.20.0 holds no color (macaw_data#447, #123, #127).
+      {:macaw_data, "~> 0.20.0"},
       # git until macaw_component releases the render context's colors (`Context.colors`,
       # `Context.color/3`, macaw_component#101, #102) the Frame and the Legend read value
       # colors from, and the kit's fixtures carrying them (#103) (#123, #127); Hex ~> then.
-      # Pinned to its main by commit, at #103's merge, over macaw_data's main at #447's
-      # merge. CI fetches it like macaw_layers, and macaw_component's job token allowlist
-      # names this project.
+      # Pinned to its main by commit, at #104's merge, which takes Hex macaw_data ~> 0.20.0
+      # as this project does. CI fetches it like macaw_layers, and macaw_component's job
+      # token allowlist names this project.
       {:macaw_component,
        git: "git@gitlab.conet.yarina.org:dco-tek/macaw/macaw_component.git",
-       ref: "0b5724fddff5896a3834a84bfd9206b70392416b"},
+       ref: "c5b5695e5877d7503670eac3337a000994ad80eb"},
       {:stream_data, "~> 1.1", only: :test},
       # The component kit reads renders as HTML with it (macaw_component spec/04 §1).
       {:lazy_html, "~> 0.1", only: :test},
