@@ -261,12 +261,16 @@ A **variable declaration is a parameter declaration** ([macaw_data 01 §2.2](htt
 | `legal_for` | `{slot, field, fact}` | `:binding` | `nil` | `:override` |
 | `doc` | `:string` | `:content` | `nil` | `:override` |
 
-- A declaration is checked by `Macaw.Data.Parameter.check/1`, its faults under `[:vars, name]`. It has no `bindable` key: **every variable is bindable at its use site** ([01-components](01-components.md) §5.4), the Frame offering it as the parameter `"vars.<name>"`, bindable.
+- A declaration is checked by `Macaw.Data.Parameter.check/1`, its faults under `[:vars, name]`. **`:color` is the Frame's own type** (#123, #127): macaw_data holds no color, so a `:color` variable is a `:term` one to it, and its default, its `values` and a given value are judged here as color values (a literal, or a theme's color or a transform of one, never a string), `{:type, :color}` at their path; unlike a `:term` variable it binds to state, so a style's color follows a page's state. It has no `bindable` key: **every variable is bindable at its use site** ([01-components](01-components.md) §5.4), the Frame offering it as the parameter `"vars.<name>"`, bindable.
 - **A variable bound to a state source needs a default**, its value until the state has one: binding one without is `:bindable_without_default` at the binding's path.
 - `:term` is the type a variable without one declares, for designs that say nothing more (visualize's untyped variables); a new design types its variables. A `:term` variable is given literals only: a state source's type cannot be checked against it, so binding one to state is `{:not_bindable, "vars.<name>"}` at the binding's path.
 
 ```test:document-vars-rule
 a var declaration is checked by Parameter.check/1 under [:vars, name]; binding a var without a default to state is :bindable_without_default, and a :term var {:not_bindable, "vars.<name>"}
+```
+
+```test:document-vars-color
+a :color var takes a literal and a theme color and refuses a string at its default, its values and a given value, {:type, :color}; it binds to state; an unknown type lists :color among the types; no module of macaw_frame calls Schema.value_colors/2 or color?/1, and a :color column type is refused by the schema
 ```
 
 ### 2.5 Theme {#document-theme}
@@ -1073,9 +1077,9 @@ A source's schema describes its fields ([macaw_data 01](https://github.com/dcoai
 - **Reading a fact is a requirement.** A slot's contract is its `requires` together with every attribute a fact of it reads; `Macaw.Frame.Document.contract/1` answers it, `%{slot => %{field => [key, …]}}` in `keys/0` order, so a placement's binding can be checked against a source's schema before data flows.
 - **Resolved at compilation** against the schema in the context ([macaw_component 02 §2](https://github.com/dcoai/macaw_component/blob/main/spec/02-rendering.md)) for each bound slot, or a delivery's schema standalone: a missing schema is `{:no_schema, slot}`, a missing attribute `{:missing_attribute, slot, field, key}` at the requirement or the fact, a type the slot's `types` disagrees with `{:schema_type, field, declared, described}`. A derived fact is given only when not empty. `:values` is the bare values, never a value entry's map. Every fault of every slot is reported.
 - **A schema change recompiles** (§12.4): a fact is drawn into static regions, so a delivery naming another schema version than the one compiled against is a document change.
-- **Declared colors** fill an `:auto` ordinal `color` range over `fact(slot, field, :values)`, one entry per declared value, its declared color else `{:series, i}` at its position (D-225).
+- **Declared colors** fill an `:auto` ordinal `color` range over `fact(slot, field, :values)`, one entry per declared value, its declared color (the page's in the render context's `colors`, else its `status` role's; `Macaw.Frame.Fact`'s `:colors`) else `{:series, i}` at its position (D-225, #123).
 
-**A field read through a scale has the type its scale needs** (visualize D-153, D-215, D-233): a `:time` scale needs `:time`, a numeric scale `:number`, a band or ordinal scale `:category` or `:text`; a channel read with no scale between needs `:number`; a `:color` field satisfies no need. A field whose schema type does not satisfy its need is `{:invalid_for, type}` at the read (`type` the field's schema type, the path naming the layer's channel), the one fault name for a scale and type that do not pair, as [09-draw-geo](09-draw-geo.md) and macaw_data spec/01 spell it. `Macaw.Frame.Document.check_types/2` is the pure check, total over any map.
+**A field read through a scale has the type its scale needs** (visualize D-153, D-215, D-233): a `:time` scale needs `:time`, a numeric scale `:number`, a band or ordinal scale `:category` or `:text`; a channel read with no scale between needs `:number`; a `:term` field, which a column of colors is (data holds no color type), satisfies no need. A field whose schema type does not satisfy its need is `{:invalid_for, type}` at the read (`type` the field's schema type, the path naming the layer's channel), the one fault name for a scale and type that do not pair, as [09-draw-geo](09-draw-geo.md) and macaw_data spec/01 spell it. `Macaw.Frame.Document.check_types/2` is the pure check, total over any map.
 
 **Coverage of declared values** (visualize #643, D-194). A mapping by a field — a style stack's `{:field, f}` entry at a layer's `style`, and a kind's own mapping such as the choose kind's `on` — is checked against the field's declared `values` wherever the slot's schema declares them: every value must name a style (the design's or the palette's) or a case, else `{:uncovered, f, missing}` at the layer's `style` or the kind's key, `missing` in declared order. A field with no declared values is not checked. Coverage is also accessibility's: a value with no style has no cue beyond hue (11 §7).
 

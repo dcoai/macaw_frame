@@ -323,10 +323,10 @@ a symbol layer with marker shape {:field, "zone"} through an ordinal color scale
 
 ### 8.2 Data colors, never alone {#a11y-data-colors}
 
-A data color — a `:color` field, or a schema's value color — is shown only with a non-color cue (a glyph, a label or a dash) and under a contrast guard (macaw_layers 04 §4; visualize D-233): `Macaw.Layers.Theme.data_color/2` answers the literal where it reaches 3:1 against the theme's background, else a fault the Frame reports in its compiled value's faults and draws the theme's neutral in its place. A layer kind that draws a data color declares the cue it draws beside it ([04-layer-kinds](04-layer-kinds.md)), which the layer kit checks.
+A data color — a color in a `:term` column, as data holds no color type, or a page's color for a value — is shown only with a non-color cue (a glyph, a label or a dash) and under a contrast guard (macaw_layers 04 §4; visualize D-233): `Macaw.Layers.Theme.data_color/2` answers the literal where it reaches 3:1 against the theme's background, else a fault the Frame reports in its compiled value's faults and draws the theme's neutral in its place. A layer kind that draws a data color declares the cue it draws beside it ([04-layer-kinds](04-layer-kinds.md)), which the layer kit checks.
 
 ```test:a11y-data-colors-rule
-a rect layer coloring by a :color field whose value is under 3:1 on the background draws neutral and reports the fault at the layer; the kit refuses a kind that draws a data color with no declared cue
+a rect layer coloring by a :term field of colors whose value is under 3:1 on the background draws neutral and reports the fault at the layer; the kit refuses a kind that draws a data color with no declared cue
 ```
 
 ### 8.3 Facts and value coverage {#a11y-coverage}

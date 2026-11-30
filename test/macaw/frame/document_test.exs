@@ -386,7 +386,7 @@ defmodule Macaw.Frame.DocumentTest do
     assert hd(Schema.describe(:frame)).key == :kind
     assert Schema.default(:frame, :margin) == %{top: 20, right: 20, bottom: 30, left: 40}
     assert Schema.default(:frame, :kind) == nil
-    assert Schema.column_types() == [:time, :number, :category, :text, :color, :point]
+    assert Schema.column_types() == [:time, :number, :category, :text, :point, :term]
 
     assert Schema.style_sites() == [
              layer: :style,

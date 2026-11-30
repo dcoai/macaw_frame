@@ -151,7 +151,7 @@ defmodule Macaw.Frame.Read do
     end)
   end
 
-  defp column_type(type) when type in [:time, :number, :category, :text, :color, :point],
+  defp column_type(type) when type in [:time, :number, :category, :text, :point, :term],
     do: type
 
   defp column_type(_type), do: :text

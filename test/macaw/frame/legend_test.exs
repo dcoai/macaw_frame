@@ -82,7 +82,12 @@ defmodule Macaw.Frame.LegendTest do
       ]
     }
 
-    value = A11y.value(design, %{"entries" => rows}, schemas: fixture.schemas)
+    value =
+      A11y.value(design, %{"entries" => rows},
+        schemas: fixture.schemas,
+        colors: Map.get(fixture, :colors, %{})
+      )
+
     assert value.faults == []
     html = A11y.render(value)
 
@@ -108,8 +113,11 @@ defmodule Macaw.Frame.LegendTest do
     Macaw.Data.Table.rows!(table)
   end
 
+  # The page's color for `web-1`: a schema holds no color, the context carries it (#127).
+  @line_colors %{"host" => %{"web-1" => {:color, "info"}}}
+
   defp line_schema do
-    host = [%{value: "web-1", name: "Web 1", color: {:color, "info"}}, "web-2"]
+    host = [%{value: "web-1", name: "Web 1"}, "web-2"]
 
     Macaw.Data.Schema.new!(%{
       "at" => %{type: :time, window: true},
@@ -125,7 +133,11 @@ defmodule Macaw.Frame.LegendTest do
     {:ok, store} = Macaw.Frame.Catalog.store([])
     site = %{"ref" => "charts.line", "bind" => Map.put(fixture.site["bind"], "legend", "none")}
     {:ok, design} = Macaw.Frame.Catalog.place(site, store)
-    fixture = %{fixture | settings: %{"design" => design}, schemas: %{"data" => line_schema()}}
+
+    fixture =
+      %{fixture | settings: %{"design" => design}, schemas: %{"data" => line_schema()}}
+      |> Map.put(:colors, @line_colors)
+
     value = Host.value(fixture)
     assert value.faults == []
     html = Host.render(value, fixture, mode: :socketless)
@@ -141,7 +153,7 @@ defmodule Macaw.Frame.LegendTest do
 
   # charts.status_timeline placed with `legend: "none"` over `schema` for its `data` slot,
   # rendered as SVG: each state's stretch fill, which must be one per state.
-  defp catalog_timeline(schema) do
+  defp catalog_timeline(schema, colors) do
     fixture = Fixtures.catalog_fixture(Macaw.Frame.Charts.StatusTimeline)
     {:ok, store} = Macaw.Frame.Catalog.store([])
     bind = Map.put(fixture.site["bind"], "legend", "none")
@@ -149,7 +161,10 @@ defmodule Macaw.Frame.LegendTest do
     {:ok, design} =
       Macaw.Frame.Catalog.place(%{"ref" => "charts.status_timeline", "bind" => bind}, store)
 
-    fixture = %{fixture | settings: %{"design" => design}, schemas: %{"data" => schema}}
+    fixture =
+      %{fixture | settings: %{"design" => design}, schemas: %{"data" => schema}}
+      |> Map.put(:colors, colors)
+
     value = Host.value(fixture)
     assert value.faults == []
     html = Host.render(value, fixture, mode: :socketless)
@@ -161,13 +176,9 @@ defmodule Macaw.Frame.LegendTest do
     Map.new(fills, fn {state, [fill | _]} -> {state, fill} end)
   end
 
-  # The status timeline fixture's state field, its `down` entry given `color` when asked.
-  defp state_schema(down_color) do
-    down =
-      if down_color,
-        do: %{value: "down", name: "Down", color: down_color},
-        else: %{value: "down", name: "Down"}
-
+  # The status timeline fixture's state field: names and status roles. A schema holds no
+  # color; the page's colors are the context's (#127).
+  defp state_schema do
     Macaw.Data.Schema.new!(%{
       "service" => %{type: :category, label: "Service", identity: true},
       "since" => %{type: :time},
@@ -175,19 +186,24 @@ defmodule Macaw.Frame.LegendTest do
       "state" => %{
         type: :category,
         label: "State",
-        values: [%{value: "ok", name: "OK"}, %{value: "degraded", name: "Degraded"}, down],
+        values: [
+          %{value: "ok", name: "OK"},
+          %{value: "degraded", name: "Degraded"},
+          %{value: "down", name: "Down"}
+        ],
         status: %{"ok" => :good, "degraded" => :warning, "down" => :bad}
       }
     })
   end
 
-  # The shared Legend's entries over `schema`'s `state` field: each label, and each value's
-  # swatch fill as its rendered list draws it.
-  defp shared_over(schema) do
+  # The shared Legend's entries over `schema`'s `state` field, under the page's `colors`:
+  # each label, and each value's swatch fill as its rendered list draws it.
+  defp shared_over(schema, colors) do
     shared = %{
       legend("legend declared")
       | schemas: %{"entries" => schema},
-        bindings: %{"entries" => %{"value" => "state"}}
+        bindings: %{"entries" => %{"value" => "state"}},
+        colors: colors
     }
 
     html = render(shared, :socketless)
@@ -198,21 +214,21 @@ defmodule Macaw.Frame.LegendTest do
 
   # components-legend-status
   @tag verifies: ["spec/01-components.md#components-legend-status"]
-  test "a shared Legend beside a status timeline shows each state's declared name and the color the timeline draws it in, read from the field's status roles; an entry color outranks its status role in both" do
-    # The fixture's own declaration: names and status roles, no entry colors.
-    schema = state_schema(nil)
-    drawn = catalog_timeline(schema)
-    {labels, fills} = shared_over(schema)
+  test "a shared Legend beside a status timeline shows each state's declared name and the color the timeline draws it in, read from the field's status roles; the page's color outranks its status role in both" do
+    # The fixture's own declaration: names and status roles, no page colors.
+    schema = state_schema()
+    drawn = catalog_timeline(schema, %{})
+    {labels, fills} = shared_over(schema, %{})
     assert labels == ["OK", "Degraded", "Down"]
     assert fills == drawn
 
     assert Enum.map(~w(ok degraded down), &hd(String.split(drawn[&1], ","))) ==
              ["var(--mw-good", "var(--mw-warning", "var(--mw-bad"]
 
-    # An entry color is the more specific declaration: both draw `down` in it.
-    schema = state_schema({:color, "info"})
-    drawn = catalog_timeline(schema)
-    {labels, fills} = shared_over(schema)
+    # The page's color is the more specific declaration: both draw `down` in it.
+    colors = %{"state" => %{"down" => {:color, "info"}}}
+    drawn = catalog_timeline(schema, colors)
+    {labels, fills} = shared_over(schema, colors)
     assert labels == ["OK", "Degraded", "Down"]
     assert fills == drawn
     assert drawn["down"] =~ "var(--mw-info"
@@ -292,7 +308,13 @@ defmodule Macaw.Frame.LegendTest do
     # the fragment needs nothing to take part (spec/13 §7.4).
     {chart, strokes} = catalog_line()
     refute chart =~ "mw-legend"
-    shared = %{legend("legend declared") | schemas: %{"entries" => line_schema()}}
+
+    shared = %{
+      legend("legend declared")
+      | schemas: %{"entries" => line_schema()},
+        colors: @line_colors
+    }
+
     ctx = context(%{shared | bindings: %{"entries" => %{"value" => "host"}}}, [])
     painted = Legend.entries(ctx, %{}, :literal)
     assert Enum.map(painted, & &1.label) == ["Web 1", "web-2"]

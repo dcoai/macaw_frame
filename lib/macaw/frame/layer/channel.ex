@@ -37,7 +37,8 @@ defmodule Macaw.Frame.Layer.Channel do
 
   @roles [:position, :edge, :size, :share, :angle, :radius, :color, :series, :geometry, :text]
   @families ["x", "y", "angle", "r", "color", "size"]
-  @types [:time, :number, :category, :text, :color, :point, :term, :any]
+  # macaw_data's types, which hold no color (a column of colors is `:term`, #127), and `:any`.
+  @types [:time, :number, :category, :text, :point, :term, :any]
 
   @enforce_keys [:name]
   defstruct [

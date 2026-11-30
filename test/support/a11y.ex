@@ -43,6 +43,8 @@ defmodule Macaw.Frame.Test.A11y do
         now: @now,
         bindings: bindings,
         schemas: schemas,
+        # The page's colors for a field's values (#127), `colors:`.
+        colors: Keyword.get(opts, :colors, %{}),
         preferences: %{
           zone: Keyword.get(opts, :zone, "Etc/UTC"),
           units: Keyword.get(opts, :units, :as_posted),

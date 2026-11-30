@@ -155,7 +155,7 @@ defmodule Macaw.Frame.Value do
   # (spec/05 §1.3, spec/02 §7.3): a fact a schema lacks is the Frame's invalid at
   # `["sources", slot, "requires", field]` before anything draws. A slot the context
   # gives no schema for is not judged: its binding is the host's to check.
-  defp contract(document, %Context{schemas: schemas, bindings: bindings}) do
+  defp contract(document, %Context{schemas: schemas, bindings: bindings, colors: colors}) do
     bound =
       for {slot, %Macaw.Data.Schema{} = schema} <- schemas || %{}, into: %{}, do: {slot, schema}
 
@@ -173,7 +173,8 @@ defmodule Macaw.Frame.Value do
 
     case Macaw.Frame.Document.Facts.check(
            Map.put(document, :slots, slots),
-           by_role(bound, bindings || %{})
+           by_role(bound, bindings || %{}),
+           colors_by_role(colors, bindings || %{})
          ) do
       :ok ->
         []
@@ -300,6 +301,8 @@ defmodule Macaw.Frame.Value do
                theme: context.theme,
                size: context.size,
                schemas: by_role(context.schemas, Map.get(context, :bindings)),
+               colors:
+                 colors_by_role(Map.get(context, :colors, %{}), Map.get(context, :bindings)),
                sync: Map.get(settings, "sync"),
                units: Map.get(context.preferences, :units, :as_posted),
                zone: Map.get(context.preferences, :zone, "Etc/UTC"),
@@ -350,6 +353,26 @@ defmodule Macaw.Frame.Value do
   end
 
   def by_role(schemas, _bindings), do: schemas
+
+  @doc false
+  # The page's colors (`Macaw.Component.Context`'s `colors`, keyed by field) read by the
+  # roles `by_role/2` renames the fields to, so a `:colors` fact a design reads by a role
+  # finds the colors of the field the role is bound to. A field's own key stays.
+  @spec colors_by_role(map(), map() | nil) :: map()
+  def colors_by_role(colors, bindings) when is_map(colors) and is_map(bindings) do
+    roles =
+      for {_slot, roles} <- bindings,
+          is_map(roles),
+          {role, field} <- roles,
+          is_binary(field),
+          {:ok, values} <- [Map.fetch(colors, field)],
+          into: %{},
+          do: {role, values}
+
+    Map.merge(colors, roles)
+  end
+
+  def colors_by_role(colors, _bindings) when is_map(colors), do: colors
 
   # The settings' qualified values split by how each variable is bound (§5.4): a variable
   # with a default and a type other than `:term` is bound to state, so `bound/3` reaches it

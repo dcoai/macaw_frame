@@ -117,10 +117,12 @@ defmodule Macaw.Frame.Fact do
   What the fact key gives `field` in `schema`: `{:ok, value}`, or `:error` when it gives
   nothing. `:values` is the bare values, `:status` each state's role as the theme's typed
   color (`{:color, "good"}`), `:names` the map of `Macaw.Data.Schema.value_names/2`, and
-  `:colors` each declared value's **declared color** (spec/01 §7): its entry's color
-  (`Macaw.Data.Schema.value_colors/2`), else its `status` role as the theme's typed color,
-  so a field whose meaning names each state's role declares its colors once, for every
-  Frame and the shared Legend alike. A derived key is given only when not empty.
+  `:colors` each declared value's **declared color** (spec/01 §7): the color the page or
+  design declares for it in `colors`, the render context's field-keyed mapping
+  (`Macaw.Component.Context`'s `colors`, `%{field => %{value => color}}`), else its
+  `status` role as the theme's typed color, so a field's colors are declared once, for
+  every Frame and the shared Legend alike. The schema holds no color (macaw_data#446). A
+  derived key is given only when not empty.
 
       iex> schema = Macaw.Data.Schema.new!(%{"state" => %{type: :category, values: [
       ...>   %{value: "ok", name: "OK"}, "unknown"]}})
@@ -131,36 +133,41 @@ defmodule Macaw.Frame.Fact do
       iex> Macaw.Frame.Fact.fetch(schema, "state", :unit)
       :error
       iex> schema = Macaw.Data.Schema.new!(%{"state" => %{type: :category,
-      ...>   values: ["ok", %{value: "down", color: {:color, "info"}}, "unknown"],
+      ...>   values: ["ok", "down", "unknown"],
       ...>   status: %{"ok" => :good, "down" => :bad}}})
       iex> Macaw.Frame.Fact.fetch(schema, "state", :colors)
+      {:ok, %{"ok" => {:color, "good"}, "down" => {:color, "bad"}}}
+      iex> Macaw.Frame.Fact.fetch(schema, "state", :colors, %{"state" => %{"down" => {:color, "info"}}})
       {:ok, %{"ok" => {:color, "good"}, "down" => {:color, "info"}}}
   """
-  @spec fetch(Schema.t(), term(), term()) :: {:ok, term()} | :error
-  def fetch(%Schema{} = schema, field, key)
-      when (is_binary(field) or is_atom(field)) and is_map_key(@shapes, key) do
+  @spec fetch(Schema.t(), term(), term(), map()) :: {:ok, term()} | :error
+  def fetch(schema, field, key, colors \\ %{})
+
+  def fetch(%Schema{} = schema, field, key, colors)
+      when (is_binary(field) or is_atom(field)) and is_map_key(@shapes, key) and is_map(colors) do
     case key do
       :values -> given(Schema.values(schema, field))
       :status -> status(schema, field)
       :names -> given(Schema.value_names(schema, field))
-      :colors -> given(colors(schema, field))
+      :colors -> given(colors(schema, field, colors))
       key -> Schema.fetch(schema, field, key)
     end
   end
 
-  def fetch(_schema, _field, _key), do: :error
+  def fetch(_schema, _field, _key, _colors), do: :error
 
   defp status(schema, field) do
     with {:ok, status} <- Schema.fetch(schema, field, :status),
          do: {:ok, Map.new(status, fn {state, role} -> {state, {:color, Names.name(role)}} end)}
   end
 
-  # Each declared value's color: its entry's, else its status role's (spec/01 §7). A
-  # value with neither is left out, for its reader to paint by its position.
-  defp colors(schema, field) do
+  # Each declared value's color: the page's mapping's, else its status role's (spec/01
+  # §7). A value with neither is left out, for its reader to paint by its position. The
+  # mapping is read by the field's spelling; a value by the term it is, else its spelling.
+  defp colors(schema, field, colors) do
     case Schema.values(schema, field) do
       [_ | _] = values ->
-        declared = Schema.value_colors(schema, field)
+        declared = Map.get(colors, Names.name(field), %{})
 
         roles =
           case status(schema, field) do
@@ -169,7 +176,13 @@ defmodule Macaw.Frame.Fact do
           end
 
         values
-        |> Enum.map(&{&1, Map.get(declared, &1) || Map.get(roles, &1)})
+        |> Enum.map(fn value ->
+          color =
+            Map.get(declared, value) || Map.get(declared, Names.name(value)) ||
+              Map.get(roles, value)
+
+          {value, color}
+        end)
         |> Enum.reject(fn {_value, color} -> color == nil end)
         |> Map.new()
 

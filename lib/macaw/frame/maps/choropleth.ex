@@ -53,7 +53,7 @@ defmodule Macaw.Frame.Maps.Choropleth do
           "id" => role([:category, :text], identity: true),
           # A GeoJSON geometry has no macaw_data type: the role is read by the projection
           # step alone, so it holds any type a column may (spec/05 §1.2).
-          "geometry" => role([:time, :number, :category, :text, :color, :point]),
+          "geometry" => role([:time, :number, :category, :text, :point, :term]),
           "value" => role(:number)
         },
         doc: "one row per region, its value joined to it by identity"

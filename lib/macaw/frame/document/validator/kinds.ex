@@ -257,7 +257,7 @@ defmodule Macaw.Frame.Document.Validator.Kinds do
     end
   end
 
-  defp column_type(type) when type in [:time, :number, :category, :text, :color, :point], do: type
+  defp column_type(type) when type in [:time, :number, :category, :text, :point, :term], do: type
   defp column_type(_type), do: :text
 
   defp slot_fields(slot, ctx) do

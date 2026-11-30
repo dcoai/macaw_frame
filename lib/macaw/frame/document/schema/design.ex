@@ -28,7 +28,8 @@ defmodule Macaw.Frame.Document.Schema.Design do
   @symbol_types [:circle, :cross, :diamond, :square, :star, :triangle, :wye]
   @weights [:light, :normal, :medium, :bold]
   @blends [:normal, :multiply, :screen, :overlay, :darken, :lighten]
-  @field_types [:time, :number, :category, :text, :color, :point]
+  # macaw_data's types: it holds no color, so a column of colors is `:term` (#127).
+  @field_types [:time, :number, :category, :text, :point, :term]
   @eases [:linear, :quad_in, :quad_out, :quad_in_out, :cubic_in, :cubic_out, :cubic_in_out] ++
            [:sin_in, :sin_out, :sin_in_out, :exp_in, :exp_out, :exp_in_out, :circle_in] ++
            [:circle_out, :circle_in_out, :elastic_in, :elastic_out, :elastic_in_out, :back_in] ++

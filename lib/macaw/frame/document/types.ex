@@ -4,9 +4,9 @@ defmodule Macaw.Frame.Document.Types do
 
   **A field read through a scale has the type its scale needs**: a `:time` scale needs
   `:time`, a numeric scale `:number`, a band or ordinal scale `:category` or `:text`; a
-  position channel read with no scale between needs `:number`; a `:color` field satisfies
-  no need. A field whose schema type does not satisfy its need is `{:invalid_for, type}`
-  at the channel that reads it, `type` the field's schema type: the one fault name for a
+  position channel read with no scale between needs `:number`; a `:term` field, which a
+  column of colors is (data holds no color type), satisfies no need. A field whose schema
+  type does not satisfy its need is `{:invalid_for, type}` at the channel that reads it, `type` the field's schema type: the one fault name for a
   scale and a type that do not pair. A layer's position channels (`x`, `x0`, `x1`, `y`,
   `y0`, `y1`) read the frame's `x` and `y` scales, renamed by its `scales`.
 

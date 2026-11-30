@@ -23,7 +23,6 @@ defmodule Macaw.Frame.Document.Apply do
       [%{anchor: :title, text: "in s"}]
   """
 
-  alias Macaw.Data.Parameter
   alias Macaw.Frame.Document
   alias Macaw.Frame.Document.{Facts, Migration}
   alias Macaw.Layers.{Fault, Var}
@@ -66,7 +65,7 @@ defmodule Macaw.Frame.Document.Apply do
   # The literals judged by their declarations; a variable given nothing and with no
   # default is no fault here, but `{:unresolved, :var, name}` where it stands.
   defp given_values(parameters, literal) do
-    case Parameter.validate(parameters, literal) do
+    case Macaw.Frame.ColorType.validate(parameters, literal) do
       {:ok, values} ->
         {:ok, values}
 

@@ -76,15 +76,17 @@ defmodule Macaw.Frame.Document.Facts do
   slot the contract names with no schema is `{:no_schema, slot}` at `[:slots, slot]`; an
   attribute a schema does not give is `{:missing_attribute, slot, field, key}`; a type the
   slot's `types` disagrees with is `{:schema_type, field, declared, described}` at
-  `[:slots, slot, :types, field]`.
+  `[:slots, slot, :types, field]`. `colors` is the page's colors, as `resolve/3` reads them.
   """
-  @spec check(term(), term()) :: :ok | {:error, [Macaw.Layers.Fault.t(), ...]}
-  def check(design, schemas) when is_map(design) and is_map(schemas) do
+  @spec check(term(), term(), map()) :: :ok | {:error, [Macaw.Layers.Fault.t(), ...]}
+  def check(design, schemas, colors \\ %{})
+
+  def check(design, schemas, colors) when is_map(design) and is_map(schemas) and is_map(colors) do
     contract = contract(design)
 
     missing =
       for {slot, fields} <- Enum.sort(contract),
-          fault <- slot_faults(slot, fields, Map.get(schemas, slot)),
+          fault <- slot_faults(slot, fields, Map.get(schemas, slot), colors),
           do: fault
 
     types =
@@ -101,34 +103,40 @@ defmodule Macaw.Frame.Document.Facts do
     end
   end
 
-  def check(_design, _schemas), do: {:error, [{[:schemas], {:type, :map}}]}
+  def check(_design, _schemas, _colors), do: {:error, [{[:schemas], {:type, :map}}]}
 
-  defp slot_faults(slot, _fields, nil), do: [{[:slots, slot], {:no_schema, slot}}]
+  defp slot_faults(slot, _fields, nil, _colors), do: [{[:slots, slot], {:no_schema, slot}}]
 
-  defp slot_faults(slot, fields, %Schema{} = schema) do
+  defp slot_faults(slot, fields, %Schema{} = schema, colors) do
     for {field, keys} <- Enum.sort(fields),
         key <- keys,
-        Fact.fetch(schema, field, key) == :error,
+        Fact.fetch(schema, field, key, colors) == :error,
         do: {[:slots, slot, :requires, field], {:missing_attribute, slot, field, key}}
   end
 
-  defp slot_faults(slot, _fields, _other), do: [{[:slots, slot], {:no_schema, slot}}]
+  defp slot_faults(slot, _fields, _other, _colors), do: [{[:slots, slot], {:no_schema, slot}}]
 
   @doc """
   The design with every fact replaced by its value from the schemas (§7.3): at a position
   the value as it is, in a text's hole its words. A fact no schema gives is
   `{:missing_attribute, slot, field, key}` at its path, a slot with no schema
-  `{:no_schema, slot}`; every fault at once.
+  `{:no_schema, slot}`; every fault at once. `colors` is the page's colors for a field's
+  values, the render context's (`%{field => %{value => color}}`), which a `:colors` fact
+  reads first (`Macaw.Frame.Fact`).
   """
-  @spec resolve(term(), term()) :: {:ok, term()} | {:error, [Macaw.Layers.Fault.t(), ...]}
-  def resolve(design, schemas) when is_map(schemas) do
-    case walk(design, [], schemas) do
+  @spec resolve(term(), term(), map()) ::
+          {:ok, term()} | {:error, [Macaw.Layers.Fault.t(), ...]}
+  def resolve(design, schemas, colors \\ %{})
+
+  def resolve(design, schemas, colors) when is_map(schemas) and is_map(colors) do
+    # The walk carries the schemas and the colors as one value, which only a fact reads.
+    case walk(design, [], {schemas, colors}) do
       {value, []} -> {:ok, value}
       {_value, faults} -> {:error, Macaw.Layers.Fault.sort(faults)}
     end
   end
 
-  def resolve(_design, _schemas), do: {:error, [{[:schemas], {:type, :map}}]}
+  def resolve(_design, _schemas, _colors), do: {:error, [{[:schemas], {:type, :map}}]}
 
   defp walk(%Fact{} = fact, path, schemas) do
     case value(fact, schemas) do
@@ -192,10 +200,10 @@ defmodule Macaw.Frame.Document.Facts do
   defp words(value) when is_number(value) or is_atom(value), do: to_string(value)
   defp words(value), do: inspect(value)
 
-  defp value(%Fact{slot: slot, field: field, key: key}, schemas) do
+  defp value(%Fact{slot: slot, field: field, key: key}, {schemas, colors}) do
     case Map.get(schemas, slot) do
       %Schema{} = schema ->
-        case Fact.fetch(schema, field, key) do
+        case Fact.fetch(schema, field, key, colors) do
           {:ok, value} -> {:ok, value}
           :error -> {:error, {:missing_attribute, slot, field, key}}
         end

@@ -100,7 +100,7 @@ defmodule Macaw.Frame.A11yStatusTest do
 
   # a11y-data-colors-rule
   @tag verifies: ["spec/11-accessibility.md#a11y-data-colors-rule"]
-  test "a rect layer coloring by a :color field whose value is under 3:1 on the background draws neutral and reports the fault at the layer; the kit refuses a kind that draws a data color with no declared cue",
+  test "a rect layer coloring by a :term field of colors whose value is under 3:1 on the background draws neutral and reports the fault at the layer; the kit refuses a kind that draws a data color with no declared cue",
     do: a11y_data_colors_rule()
 
   defp a11y_data_colors_rule do
@@ -118,7 +118,7 @@ defmodule Macaw.Frame.A11yStatusTest do
     }
 
     schema =
-      Schema.new!(%{"x" => %{type: :number}, "y" => %{type: :number}, "c" => %{type: :color}})
+      Schema.new!(%{"x" => %{type: :number}, "y" => %{type: :number}, "c" => %{type: :term}})
 
     rows = [%{"x" => 0.2, "y" => 2, "c" => "#1f4e79"}, %{"x" => 0.6, "y" => 3, "c" => "#f8f8f8"}]
     value = A11y.value(design, %{"s" => rows}, schemas: %{"s" => schema})

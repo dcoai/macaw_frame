@@ -77,13 +77,19 @@ defmodule Macaw.Frame.Fixtures do
         type: :category,
         label: "State",
         values: [
-          %{value: "ok", name: "Healthy", color: {:color, "good"}},
-          %{value: "warn", name: "Degraded", color: {:color, "warning"}},
-          %{value: "down", color: {:color, "bad"}},
+          %{value: "ok", name: "Healthy"},
+          %{value: "warn", name: "Degraded"},
+          "down",
           "idle"
         ]
       },
       "n" => %{type: :number}
+    }
+
+    # The page's colors for the states, which the context carries (macaw_component#101):
+    # data holds no color, so the field's colors are the page's to declare (#127).
+    colors = %{
+      "s" => %{"ok" => {:color, "good"}, "warn" => {:color, "warning"}, "down" => {:color, "bad"}}
     }
 
     rows = [
@@ -92,12 +98,14 @@ defmodule Macaw.Frame.Fixtures do
       %{"key" => "disk", "name" => nil, "paint" => Macaw.Layers.Color.parse!("#ffff66")}
     ]
 
-    derived = %{"key" => %{type: :category}, "name" => %{type: :text}, "paint" => %{type: :color}}
+    derived = %{"key" => %{type: :category}, "name" => %{type: :text}, "paint" => %{type: :term}}
     binding = %{"value" => "key", "label" => "name", "color" => "paint"}
 
     [
-      legend_fixture("legend declared", %{}, declared, states, %{"value" => "s"}),
-      legend_fixture("legend hidden", %{"hidden" => "warn"}, declared, states, %{"value" => "s"}),
+      legend_fixture("legend declared", %{}, declared, states, %{"value" => "s"})
+      |> Map.put(:colors, colors),
+      legend_fixture("legend hidden", %{"hidden" => "warn"}, declared, states, %{"value" => "s"})
+      |> Map.put(:colors, colors),
       legend_fixture("legend rows", %{"label" => "Resource"}, derived, rows, binding),
       legend_fixture(
         "legend rows other data",

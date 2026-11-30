@@ -864,9 +864,10 @@ defmodule Macaw.Frame.Scales do
     Enum.find_value(reads, fn
       {^name, layer, _channel, reading} ->
         with field when is_binary(field) <- field(reading),
-             {:ok, %{schema: %SlotSchema{} = schema}} <- slot(slots, Map.get(layer, :slot)),
+             {:ok, %{schema: %SlotSchema{} = schema} = input} <-
+               slot(slots, Map.get(layer, :slot)),
              [_ | _] = values <- SlotSchema.values(schema, field) do
-          {values, declared_colors(schema, field)}
+          {values, declared_colors(schema, field, Map.get(input, :colors, %{}))}
         else
           _ -> nil
         end
@@ -876,10 +877,11 @@ defmodule Macaw.Frame.Scales do
     end)
   end
 
-  # Each value's declared color, its entry's else its status role's (spec/01 §7), the
-  # one reading the shared Legend paints by too.
-  defp declared_colors(schema, field) do
-    case Fact.fetch(schema, field, :colors) do
+  # Each value's declared color, the page's mapping's (the context's `colors`, carried on
+  # the slot's input) else its status role's (spec/01 §7), the one reading the shared
+  # Legend paints by too.
+  defp declared_colors(schema, field, colors) do
+    case Fact.fetch(schema, field, :colors, colors) do
       {:ok, colors} -> Enum.to_list(colors)
       :error -> []
     end

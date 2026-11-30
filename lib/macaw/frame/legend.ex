@@ -13,11 +13,12 @@ defmodule Macaw.Frame.Legend do
   | `hidden` | `:category` | `nil` | yes | the value hidden, bound to the page's state of hidden values, its entry drawn not pressed |
 
   - **The mapping is data, not a Frame's internals.** The one slot, `"entries"`, has the
-    roles `value` (`:category`), `label` (`:text`, optional) and `color` (`:color`,
-    optional). Bound to the field the Frames color by, whose schema declares its `values`,
-    the entries are the declared values in order, each labeled by its declared name and
-    painted its declared color (its entry's, else its `status` role's, as
-    `Macaw.Frame.Fact`'s `:colors` reads it), else the theme's series color at its
+    roles `value` (`:category`), `label` (`:text`, optional) and `color` (`:term`, a column
+    of colors, optional; data holds no color type). Bound to the field the Frames color by,
+    whose schema declares its `values`, the entries are the declared values in order, each
+    labeled by its declared name and painted its declared color (the page's, in the
+    context's `colors`, else its `status` role's, as `Macaw.Frame.Fact`'s `:colors` reads
+    it), else the theme's series color at its
     declared position:
     exactly what a Frame's ordinal color scale over the same field draws
     (`Macaw.Frame.Scales`, spec/06 §2.3). Bound to a derived source answering one row per
@@ -96,7 +97,7 @@ defmodule Macaw.Frame.Legend do
            requires: %{
              "value" => %{type: [:category]},
              "label" => %{type: [:text], optional: true},
-             "color" => %{type: [:color], optional: true}
+             "color" => %{type: [:term], optional: true}
            }
          }
        },
@@ -153,14 +154,14 @@ defmodule Macaw.Frame.Legend do
   end
 
   # The declared values, as a Frame's ordinal color scale over the field paints them: the
-  # declared color (its entry's, else its status role's), else the series role at the
-  # value's declared position.
+  # declared color (the page's mapping in the context's `colors`, else its status role's),
+  # else the series role at the value's declared position.
   defp declared_entries(values, context, field, theme, mode) do
     schema = Map.fetch!(context.schemas, @slot)
     names = Schema.value_names(schema, field)
 
     colors =
-      case Fact.fetch(schema, field, :colors) do
+      case Fact.fetch(schema, field, :colors, context.colors) do
         {:ok, colors} -> colors
         :error -> %{}
       end

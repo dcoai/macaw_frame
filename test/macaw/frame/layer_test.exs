@@ -102,7 +102,7 @@ defmodule Macaw.Frame.LayerTest do
              %{name: "a", type: [:number, :category], window: false, many: true, optional: false},
              %{
                name: "b",
-               type: [:time, :number, :category, :text, :color, :point],
+               type: [:time, :number, :category, :text, :point],
                window: false,
                many: true,
                optional: false

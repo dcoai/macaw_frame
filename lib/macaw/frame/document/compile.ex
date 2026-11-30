@@ -9,7 +9,6 @@ defmodule Macaw.Frame.Document.Compile do
   # Layer kinds are the registry's `layers` entry, macaw_frame's own sixteen
   # (`Macaw.Frame.Layers`, spec/04) when the registry lists none.
 
-  alias Macaw.Data.Parameter
   alias Macaw.Draw.Render.Motion
   alias Macaw.Frame.{Compiled, Coordinates, Style, Text, Writes}
   alias Macaw.Frame.Document
@@ -34,7 +33,7 @@ defmodule Macaw.Frame.Document.Compile do
          {:ok, generators} <- Generators.options(opts),
          {:ok, flat, missing} <- flatten(design, Keyword.get(opts, :fetch)),
          {:ok, resolved, values, bound} <- Apply.variables(flat, Keyword.get(opts, :vars, %{})),
-         {:ok, read} <- facts(resolved, context.schemas),
+         {:ok, read} <- facts(resolved, context.schemas, context.colors),
          {:ok, checked} <- validate(read, registry, Keyword.merge(opts, generators)),
          {:ok, theme} <- theme(checked, context, Keyword.get(opts, :themes, %{})) do
       # The Frame's measurer, resolved once in the theme's font (spec/07 §20): every text
@@ -103,6 +102,7 @@ defmodule Macaw.Frame.Document.Compile do
     theme = Map.get(context, :theme)
     size = Map.get(context, :size, @default_size)
     schemas = Map.get(context, :schemas, %{})
+    colors = Map.get(context, :colors, %{})
 
     {measurer, measurer_faults} =
       case Text.measurer(Map.get(context, :metrics), theme) do
@@ -117,6 +117,7 @@ defmodule Macaw.Frame.Document.Compile do
       ) ++
         if(size?(size), do: [], else: [{[:context, :size], {:type, :size}}]) ++
         if(schemas?(schemas), do: [], else: [{[:context, :schemas], {:type, :schemas}}]) ++
+        if(colors?(colors), do: [], else: [{[:context, :colors], {:type, :colors}}]) ++
         measurer_faults
 
     if faults == [] do
@@ -125,6 +126,7 @@ defmodule Macaw.Frame.Document.Compile do
          theme: theme || Theme.default(),
          size: size,
          schemas: Names.keys(schemas),
+         colors: Names.keys(colors),
          sync: Map.get(context, :sync),
          units: Map.get(context, :units),
          zone: Map.get(context, :zone),
@@ -145,6 +147,14 @@ defmodule Macaw.Frame.Document.Compile do
     do: Enum.all?(schemas, fn {_slot, s} -> is_struct(s, Macaw.Data.Schema) end)
 
   defp schemas?(_schemas), do: false
+
+  # The page's colors for a field's values, `%{field => %{value => color}}`, as the
+  # component context carries them (macaw_component#101): a map of maps. Its colors were
+  # judged by the context that carried them.
+  defp colors?(colors) when is_map(colors) and not is_struct(colors),
+    do: Enum.all?(colors, fn {_field, values} -> is_map(values) and not is_struct(values) end)
+
+  defp colors?(_colors), do: false
 
   # The registry a Frame module fixes: its layer kinds and its models (macaw_frame's own
   # when it lists none), operations and the step context.
@@ -189,10 +199,10 @@ defmodule Macaw.Frame.Document.Compile do
   defp flatten(_design, _fetch), do: {:error, [{[], {:type, {:node, :design}}}]}
 
   # Step 3: every fact read from the schema the context binds to its slot.
-  defp facts(design, schemas) do
+  defp facts(design, schemas, colors) do
     case Facts.facts(design) do
       [] -> {:ok, design}
-      _some -> Facts.resolve(design, schemas)
+      _some -> Facts.resolve(design, schemas, colors)
     end
   end
 
@@ -639,11 +649,17 @@ defmodule Macaw.Frame.Document.Compile do
   # served facts (a scale following the window reads its served window, spec/05 §3.2).
   defp inputs(%Compiled{} = compiled, tables, served) do
     schemas = compiled.context |> Map.get(:schemas, %{})
+    colors = compiled.context |> Map.get(:colors, %{})
 
     slots =
       for {slot, table} <- tables, not is_tuple(slot), into: %{} do
         {slot,
-         %{table: table, schema: Map.get(schemas, slot), served: Map.get(served, slot, %{})}}
+         %{
+           table: table,
+           schema: Map.get(schemas, slot),
+           served: Map.get(served, slot, %{}),
+           colors: colors
+         }}
       end
 
     frames = compiled.design |> Map.get(:frames, %{}) |> Macaw.Layers.Names.keys()
@@ -890,7 +906,7 @@ defmodule Macaw.Frame.Document.Compile do
       |> Map.take([:type, :values, :legal_for])
       |> Map.put_new(:type, :term)
 
-    case Parameter.validate(%{name => declaration}, %{name => value}) do
+    case Macaw.Frame.ColorType.validate(%{name => declaration}, %{name => value}) do
       {:ok, _values} -> :ok
       {:error, faults} -> {:error, for({p, r} <- faults, do: {[:vars | p], r})}
     end
@@ -908,7 +924,7 @@ defmodule Macaw.Frame.Document.Compile do
       values = compiled.values
 
       with {:ok, resolved} <- Choice.resolve(Var.bind(Document, compiled.template, values)),
-           {:ok, read} <- facts(resolved, schemas),
+           {:ok, read} <- facts(resolved, schemas, Map.get(compiled.context, :colors, %{})),
            {:ok, checked} <-
              validate(read, %{layers: compiled.options.kinds, models: compiled.options.models},
                generators: compiled.options.registry

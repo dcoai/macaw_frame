@@ -310,12 +310,13 @@ defmodule Macaw.Frame.Document.Validator do
   defp key(_kind, spec, v, path, ctx), do: Types.check(spec.type, v, path, ctx)
 
   # A variable declaration is a parameter's (§2.4): its type `:term` when it gives none, its
-  # faults those of `Macaw.Data.Parameter.check/1` under the variable's path. Its unknown
-  # keys are the schema's to name.
+  # faults those of `Macaw.Data.Parameter.check/1` under the variable's path, a `:color`
+  # one the Frame's own (`Macaw.Frame.ColorType`, #127). Its unknown keys are the schema's
+  # to name.
   defp parameter(decl, path) do
     known = Map.take(decl, Enum.map(Schema.describe(:var), & &1.key))
 
-    case Macaw.Data.Parameter.check(Map.put_new(known, :type, :term)) do
+    case Macaw.Frame.ColorType.check(Map.put_new(known, :type, :term)) do
       :ok -> []
       {:error, faults} -> for {at, reason} <- faults, do: {path ++ at, reason}
     end

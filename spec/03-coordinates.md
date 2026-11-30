@@ -143,7 +143,7 @@ A domain of `:auto`, or an extent with `:auto` at one end, is **inferred** from 
 - **A collapsed extent stays `[v, v]`** and maps to the range midpoint (visualize D-49); the model never widens a domain.
 - **Nothing bound gives the unit domain:** `[0, 1]` continuous, `[1, 10]` log, `[0, 0.5, 1]` diverging, one day from the epoch for time, `[]` discrete. A frame therefore realizes with no delivery, which is what the first render before data needs.
 - **A row a projection clips is still inferred over** (visualize D-130): its other columns feed their domains, so a color domain does not depend on the view.
-- **Declared colors.** An `:ordinal` `color` scale with `range: :auto` whose domain is a slot field's declared `values` takes each value's declared color from the slot's schema, else the palette position of the value (visualize §4.3, D-224, D-225).
+- **Declared colors.** An `:ordinal` `color` scale with `range: :auto` whose domain is a slot field's declared `values` takes each value's declared color, the page's (the render context's `colors`, carried on the slot's input) else its `status` role's, else the palette position of the value (visualize §4.3, D-224, D-225; a schema holds no color, #123).
 
 ```test:coords-inference-rule
 an auto domain is the extent, the diverging triple, the time extent, the samples or the distinct values by kind; one end can be fixed; a collapsed extent stays collapsed; nothing bound gives each unit domain; fixed scales read no column; inference reads columns and calls Table.get/2 zero times; a clipped row still feeds its other domains; declared colors fill an auto ordinal color range by position

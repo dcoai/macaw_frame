@@ -30,7 +30,9 @@ defmodule Macaw.Frame.Test.Host do
             size: {400, 240},
             now: @now,
             bindings: fixture.bindings,
-            schemas: fixture.schemas
+            schemas: fixture.schemas,
+            # The page's colors for a field's values, as the kit hands a fixture's (#127).
+            colors: Map.get(fixture, :colors, %{})
           ],
           opts
         )

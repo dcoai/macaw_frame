@@ -45,7 +45,8 @@ defmodule Macaw.Frame.Slots do
   alias Macaw.Frame.Layer.Channel
   alias Macaw.Layers.Names
 
-  @all [:time, :number, :category, :text, :color, :point]
+  # macaw_data's types: it holds no color, so a column of colors is `:term` (#123, #127).
+  @all [:time, :number, :category, :text, :point, :term]
 
   @doc """
   A design with each `many` role a step's list option names read as the fields a surface

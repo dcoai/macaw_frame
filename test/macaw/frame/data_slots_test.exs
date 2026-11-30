@@ -12,7 +12,7 @@ defmodule Macaw.Frame.DataSlotsTest do
   alias Macaw.Frame.Test.Page
 
   @t0 ~U[2026-01-01 00:00:00Z]
-  @all [:time, :number, :category, :text, :color, :point]
+  @all [:time, :number, :category, :text, :point, :term]
 
   defp declarations!(settings) do
     {:ok, declarations} = Component.declarations(Macaw.Frame, settings)

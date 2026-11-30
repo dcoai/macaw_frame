@@ -172,9 +172,14 @@ defmodule Macaw.Frame.ScalesTest do
 
     assert scale!(%{"color" => %{kind: :ordinal}}, [clipped], "color").domain == ["x", "y"]
 
-    # Declared colors fill an auto ordinal color range, else the value's palette position.
-    schema = %{c: %{type: :category, values: [%{value: "a", color: {:color, "bad"}}, "b", "z"]}}
-    slots = %{"s" => Inputs.slot(nil, schema)}
+    # Declared colors fill an auto ordinal color range, else the value's palette position:
+    # the page's, which the context carries on the slot's input (#127), not the schema's.
+    schema = %{c: %{type: :category, values: ["a", "b", "z"]}}
+
+    slots = %{
+      "s" => Map.put(Inputs.slot(nil, schema), :colors, %{"c" => %{"a" => {:color, "bad"}}})
+    }
+
     color = scale!(%{"color" => %{kind: :ordinal}}, [layer], "color", slots: slots)
     assert color.domain == ["b", "a"]
     assert Scale.apply(color, "a") == {:color, "bad"}
