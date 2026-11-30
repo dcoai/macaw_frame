@@ -5,7 +5,7 @@
 - **the conventions of [06-draw-scales.md §1](06-draw-scales.md#scales-conventions) hold here:** pure functions with no process or state, `macaw_layers` and `macaw_data` the only dependencies, errors as values with `!` twins raising `Macaw.Draw.Error`, library vocabularies as atoms read from a document's strings by spelling;
 - **Nx is not a dependency,** not even an optional one: visualize's `Visualize.Shape.LineNx` is not carried over (§10);
 - **color is `macaw_layers`'**, not this library's (§19): `Macaw.Layers.Color` and `Macaw.Layers.Color.Vision` are visualize's color modules, moved (visualize spec/08 §1, D-241);
-- **stacking is `macaw_data`'s**: `Macaw.Data.Stack`, which the Frame and the shape facade call (§8; visualize spec/04 §8, D-243). `Macaw.Draw` specifies no second stack;
+- **stacking is `macaw_data`'s**: `Macaw.Data.Stack`, which the Frame calls (§8; visualize spec/04 §8, D-243). `Macaw.Draw` specifies no second stack, and its facade has none: Draw depends on no data package (dco-tek/macaw/macaw#478, macaw_frame#124);
 - **layers read packed columns.** A layer kind maps a delivery's packed columns through its scales into point lists and hands those to these generators ([04-layer-kinds.md](04-layer-kinds.md)); no generator reads a row through `Macaw.Data.Table.get/2` on a layer's path (§1.4).
 
 All coordinates are user units with the SVG convention (x right, y down); all angles are radians. A path is a `Macaw.Draw.IR.Path` and an element a `Macaw.Draw.IR.Element`, the scene IR of [10-rendering.md](10-rendering.md).
@@ -101,7 +101,6 @@ Line.runs_path/2 and Area.runs_path/2 over runs of point tuples equal generate_p
 | Function | Dispatches to |
 |---|---|
 | `line/0`, `area/0`, `arc/0`, `pie/0`, `symbol/0`, `band/0`, `rule/0`, `x_band/0`, `percentile_band/0`, `rose/0`, `needle/0` | the generator's `new/0` |
-| `stack/0` | `Macaw.Data.Stack.new/0` (§8) |
 | `x/2` | `Line`, `Area`, `Rule`, `PercentileBand` |
 | `y/2` | `Line`, `Area`, `Band` |
 | `x0/2`, `x1/2` | `Area`, `Band`, `XBand` |
@@ -115,8 +114,7 @@ Line.runs_path/2 and Area.runs_path/2 over runs of point tuples equal generate_p
 | `median/2`, `inner/2`, `outer/2` | `PercentileBand` |
 | `curve/2`, `curve/3` | `Line`, `Area`, `PercentileBand` |
 | `defined/2` | `Line`, `Area`, `PercentileBand` |
-| `value/2` | `Pie`, `Macaw.Data.Stack` |
-| `keys/2`, `order/2`, `offset/2` | `Macaw.Data.Stack` |
+| `value/2` | `Pie` |
 | `inner_radius/2`, `outer_radius/2` | `Arc`, `Rose` |
 | `corner_radius/2`, `pad_radius/2` | `Arc` |
 | `start_angle/2`, `end_angle/2` | `Arc`, `Pie` |
@@ -124,8 +122,10 @@ Line.runs_path/2 and Area.runs_path/2 over runs of point tuples equal generate_p
 | `sort/2`, `sort_values/2` | `Pie` |
 | `type/2`, `size/2` | `Symbol` |
 | `generate/1`, `generate_path/1` | as the `/2` forms with `nil` data (meaningful for `Symbol`) |
-| `generate/2` | the generator's: a path string for `Line`, `Area`, `Arc`, `Symbol`; arc data for `Pie`; `Macaw.Data.Stack.generate/2`'s `{:ok, series}` or `{:error, faults}` for a stack, where visualize's facade kept the series and raised `ArgumentError` on the faults (visualize D-267); elements for `Band`, `Rule`, `XBand`; a path map for `PercentileBand`; path strings for `Rose`, `Needle` |
-| `generate_path/2` | the `generate_path/2` of `Line`, `Area`, `Arc`, `Symbol`, `Band`, `PercentileBand`, `Rose`, `Needle`; `Pie`, a stack, `Rule` and `XBand` have none |
+| `generate/2` | the generator's: a path string for `Line`, `Area`, `Arc`, `Symbol`; arc data for `Pie`; elements for `Band`, `Rule`, `XBand`; a path map for `PercentileBand`; path strings for `Rose`, `Needle` |
+| `generate_path/2` | the `generate_path/2` of `Line`, `Area`, `Arc`, `Symbol`, `Band`, `PercentileBand`, `Rose`, `Needle`; `Pie`, `Rule` and `XBand` have none |
+
+The facade has no stack (§8): stacking is a reshape of data, `Macaw.Data.Stack`'s, and Draw depends on no data package.
 
 A refusable setter (`Symbol.type/2`, `Curve` types, `Needle.cap/2`) answers through the facade as it does on its module, `{:ok, generator}` or `{:error, faults}`.
 
@@ -342,12 +342,16 @@ pie angles follow the arc-datum formula with padding only after positive values,
 | `Macaw.Data.Stack.generate/2` | any source `Macaw.Data.Table.rows/1` reads: `{:ok, series}`, or `{:error, faults}` for a source of no shape it reads, unnamed rows under the default value function (`{[:names], :required}`), a value that is no number (`{[key, j], {:reads, :number}}`, every one at once) and a sum past a float's range (`{[key, j], :overflow}`, `{[:order], :overflow}`) |
 | `Macaw.Data.Stack.stacked/2` | a list stacked as it is, each element given to the value function: `{:ok, series}` or the value and overflow faults |
 
-The facade's `stack/0`, `keys/2`, `value/2`, `order/2` and `offset/2` dispatch to these, and `generate/2` of a stack is `Macaw.Data.Stack.generate/2` (§2). A layer that stacks the row places it draws calls `stacked/2`, as the `stack` step does.
+**The Frame calls these; `Macaw.Draw` does not** (macaw_frame#124, dco-tek/macaw/macaw#478 decision 7). The shape facade once dispatched `stack/0`, `keys/2`, `value/2`, `order/2`, `offset/2` and `generate/2` of a stack to them. That made Draw depend on macaw_data, and Draw is to be a package of its own on macaw_layers, macaw_format, macaw_units and macaw_base, so the facade has no stack (§2). A layer that stacks the row places it draws calls `stacked/2`, as the `stack` step does, and hands Draw's generators the stacked series, plain values.
 
 **Stacking stays in the frame** (macaw#334 §7, §10): it is spatial, run by a layer over the rows it draws after the delivery's data steps ([05-data-and-state.md](05-data-and-state.md)). Where a frame stacks and where a derived source stacks, they call the same implementation, so a stacked area drawn from either agrees.
 
 ```test:shapes-stack-one-implementation
-the shape facade's stack is Macaw.Data.Stack and generate/2 answers Macaw.Data.Stack.generate/2's value, its faults as values and never a raise; no Macaw.Draw or Macaw.Frame module defines a stack order or offset; a stacked area drawn from a frame-side stack and from a derived source's stack step over the same rows draws the same path
+the shape facade has no stack (no stack/0, keys/2, order/2 or offset/2, and generate/2 refuses a stack as no generator); no Macaw.Draw or Macaw.Frame module defines a stack order or offset; a stacked area drawn from a frame-side stack and from a derived source's stack step over the same rows draws the same path
+```
+
+```test:draw-boundary
+no module under lib/macaw/draw names Macaw.Data.* in code, but Format, Quantity, Unit and their submodules until they move to macaw_format and macaw_units, nor Macaw.Component.* nor Macaw.Frame.*; a planted name fails the check
 ```
 
 ## 9. `Macaw.Draw.Shape.Symbol` {#shapes-symbol}
@@ -821,7 +825,7 @@ every curve type is linear in its points within 1.1x per decade of points; a lin
 
 - **Generators take lists only.** visualize passed every list generator's input through `Visualize.Data.Table.rows/1`; here a source is read into rows by its caller, and a layer hands generators points built from packed columns, never rows through `Table.get/2` (macaw#334 §9, macaw_data#294). Field accessors stay, through `Macaw.Data.Table.get/2`, for code callers only.
 - **A coordinate that is not a number is undefined**: it breaks a line or an area like `defined`, and an element generator draws nothing for its datum. visualize let it fail arithmetic, a raise.
-- **No second stacking implementation.** `Macaw.Data.Stack`, already ported from `Visualize.Shape.Stack`, is the facade's stack; the frame stacks with it as spatial work, and its faults reach the caller as values where visualize's facade raised `ArgumentError` (D-267).
+- **No second stacking implementation.** `Macaw.Data.Stack`, already ported from `Visualize.Shape.Stack`, is the one stack; the frame stacks with it as spatial work, and its faults reach the caller as values where visualize's facade raised `ArgumentError` (D-267). The shape facade has none, so Draw depends on no data package (macaw_frame#124).
 - **No color module in `Macaw.Draw`.** Color, typed colors and color-vision simulation are `macaw_layers`' (spec/04 §1). Fills and interpolator endpoints are literal or typed colors, never CSS strings; the color interpolators answer the opaque 8-bit literals visualize's answer since #1006, and take no text endpoint, which visualize still reads.
 - **Runs and parts are public.** `Line.runs_path/2`, `Area.runs_path/2` and `Area.parts/3` are `@doc false` in visualize, called only by its marks; here a layer kind in another namespace calls them, so they are part of the documented contract.
 - **A rose's unplaced datum is the empty path**, as visualize's `span/3` now does, so a rose's paths stay index-aligned with its data.

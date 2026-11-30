@@ -3,7 +3,6 @@ defmodule Macaw.Draw.Shape.FacadeTest do
   # generator's struct, as visualize's facade tests drove it.
   use ExUnit.Case, async: true
 
-  alias Macaw.Data.Stack
   alias Macaw.Draw.Shape
 
   alias Macaw.Draw.Shape.{
@@ -70,12 +69,12 @@ defmodule Macaw.Draw.Shape.FacadeTest do
 
   # shapes-facade
   @tag verifies: ["spec/07-draw-shapes.md#shapes-facade"]
-  test "the facade constructs every generator with its new/0, dispatches each setting to the generators that have it and refuses it on the rest as a type fault naming them, refusable setters answering as their module's do; generate and generate_path dispatch, a stack's generate is Macaw.Data.Stack's",
+  test "the facade constructs every generator with its new/0, dispatches each setting to the generators that have it and refuses it on the rest as a type fault naming them, refusable setters answering as their module's do; generate and generate_path dispatch, and the facade has no stack",
     do: shapes_facade()
 
   defp shapes_facade do
     for {name, module} <- @constructors, do: assert(apply(Shape, name, []) == module.new())
-    assert Shape.stack() == Stack.new()
+    refute function_exported?(Shape, :stack, 0)
 
     for {setting, {owners, value}} <- @settings, {name, shape} <- generators() do
       answer = apply(Shape, setting, [shape, value])
@@ -101,12 +100,8 @@ defmodule Macaw.Draw.Shape.FacadeTest do
       assert Shape.curve(shape, :basis, tension: 1) == Shape.curve(shape, :basis, tension: 1)
     end
 
-    stack = Shape.stack() |> Shape.keys([:a]) |> Shape.order(:none) |> Shape.offset(:expand)
-    stack = Shape.value(stack, fn d, _k -> d end)
-    assert Shape.generate(stack, [1, 2]) == Stack.generate(stack, [1, 2])
     assert Shape.value(Shape.pie(), :v) == Pie.value(Pie.new(), :v)
-    assert Shape.keys(Shape.line(), [:a]) == {:error, [{[], {:type, [:stack]}}]}
-    assert Shape.value(Shape.line(), :v) == {:error, [{[], {:type, [:pie, :stack]}}]}
+    assert Shape.value(Shape.line(), :v) == {:error, [{[], {:type, [:pie]}}]}
 
     # generate/1 and generate_path/1 pass nil, as a symbol is drawn.
     assert Shape.generate(Shape.symbol()) == Symbol.generate(Symbol.new(), nil)
@@ -124,7 +119,7 @@ defmodule Macaw.Draw.Shape.FacadeTest do
       end
     end
 
-    assert {:error, [{[], {:type, _}}]} = Shape.generate_path(Shape.stack(), [])
+    assert {:error, [{[], {:type, _}}]} = Shape.generate_path(:no_shape, [])
     assert {:error, [{[], {:type, _}}]} = Shape.generate(:no_shape, [])
   end
 end

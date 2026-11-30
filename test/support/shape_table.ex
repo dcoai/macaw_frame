@@ -360,14 +360,13 @@ defmodule Macaw.Frame.Test.ShapeTable do
       Shape.x_band(),
       Shape.percentile_band(),
       Shape.rose(),
-      Shape.needle(),
-      Shape.stack()
+      Shape.needle()
     ]
 
     settings =
       ~w(x y x0 x1 y0 y1 height fill scale angle width label median inner outer defined
          inner_radius outer_radius corner_radius pad_radius start_angle end_angle pad_angle
-         sort sort_values type size value keys order offset)a
+         sort sort_values type size value)a
 
     # The first generator that has each setting.
     for fun <- settings,
@@ -384,7 +383,6 @@ defmodule Macaw.Frame.Test.ShapeTable do
       ]
   end
 
-  defp has?(%Macaw.Data.Stack{}, fun), do: fun in [:value, :keys, :order, :offset]
   defp has?(%module{}, fun), do: function_exported?(module, fun, 2)
 
   @doc "A generated term that is not of `kind`."

@@ -1,20 +1,17 @@
 defmodule Macaw.Draw.Shape.StackTest do
-  # One stacking implementation in the family, macaw_data's (spec/07 §8).
+  # One stacking implementation in the family, macaw_data's, which the Frame calls and Draw
+  # does not (spec/07 §8, macaw_frame#124).
   use ExUnit.Case, async: true
 
   alias Macaw.Data.Stack
   alias Macaw.Draw.Shape
   alias Macaw.Draw.Shape.Area
-  alias Macaw.Frame.Test.Total
 
   @rows [%{a: 1, b: 2}, %{a: 3, b: 1}, %{a: 2, b: 4}]
 
   defp beams(module) do
     {:ok, modules} = :application.get_key(:macaw_frame, :modules)
-
-    Enum.filter(modules, fn m ->
-      String.starts_with?(inspect(m), module) and m != Macaw.Draw.Shape
-    end)
+    Enum.filter(modules, &String.starts_with?(inspect(&1), module))
   end
 
   # shapes-stack-one-implementation
@@ -22,23 +19,16 @@ defmodule Macaw.Draw.Shape.StackTest do
          "spec/07-draw-shapes.md#shapes-stack-one-implementation",
          "spec/07-draw-shapes.md#shapes-stack"
        ]
-  test "the shape facade's stack is Macaw.Data.Stack and generate/2 answers Macaw.Data.Stack.generate/2's value, its faults as values and never a raise; no Macaw.Draw or Macaw.Frame module defines a stack order or offset; a stacked area drawn from a frame-side stack and from a derived source's stack step over the same rows draws the same path",
+  test "the shape facade has no stack; no Macaw.Draw or Macaw.Frame module defines a stack order or offset; a stacked area drawn from a frame-side stack and from a derived source's stack step over the same rows draws the same path",
     do: shapes_stack_one_implementation()
 
   defp shapes_stack_one_implementation do
-    stack = Shape.stack() |> Shape.keys([:a, :b]) |> Shape.offset(:wiggle)
-    assert %Stack{} = stack
-    assert Shape.stack() == Stack.new()
-    assert Shape.generate(stack, @rows) == Stack.generate(stack, @rows)
+    for {f, arity} <- [stack: 0, keys: 2, order: 2, offset: 2],
+        do: refute(function_exported?(Shape, f, arity), "Shape.#{f}/#{arity}")
 
-    bad = [%{a: "one", b: 2}]
-
-    assert Total.assert_total(&Shape.generate/2, [stack, bad]) ==
-             {:error, [{[:a, 0], {:reads, :number}}]}
-
-    assert {:error, _} = Total.assert_total(&Shape.generate/2, [stack, :no_source])
-    assert Shape.order(stack, :sideways) == {:error, [{[], {:unknown, :order, :sideways}}]}
-    assert Shape.keys(stack, :a) == {:error, [{[], {:type, :list}}]}
+    stack = Stack.new() |> Stack.keys([:a, :b]) |> Stack.offset(:wiggle)
+    assert {:error, [{[], {:type, generators}}]} = Shape.generate(stack, @rows)
+    refute :stack in generators
 
     # No Macaw.Draw or Macaw.Frame module defines a stack, an order or an offset of its own.
     # The catalog's stacked charts (spec/13 §4.3, §4.4) are fragments over macaw_data's
@@ -54,7 +44,7 @@ defmodule Macaw.Draw.Shape.StackTest do
     end
 
     # The frame side stacks the rows it draws with stacked/2; a derived source's stack step
-    # calls generate/2. One implementation, one path.
+    # calls generate/2. One implementation, one path, and Draw draws the plain series.
     {:ok, frame_side} = Stack.stacked(stack, @rows)
     {:ok, derived} = Stack.generate(stack, @rows)
     assert frame_side == derived

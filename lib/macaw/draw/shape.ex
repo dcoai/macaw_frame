@@ -13,12 +13,10 @@ defmodule Macaw.Draw.Shape do
   needle cap) answers through the facade as it does on its module, `{:ok, generator}` or
   `{:error, faults}`.
 
-  The stack is `Macaw.Data.Stack`'s, called and never reimplemented (§8): `stack/0` is
-  `Macaw.Data.Stack.new/0`, and `generate/2` of a stack is `Macaw.Data.Stack.generate/2`'s
-  `{:ok, series}` or `{:error, faults}`.
+  Stacking is no shape of Draw's (§8, dco-tek/macaw/macaw#478): it is `Macaw.Data.Stack`'s,
+  a reshape of data, and what stacks calls it and hands Draw the stacked series, plain
+  values, so Draw depends on no data package.
   """
-
-  alias Macaw.Data.Stack
 
   alias Macaw.Draw.Shape.{
     Arc,
@@ -49,7 +47,6 @@ defmodule Macaw.Draw.Shape do
           | PercentileBand.t()
           | Rose.t()
           | Needle.t()
-          | Stack.t()
 
   # The generators by struct, as a setter's fault names them.
   @kinds %{
@@ -63,8 +60,7 @@ defmodule Macaw.Draw.Shape do
     XBand => :x_band,
     PercentileBand => :percentile_band,
     Rose => :rose,
-    Needle => :needle,
-    Stack => :stack
+    Needle => :needle
   }
 
   @doc "A line generator, `Macaw.Draw.Shape.Line.new/0`."
@@ -110,10 +106,6 @@ defmodule Macaw.Draw.Shape do
   @doc "A needle generator, `Macaw.Draw.Shape.Needle.new/0`."
   @spec needle() :: Needle.t()
   def needle, do: Needle.new()
-
-  @doc "A stack generator, `Macaw.Data.Stack.new/0` (§8)."
-  @spec stack() :: Stack.t()
-  def stack, do: Stack.new()
 
   # Each setting: the generators that have it, dispatched to the module's function.
   @settings [
@@ -170,39 +162,10 @@ defmodule Macaw.Draw.Shape do
   def curve(%PercentileBand{} = shape, type, opts), do: PercentileBand.curve(shape, type, opts)
   def curve(_shape, _type, _opts), do: lacks([:line, :area, :percentile_band])
 
-  @doc "Sets the value accessor of a pie, or a stack's 2-arity value function."
+  @doc "Sets the value accessor of a pie."
   @spec value(generator(), term()) :: generator() | error
   def value(%Pie{} = shape, accessor), do: Pie.value(shape, accessor)
-  def value(%Stack{} = shape, fun) when is_function(fun, 2), do: Stack.value(shape, fun)
-  def value(%Stack{}, _fun), do: {:error, [{[], {:type, :function}}]}
-  def value(_shape, _accessor), do: lacks([:pie, :stack])
-
-  @doc "Sets a stack's keys, a list."
-  @spec keys(generator(), term()) :: generator() | error
-  def keys(%Stack{} = shape, keys) when is_list(keys), do: Stack.keys(shape, keys)
-  def keys(%Stack{}, _keys), do: {:error, [{[], {:type, :list}}]}
-  def keys(_shape, _keys), do: lacks([:stack])
-
-  @stack_orders [:none, :ascending, :descending, :reverse, :insideout]
-  @stack_offsets [:none, :expand, :diverging, :silhouette, :wiggle]
-
-  @doc "Sets a stack's order (macaw_data spec/04 §4.8); another is `{:unknown, :order, o}`."
-  @spec order(generator(), term()) :: generator() | error
-  def order(%Stack{} = shape, order) when order in @stack_orders, do: Stack.order(shape, order)
-
-  def order(%Stack{} = shape, {:keys, keys} = order) when is_list(keys),
-    do: Stack.order(shape, order)
-
-  def order(%Stack{}, order), do: {:error, [{[], {:unknown, :order, order}}]}
-  def order(_shape, _order), do: lacks([:stack])
-
-  @doc "Sets a stack's offset (macaw_data spec/04 §4.8); another is `{:unknown, :offset, o}`."
-  @spec offset(generator(), term()) :: generator() | error
-  def offset(%Stack{} = shape, offset) when offset in @stack_offsets,
-    do: Stack.offset(shape, offset)
-
-  def offset(%Stack{}, offset), do: {:error, [{[], {:unknown, :offset, offset}}]}
-  def offset(_shape, _offset), do: lacks([:stack])
+  def value(_shape, _accessor), do: lacks([:pie])
 
   @generators [Line, Area, Arc, Pie, Symbol, Band, Rule, XBand, PercentileBand, Rose, Needle]
   @pathed [Line, Area, Arc, Symbol, Band, PercentileBand, Rose, Needle]
@@ -214,18 +177,14 @@ defmodule Macaw.Draw.Shape do
   @doc """
   The generator's output (§2): path data for a line, an area, an arc and a symbol; arc
   data for a pie; elements for a band, a rule and an x-band; a path map for a percentile
-  band; path data lists for a rose and a needle; and `Macaw.Data.Stack.generate/2`'s
-  `{:ok, series}` or `{:error, faults}` for a stack.
+  band; and path data lists for a rose and a needle.
   """
   @spec generate(generator(), term()) :: term()
   for module <- @generators do
     def generate(%unquote(module){} = shape, data), do: unquote(module).generate(shape, data)
   end
 
-  def generate(%Stack{} = shape, data), do: Stack.generate(shape, data)
-
-  def generate(_shape, _data),
-    do: lacks(Enum.map(@generators ++ [Stack], &Map.fetch!(@kinds, &1)))
+  def generate(_shape, _data), do: lacks(Enum.map(@generators, &Map.fetch!(@kinds, &1)))
 
   @doc "`generate_path(shape, nil)`: meaningful for a symbol."
   @spec generate_path(generator()) :: term()
@@ -233,7 +192,7 @@ defmodule Macaw.Draw.Shape do
 
   @doc """
   The generator's `Macaw.Draw.IR.Path` (a list of them for a rose and a needle, a map for
-  a percentile band); a pie, a stack, a rule and an x-band have none.
+  a percentile band); a pie, a rule and an x-band have none.
   """
   @spec generate_path(generator(), term()) :: term()
   for module <- @pathed do
