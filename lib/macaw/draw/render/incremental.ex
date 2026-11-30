@@ -49,7 +49,7 @@ defmodule Macaw.Draw.Render.Incremental do
       :full_redraw
   """
   @spec scroll_mode({number(), number()}, {number(), number()}) ::
-          :none | mode() | :full_redraw | {:error, [Macaw.Layers.Fault.t()]}
+          :none | mode() | :full_redraw | {:error, [Macaw.Base.Fault.t()]}
   def scroll_mode({dx, dy}, {width, height})
       when is_number(dx) and is_number(dy) and is_number(width) and is_number(height) do
     cond do
@@ -72,7 +72,7 @@ defmodule Macaw.Draw.Render.Incremental do
       [{780.0, 0.0, 20.0, 600.0}, {0.0, 570.0, 780.0, 30.0}]
   """
   @spec exposed_regions({number(), number()}, {number(), number()}) ::
-          [{float(), float(), float(), float()}] | {:error, [Macaw.Layers.Fault.t()]}
+          [{float(), float(), float(), float()}] | {:error, [Macaw.Base.Fault.t()]}
   def exposed_regions({dx, dy}, {width, height})
       when is_number(dx) and is_number(dy) and is_number(width) and is_number(height) do
     {dx, dy, w, h} = {dx * 1.0, dy * 1.0, width * 1.0, height * 1.0}
@@ -120,7 +120,7 @@ defmodule Macaw.Draw.Render.Incremental do
       [1]
   """
   @spec filter_to_regions({[term()] | binary(), [term()] | binary()}, [region()]) ::
-          [non_neg_integer()] | {:error, [Macaw.Layers.Fault.t()]}
+          [non_neg_integer()] | {:error, [Macaw.Base.Fault.t()]}
   def filter_to_regions({xs, ys}, regions)
       when (is_list(xs) or is_binary(xs)) and (is_list(ys) or is_binary(ys)) and is_list(regions) do
     if Enum.all?(regions, &region?/1) do
@@ -164,7 +164,7 @@ defmodule Macaw.Draw.Render.Incremental do
         ) ::
           {:ok, binary()}
           | {:error,
-             :zero_offset | :full_redraw | {:regions, pos_integer()} | [Macaw.Layers.Fault.t()]}
+             :zero_offset | :full_redraw | {:regions, pos_integer()} | [Macaw.Base.Fault.t()]}
   def encode_incremental(offset, size, regions, opts \\ [])
 
   def encode_incremental({dx, dy}, {width, height}, regions, opts)
@@ -245,7 +245,7 @@ defmodule Macaw.Draw.Render.Incremental do
   `0x00`, a zero offset, the canvas as the viewport, no region, then the whole stream.
   """
   @spec encode_full_redraw(Element.t(), {number(), number()}) ::
-          {:ok, binary()} | {:error, [Macaw.Layers.Fault.t()]}
+          {:ok, binary()} | {:error, [Macaw.Base.Fault.t()]}
   def encode_full_redraw(%Element{} = node, {width, height})
       when is_number(width) and is_number(height) do
     with {:ok, stream} <- Binary.encode(node, []) do
@@ -277,7 +277,7 @@ defmodule Macaw.Draw.Render.Incremental do
           :full_redraw
           | {:plain, mode(), [region()]}
           | {:clearing, mode() | :in_place, [region()]}
-          | {:error, [Macaw.Layers.Fault.t()]}
+          | {:error, [Macaw.Base.Fault.t()]}
   def stale_regions({dx, dy} = offset, {width, height} = size, column)
       when is_number(dx) and is_number(dy) and is_number(width) and is_number(height) and
              (is_number(column) or is_nil(column)) do

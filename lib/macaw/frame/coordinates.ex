@@ -10,7 +10,7 @@ defmodule Macaw.Frame.Coordinates do
   `Geographic`, `Layout` and `Facet` under this namespace.
 
   **Every callback is pure** and answers every input: a refusal is `{:error, faults}`,
-  each fault a `Macaw.Layers.Fault` with its path in the frame document; none raises.
+  each fault a `Macaw.Base.Fault` with its path in the frame document; none raises.
 
   ## What a model realizes from
 
@@ -46,7 +46,7 @@ defmodule Macaw.Frame.Coordinates do
 
   alias Macaw.Draw.IR.Element
   alias Macaw.Frame.Coordinates.Model
-  alias Macaw.Layers.{Fault, Names}
+  alias Macaw.Base.{Fault, Names}
 
   @typedoc "A frame node of the frame document, canonical."
   @type frame :: map()

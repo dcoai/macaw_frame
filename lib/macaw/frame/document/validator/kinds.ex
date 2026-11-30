@@ -42,7 +42,7 @@ defmodule Macaw.Frame.Document.Validator.Kinds do
   end
 
   @doc false
-  @spec held(atom(), map(), list(), map()) :: [Macaw.Layers.Fault.t()]
+  @spec held(atom(), map(), list(), map()) :: [Macaw.Base.Fault.t()]
   def held(:layer, layer, path, ctx) do
     kind(layer, path, ctx) ++ steps(Map.get(layer, :data), path ++ [:data], ctx)
   end

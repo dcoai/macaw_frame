@@ -276,7 +276,7 @@ defmodule Macaw.Frame.Layer.Summary do
   defp declared(value, layer) do
     with {:field, f} <- layer |> Map.get("channels", %{}) |> Map.get("series"),
          %Macaw.Data.Schema{} = schema <- layer |> Map.get("context", %{}) |> Map.get(:schema),
-         {:ok, name} <- Macaw.Layers.Names.fetch(Macaw.Data.Schema.value_names(schema, f), value) do
+         {:ok, name} <- Macaw.Base.Names.fetch(Macaw.Data.Schema.value_names(schema, f), value) do
       name
     else
       _none -> value

@@ -20,7 +20,8 @@ defmodule Macaw.Frame.Document.Words do
   """
 
   alias Macaw.Frame.Document.Schema
-  alias Macaw.Layers.{Theme, Vocabulary}
+  alias Macaw.Base.Vocabulary
+  alias Macaw.Layers.Theme
 
   @wrappers [:composite, :layer, :label, :axis, :scale, :style, :paint, :slot, :var, :theme] ++
               [:meta, :interaction, :defaults, :budget, :layout]

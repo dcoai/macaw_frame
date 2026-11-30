@@ -19,7 +19,7 @@ defmodule Macaw.Frame.Fact do
   """
 
   alias Macaw.Data.Schema
-  alias Macaw.Layers.Names
+  alias Macaw.Base.Names
 
   @enforce_keys [:slot, :field, :key]
   defstruct [:slot, :field, :key]
@@ -65,7 +65,7 @@ defmodule Macaw.Frame.Fact do
       iex> Macaw.Frame.Fact.new(:primary, :latency, :nope)
       {:error, [{[:key], {:enum, Macaw.Frame.Fact.keys()}}]}
   """
-  @spec new(term(), term(), term()) :: {:ok, t()} | {:error, [Macaw.Layers.Fault.t(), ...]}
+  @spec new(term(), term(), term()) :: {:ok, t()} | {:error, [Macaw.Base.Fault.t(), ...]}
   def new(slot, field, key) do
     faults =
       for {name, value} <- [slot: slot, field: field],
@@ -98,7 +98,7 @@ defmodule Macaw.Frame.Fact do
       iex> Macaw.Frame.Fact.shape(:names)
       :map
   """
-  @spec shape(term()) :: shape() | {:error, [Macaw.Layers.Fault.t(), ...]}
+  @spec shape(term()) :: shape() | {:error, [Macaw.Base.Fault.t(), ...]}
   def shape(key) when is_map_key(@shapes, key), do: Map.fetch!(@shapes, key)
   def shape(_key), do: {:error, [{[], {:enum, @keys}}]}
 

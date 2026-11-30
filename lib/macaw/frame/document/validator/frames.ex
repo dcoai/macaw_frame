@@ -10,7 +10,7 @@ defmodule Macaw.Frame.Document.Validator.Frames do
   @model_keys [:projection, :fit, :layout, :facet, :viewport]
 
   @doc false
-  @spec held(atom(), map(), list(), map()) :: [Macaw.Layers.Fault.t()]
+  @spec held(atom(), map(), list(), map()) :: [Macaw.Base.Fault.t()]
   def held(:design, design, path, ctx) do
     grid(Map.get(design, :layout), path ++ [:layout]) ++
       placements(design, path) ++

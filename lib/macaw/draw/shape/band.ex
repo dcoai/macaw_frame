@@ -35,7 +35,7 @@ defmodule Macaw.Draw.Shape.Band do
           fill: (term() -> term()) | nil
         }
   @typedoc "A refusal: faults with their paths."
-  @type error :: {:error, [Macaw.Layers.Fault.t()]}
+  @type error :: {:error, [Macaw.Base.Fault.t()]}
 
   @doc "A band reading tuple elements 0 and 1 as its edges, `y = 0` and `height = 10`."
   @spec new() :: t()

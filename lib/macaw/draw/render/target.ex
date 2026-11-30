@@ -13,7 +13,7 @@ defmodule Macaw.Draw.Render.Target do
   @type output :: iodata() | [term()]
 
   @typedoc "A refusal: faults with their paths."
-  @type error :: {:error, [Macaw.Layers.Fault.t()]}
+  @type error :: {:error, [Macaw.Base.Fault.t()]}
 
   @doc "A path written alone, with the target's options."
   @callback render_path(Macaw.Draw.IR.Path.t(), keyword()) :: {:ok, output()} | error()

@@ -40,7 +40,7 @@ defmodule Macaw.Draw.Generators do
   @typedoc "Each generator `{name, arity}` by the module that defines it."
   @type registry :: %{{atom(), arity()} => module()}
   @typedoc "A refusal: faults with their paths."
-  @type error :: {:error, [Macaw.Layers.Fault.t()]}
+  @type error :: {:error, [Macaw.Base.Fault.t()]}
 
   # A plain word: what a design may name a generator.
   @word ~r/\A[a-z_][a-zA-Z0-9_]*\z/

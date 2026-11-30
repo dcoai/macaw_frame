@@ -204,10 +204,10 @@ defmodule Macaw.Draw.Layout.Layered do
          })}
 
       {{:ok, _}, faults} ->
-        {:error, Macaw.Layers.Fault.sort(faults)}
+        {:error, Macaw.Base.Fault.sort(faults)}
 
       {{:error, faults}, more} ->
-        {:error, Macaw.Layers.Fault.sort(faults ++ more)}
+        {:error, Macaw.Base.Fault.sort(faults ++ more)}
     end
   end
 

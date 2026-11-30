@@ -32,7 +32,7 @@ defmodule Macaw.Frame.Transforms do
   """
 
   alias Macaw.Data.Table
-  alias Macaw.Layers.Names
+  alias Macaw.Base.Names
 
   @doc "Every spatial step's module, in spec/04 §7.1's order."
   @spec all() :: [module()]

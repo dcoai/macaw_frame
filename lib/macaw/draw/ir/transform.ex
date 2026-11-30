@@ -41,7 +41,7 @@ defmodule Macaw.Draw.IR.Transform do
   @type matrix :: {number(), number(), number(), number(), number(), number()}
 
   @typedoc "A refusal: faults with their paths."
-  @type error :: {:error, [Macaw.Layers.Fault.t()]}
+  @type error :: {:error, [Macaw.Base.Fault.t()]}
 
   @transform {:struct, __MODULE__, :transform}
 
@@ -211,7 +211,7 @@ defmodule Macaw.Draw.IR.Transform do
   @doc false
   # The faults of a transform's operations, each `{[:operations, i], {:bad_transform, op}}`
   # (spec/10 §2.5).
-  @spec bad_operations(list()) :: [Macaw.Layers.Fault.t()]
+  @spec bad_operations(list()) :: [Macaw.Base.Fault.t()]
   def bad_operations(operations) do
     for {op, i} <- Enum.with_index(operations),
         not operation?(op),

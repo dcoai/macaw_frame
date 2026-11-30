@@ -36,7 +36,7 @@ defmodule Macaw.Draw.Shape.Rose do
           pad_angle: (term() -> term()) | number()
         }
   @typedoc "A refusal: faults with their paths."
-  @type error :: {:error, [Macaw.Layers.Fault.t()]}
+  @type error :: {:error, [Macaw.Base.Fault.t()]}
 
   @doc "A rose reading tuple elements 0 and 1 as angle and outer radius, width 1."
   @spec new() :: t()

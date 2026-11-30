@@ -37,7 +37,7 @@ defmodule Macaw.Draw.Shape.Line do
           curve_opts: keyword()
         }
   @typedoc "A refusal: faults with their paths."
-  @type error :: {:error, [Macaw.Layers.Fault.t()]}
+  @type error :: {:error, [Macaw.Base.Fault.t()]}
 
   @doc "A line reading tuple elements 0 and 1."
   @spec new() :: t()

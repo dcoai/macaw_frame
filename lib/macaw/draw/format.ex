@@ -35,7 +35,7 @@ defmodule Macaw.Draw.Format do
           labels: %{optional(number()) => String.t()}
         }
   @typedoc "A refusal: faults with their paths."
-  @type error :: {:error, [Macaw.Layers.Fault.t()]}
+  @type error :: {:error, [Macaw.Base.Fault.t()]}
 
   @day 86_400
   @prefixes [24, 21, 18, 15, 12, 9, 6]

@@ -15,7 +15,7 @@ defmodule Macaw.Draw.Shape.Annotation do
   }
 
   # A scale setter's value: a scale `Macaw.Draw.Scale.apply/2` takes, or `nil` for pixels.
-  @spec put_scale(struct(), term()) :: struct() | {:error, [Macaw.Layers.Fault.t()]}
+  @spec put_scale(struct(), term()) :: struct() | {:error, [Macaw.Base.Fault.t()]}
   def put_scale(shape, nil), do: %{shape | scale: nil}
 
   def put_scale(shape, scale) do

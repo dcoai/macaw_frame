@@ -42,7 +42,7 @@ defmodule Macaw.Frame.Summary do
   alias Macaw.Frame.{Columns, Value}
   alias Macaw.Frame.Coordinates.{Facet, Model}
   alias Macaw.Frame.Summary.Layers
-  alias Macaw.Layers.Names
+  alias Macaw.Base.Names
 
   defstruct name: "Chart", frames: []
 

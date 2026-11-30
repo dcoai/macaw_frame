@@ -18,7 +18,7 @@ defmodule Macaw.Draw.Polygon do
   @type point :: {number(), number()}
   @type polygon :: [point()]
   @typedoc "A refusal: faults with their paths."
-  @type error :: {:error, [Macaw.Layers.Fault.t()]}
+  @type error :: {:error, [Macaw.Base.Fault.t()]}
 
   @doc """
   The signed shoelace area: positive when the vertices wind counter-clockwise in a y-up

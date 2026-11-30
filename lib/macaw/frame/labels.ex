@@ -25,7 +25,7 @@ defmodule Macaw.Frame.Labels do
   alias Macaw.Draw.IR.{Element, Transform}
   alias Macaw.Frame.Furniture
   alias Macaw.Frame.Coordinates.Model
-  alias Macaw.Layers.Names
+  alias Macaw.Base.Names
 
   @inset 4
   @baselines %{baseline: nil, middle: "0.32em", top: "0.71em", bottom: "-0.25em"}

@@ -71,6 +71,6 @@ defmodule Macaw.Frame.Catalog.Store do
 
   @doc "Refused: the catalog is read-only."
   @impl Macaw.Layers.Store
-  @spec import(term(), term()) :: {:error, [Macaw.Layers.Fault.t(), ...]}
+  @spec import(term(), term()) :: {:error, [Macaw.Base.Fault.t(), ...]}
   def import(_bundle, _registry), do: {:error, [{[], :read_only}]}
 end

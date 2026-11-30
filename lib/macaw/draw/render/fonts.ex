@@ -50,7 +50,7 @@ defmodule Macaw.Draw.Render.Fonts do
         }
 
   @typedoc "A refusal: faults with their paths."
-  @type error :: {:error, [Macaw.Layers.Fault.t()]}
+  @type error :: {:error, [Macaw.Base.Fault.t()]}
 
   @doc "The directory of the bundled faces, `priv/fonts` of the package."
   @spec bundled_dir() :: String.t()
@@ -141,7 +141,7 @@ defmodule Macaw.Draw.Render.Fonts do
   exist, a family that is not a string, a field of the wrong type; `[]` for one that can
   be used.
   """
-  @spec faults(t()) :: [Macaw.Layers.Fault.t()]
+  @spec faults(t()) :: [Macaw.Base.Fault.t()]
   def faults(%__MODULE__{dirs: dirs, system: system, families: families})
       when is_list(dirs) and is_boolean(system) and is_map(families) do
     missing =

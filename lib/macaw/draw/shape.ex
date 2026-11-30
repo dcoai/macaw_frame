@@ -33,7 +33,7 @@ defmodule Macaw.Draw.Shape do
   }
 
   @typedoc "A refusal: faults with their paths."
-  @type error :: {:error, [Macaw.Layers.Fault.t()]}
+  @type error :: {:error, [Macaw.Base.Fault.t()]}
   @typedoc "Any of the generators the facade constructs."
   @type generator ::
           Line.t()

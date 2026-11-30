@@ -21,7 +21,7 @@ defmodule Macaw.Draw.Scale.Quantile do
 
   @type t :: %__MODULE__{domain: [number()], range: [term()], thresholds: [number()]}
   @typedoc "A refusal: faults with their paths."
-  @type error :: {:error, [Macaw.Layers.Fault.t()]}
+  @type error :: {:error, [Macaw.Base.Fault.t()]}
 
   @doc "A quantile scale with no samples and no range."
   @spec new() :: t()

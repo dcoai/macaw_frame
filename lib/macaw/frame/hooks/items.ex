@@ -24,7 +24,7 @@ defmodule Macaw.Frame.Hooks.Items do
   @epsilon 1.0e-9
 
   @doc "The hit index of a scene: one entry per layer with an event, in drawing order."
-  @spec index(Element.t()) :: [map()] | {:error, [Macaw.Layers.Fault.t()]}
+  @spec index(Element.t()) :: [map()] | {:error, [Macaw.Base.Fault.t()]}
   def index(%Element{} = scene), do: scene |> layers(@identity, %{}, []) |> Enum.reverse()
   def index(_scene), do: Check.bad(:element)
 
@@ -34,7 +34,7 @@ defmodule Macaw.Frame.Hooks.Items do
       iex> Macaw.Frame.Hooks.Items.json(Macaw.Draw.IR.Element.group([]))
       "[]"
   """
-  @spec json(Element.t()) :: String.t() | {:error, [Macaw.Layers.Fault.t()]}
+  @spec json(Element.t()) :: String.t() | {:error, [Macaw.Base.Fault.t()]}
   def json(%Element{} = scene), do: scene |> index() |> JSON.encode!()
   def json(_scene), do: Check.bad(:element)
 
@@ -48,7 +48,7 @@ defmodule Macaw.Frame.Hooks.Items do
   economy only: the pieces are the same with `%{}`.
   """
   @spec pieces(Element.t(), map(), pos_integer()) ::
-          {[{String.t(), String.t()}], map()} | {:error, [Macaw.Layers.Fault.t()]}
+          {[{String.t(), String.t()}], map()} | {:error, [Macaw.Base.Fault.t()]}
   def pieces(scene, cache \\ %{}, size \\ 64)
 
   def pieces(%Element{} = scene, cache, size)

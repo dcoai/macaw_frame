@@ -42,7 +42,7 @@ defmodule Macaw.Draw.Geo.Circle do
   The circle of `radius` degrees about `center`, every `precision` degrees, as a GeoJSON
   `Polygon` (visualize spec/07 §2.5).
   """
-  @spec polygon(keyword() | map()) :: {:ok, t()} | {:error, [Macaw.Layers.Fault.t()]}
+  @spec polygon(keyword() | map()) :: {:ok, t()} | {:error, [Macaw.Base.Fault.t()]}
   def polygon(opts \\ []) do
     with {:ok, %{center: {lon, lat}, radius: radius, precision: precision}} <-
            Options.read(opts, [

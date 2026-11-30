@@ -28,7 +28,7 @@ defmodule Macaw.Draw.Layout.Graph do
   `with_node/2`, over columns rather than rows, with faults where it raised.
   """
 
-  alias Macaw.Layers.Fault
+  alias Macaw.Base.Fault
 
   defstruct ids: [], index: %{}, links: [], node_rows: nil, link_rows: []
 

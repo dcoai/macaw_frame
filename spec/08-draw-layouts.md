@@ -4,7 +4,7 @@
 
 - **Every layout is a pure function** of its options and its input. `Macaw.Draw` holds no processes and no state, and depends on `macaw_layers` and `macaw_data` alone, never on `macaw_component` ([00-overview.md](00-overview.md)). The force simulation, which visualize also ran as a GenServer, is a **pure value stepped by its owner** (§9): under Macaw that owner is the Frame's contained value ([01-components.md](01-components.md)), held in `macaw_live`'s generic contained cell.
 - **Graph data is tables bound to slots with roles, never a new data type** (§1.3). A hierarchy is one slot whose rows carry `id` and `parent` roles; a network is a `links` slot with `source`, `target` and `value` roles and an optional `nodes` slot with an `id` role. `Macaw.Draw` never sees a `Macaw.Data.Table`: the Frame reads the slot's packed columns ([05-data-and-state.md](05-data-and-state.md)) and passes plain lists, and a layout answers **columns**, never rows (§1.4).
-- **Errors are values.** A layout's options are checked once, by its `new/1`, which answers `{:ok, layout}` or `{:error, faults}`, every fault at once, each a `Macaw.Layers.Fault` `{path, reason}`. Input drawn from data (an unknown parent, a cycle, a missing node, a zero value) is a fault or a defined result, never a raise. Nothing here uses or needs try/catch/rescue.
+- **Errors are values.** A layout's options are checked once, by its `new/1`, which answers `{:ok, layout}` or `{:error, faults}`, every fault at once, each a `Macaw.Base.Fault` `{path, reason}`. Input drawn from data (an unknown parent, a cycle, a missing node, a zero value) is a fault or a defined result, never a raise. Nothing here uses or needs try/catch/rescue.
 - **A library's own vocabularies stay atoms;** a document names them as strings, matched by spelling against the layout's list of them (§1.2).
 
 Coordinates are in user units, pixels unless stated otherwise, with the y axis pointing down, as in SVG. Angles are in radians, measured clockwise from 12 o'clock (a point at angle `a` and radius `r` is at `{r · sin a, −r · cos a}`), the convention of chord, pack-in-polar and the radial tree alike.
@@ -38,10 +38,10 @@ Coordinates are in user units, pixels unless stated otherwise, with the y axis p
 Every layout with options is built by one function:
 
 ```elixir
-@spec new(keyword() | map()) :: {:ok, t()} | {:error, [Macaw.Layers.Fault.t()]}
+@spec new(keyword() | map()) :: {:ok, t()} | {:error, [Macaw.Base.Fault.t()]}
 ```
 
-`new/1` reads every option the layout's table lists, fills the defaults, and checks each one. Faults name the option as the path: `{[:padding], {:type, :non_negative_number}}`, `{[:tile], {:unknown, :tile, "spiral"}}`, `{[:wat], :unknown_key}`. Every fault is reported at once and ordered by `Macaw.Layers.Fault.sort/1`. An option given as a string key is read by spelling, as an atom key of the same spelling, so a frame document's map reaches `new/1` unchanged (no atom is made from a key that names no option). `new/0` is `new([])`.
+`new/1` reads every option the layout's table lists, fills the defaults, and checks each one. Faults name the option as the path: `{[:padding], {:type, :non_negative_number}}`, `{[:tile], {:unknown, :tile, "spiral"}}`, `{[:wat], :unknown_key}`. Every fault is reported at once and ordered by `Macaw.Base.Fault.sort/1`. An option given as a string key is read by spelling, as an atom key of the same spelling, so a frame document's map reaches `new/1` unchanged (no atom is made from a key that names no option). `new/0` is `new([])`.
 
 visualize built a layout by a pipeline of setters (`Tree.new() |> Tree.size(...)`), each guarded, so a bad value was a `FunctionClauseError` and an unknown tile atom an `ArgumentError`. Here the setters are not carried over: `new/1` is the one door, so a document's bad option is a fault with a path, never a raise (decision 1).
 
@@ -74,7 +74,7 @@ each enumerated option takes its atom or the string of its spelling, answers the
 ```elixir
 @spec Graph.new(sources :: [term()], targets :: [term()], values :: [number() | nil] | nil,
                 node_ids :: [term()] | nil, default_value :: number()) ::
-        {:ok, Graph.t()} | {:error, [Macaw.Layers.Fault.t()]}
+        {:ok, Graph.t()} | {:error, [Macaw.Base.Fault.t()]}
 ```
 
 - **Nodes.** Without `node_ids`, the nodes are the distinct ids over every source and then every target, in order of first appearance. With `node_ids` (visualize D-110), they are those ids in the nodes slot's order, each `node_index` the row of the nodes slot it came from, so the node's other columns (a name, a group) stay with it; a node no link mentions is an isolated node. A node id given twice in `node_ids` is `{[:nodes, i], {:duplicate, id}}`.
@@ -153,7 +153,7 @@ a node's parent is the construction-time snapshot, siblings' parents are equal, 
 
 ```elixir
 @spec stratify(ids :: [term()], parents :: [term()], opts :: keyword()) ::
-        {:ok, t(), unreached :: [non_neg_integer()]} | {:error, [Macaw.Layers.Fault.t()]}
+        {:ok, t(), unreached :: [non_neg_integer()]} | {:error, [Macaw.Base.Fault.t()]}
 ```
 
 - Row *i* is the node with id `ids[i]` whose parent id is `parents[i]`; its `data` is *i*.

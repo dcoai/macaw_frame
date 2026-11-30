@@ -24,7 +24,7 @@ defmodule Macaw.Frame.Render.Strip do
       [790]
   """
   @spec filter_to_regions(Table.t(), [Incremental.region()], {String.t(), String.t()}, keyword()) ::
-          Table.t() | {:error, [Macaw.Layers.Fault.t()]}
+          Table.t() | {:error, [Macaw.Base.Fault.t()]}
   def filter_to_regions(table, regions, columns, opts \\ [])
 
   def filter_to_regions(%Table{} = table, regions, {x, y}, opts)

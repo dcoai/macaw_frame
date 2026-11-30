@@ -27,7 +27,7 @@ defmodule Macaw.Frame.Layers do
   """
 
   alias Macaw.Frame.{Coordinates, Layer}
-  alias Macaw.Layers.{Fault, Names}
+  alias Macaw.Base.{Fault, Names}
 
   defmodule Registry do
     @moduledoc """

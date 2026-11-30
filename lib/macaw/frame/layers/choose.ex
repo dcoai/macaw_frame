@@ -30,7 +30,7 @@ defmodule Macaw.Frame.Layers.Choose do
   alias Macaw.Draw.IR.Element
   alias Macaw.Frame.{Hit, Layer}
   alias Macaw.Frame.Layer.{Channel, Read, Summary}
-  alias Macaw.Layers.Names
+  alias Macaw.Base.Names
 
   @children %{
     "circle" => Macaw.Frame.Layers.Circle,
@@ -121,7 +121,7 @@ defmodule Macaw.Frame.Layers.Choose do
   The coverage of a choose layer node by its slot's schema (§4.15): a declared value of
   `on` with no case and no `else` is `{path ++ [:cases], {:uncovered, values}}`.
   """
-  @spec coverage(map(), Schema.t() | nil, list()) :: [Macaw.Layers.Fault.t()]
+  @spec coverage(map(), Schema.t() | nil, list()) :: [Macaw.Base.Fault.t()]
   def coverage(layer, %Schema{} = schema, path) do
     with field when field != nil <- on(layer),
          nil <- get(layer, :else),

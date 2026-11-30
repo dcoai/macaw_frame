@@ -26,7 +26,7 @@ This file specifies the behavior, the registry and the kit, every first-cut kind
 
 ### 1.1 Callbacks {#layers-callbacks}
 
-`@behaviour Macaw.Frame.Layer`. Every callback is pure (no process, clock, randomness or ETS) and none raises on any input. A refusal is a list of `Macaw.Layers.Fault`s, each at its path in the frame document.
+`@behaviour Macaw.Frame.Layer`. Every callback is pure (no process, clock, randomness or ETS) and none raises on any input. A refusal is a list of `Macaw.Base.Fault`s, each at its path in the frame document.
 
 | Callback | Contract |
 |---|---|

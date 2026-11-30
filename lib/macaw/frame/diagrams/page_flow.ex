@@ -27,7 +27,7 @@ defmodule Macaw.Frame.Diagrams.PageFlow do
 
   alias Macaw.Frame.Diagrams.Build
   alias Macaw.Frame.TextForms.PageFlow, as: Form
-  alias Macaw.Layers.Fault
+  alias Macaw.Base.Fault
 
   @kinds Form.kinds()
   @shapes Map.new(Form.shapes(), fn [kind, shape] -> {kind, shape} end)

@@ -35,7 +35,8 @@ defmodule Macaw.Frame.Furniture do
   alias Macaw.Frame.Coordinates.{Common, Model}
   alias Macaw.Frame.Scales
   alias Macaw.Frame.Style
-  alias Macaw.Layers.{Names, Theme}
+  alias Macaw.Base.Names
+  alias Macaw.Layers.Theme
 
   @stroke_keys [:stroke, :stroke_width, :stroke_dasharray, :stroke_linecap, :stroke_opacity]
   @text_keys [:fill, :fill_opacity, :text_anchor]

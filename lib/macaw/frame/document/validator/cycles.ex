@@ -8,7 +8,7 @@ defmodule Macaw.Frame.Document.Validator.Cycles do
   alias Macaw.Layers.Var
 
   @doc false
-  @spec faults(map()) :: [Macaw.Layers.Fault.t()]
+  @spec faults(map()) :: [Macaw.Base.Fault.t()]
   def faults(%{styles: %{} = styles}) when not is_struct(styles) do
     for {name, _entry} <- styles, reaches?(styles, name), do: {[:styles, name], :cycle}
   end

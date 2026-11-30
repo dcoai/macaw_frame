@@ -48,7 +48,7 @@ defmodule Macaw.Draw.Shape.Needle do
           cap: cap()
         }
   @typedoc "A refusal: faults with their paths."
-  @type error :: {:error, [Macaw.Layers.Fault.t()]}
+  @type error :: {:error, [Macaw.Base.Fault.t()]}
 
   @doc "A needle reading tuple elements 0 and 1 as angle and length."
   @spec new() :: t()

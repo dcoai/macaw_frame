@@ -19,22 +19,27 @@ Every module table in this specification names, in its last column, the visualiz
 **Dependencies run one way** (macaw spec/00 goal 6):
 
 ```
-macaw_layers ← macaw_data ← macaw_component ← macaw_frame
-                                    ↑
-                                  macaw ← macaw_live
+macaw_base ← macaw_layers ←┐
+     ↑                     ├─ macaw_component ← macaw_frame
+     └──── macaw_data ←────┘         ↑
+                                   macaw ← macaw_live
 ```
 
-- **`macaw_frame` depends on `macaw_layers`, `macaw_data` and `macaw_component`, and on nothing else of the family.** It never depends on `macaw` (the core), `macaw_live` or any adopter (visualize, metresis, Collpa). A Frame compiles, renders in every mode and passes `macaw_component`'s kit with no core and no LiveView process present, as the component contract requires (macaw spec/05 §7).
+- **`macaw_frame` depends on `macaw_base`, `macaw_layers`, `macaw_data` and `macaw_component`, and on nothing else of the family.** `macaw_base` holds what every Macaw package shares: names (`Macaw.Base.Names`), closed vocabularies (`Macaw.Base.Vocabulary`), faults and their formatter (`Macaw.Base.Fault`), schema versions (`Macaw.Base.Version`), the canonical encoding and its digest (`Macaw.Base.Encoding`) and the optional-callback check (`Macaw.Base.Callback`) (macaw_base spec/01; dco-tek/macaw/macaw#478 step 3). `macaw_layers` and `macaw_data` each stand on it, and `macaw_data` no longer on `macaw_layers`. A fault is a `Macaw.Base.Fault`, worded by `Macaw.Base.Fault.format/2` with the words of the package whose reason it is, layers' own reasons by `Macaw.Layers.Words` (macaw_layers#69). It never depends on `macaw` (the core), `macaw_live` or any adopter (visualize, metresis, Collpa). A Frame compiles, renders in every mode and passes `macaw_component`'s kit with no core and no LiveView process present, as the component contract requires (macaw spec/05 §7).
 - **The core and `macaw_live` hold a Frame as they hold any component.** Neither has a case for charts: the core places, binds, fetches and renders the Frame as a cell (macaw spec/06 §3), and `macaw_live` holds its contained value in a generic contained cell (macaw_live spec/02).
-- **Phoenix is reached through `macaw_component` alone.** `Macaw.Draw` depends on `macaw_layers` and on `macaw_data`'s units, quantities and formats only, never on `macaw_component`: it reads colors, themes and the kernel's names from `macaw_layers`, and units, quantities, number and time formatting (`Macaw.Data.Unit`, `Macaw.Data.Quantity`, `Macaw.Data.Format`) from `macaw_data` until the package map moves them to `macaw_units` and `macaw_format` (dco-tek/macaw/macaw#478, 06 §1.1, 07). Stacking is the Frame's to call (07 §8). It never reads a delivery or a slot: a `Macaw.Draw` module that needs a `Macaw.Data.Table`, a `Macaw.Data.Delivery`, a stack or a component name is in the wrong namespace, and a test holds it so (07 `draw-boundary`).
+- **Phoenix is reached through `macaw_component` alone.** `Macaw.Draw` depends on `macaw_base`, `macaw_layers` and on `macaw_data`'s units, quantities and formats only, never on `macaw_component`: it reads names, vocabularies and faults from `macaw_base`, colors and themes from `macaw_layers`, and units, quantities, number and time formatting (`Macaw.Data.Unit`, `Macaw.Data.Quantity`, `Macaw.Data.Format`) from `macaw_data` until the package map moves them to `macaw_units` and `macaw_format` (dco-tek/macaw/macaw#478, 06 §1.1, 07). Stacking is the Frame's to call (07 §8). It never reads a delivery or a slot: a `Macaw.Draw` module that needs a `Macaw.Data.Table`, a `Macaw.Data.Delivery`, a stack or a component name is in the wrong namespace, and a test holds it so (07 `draw-boundary`).
 - **Pure Elixir, no native code** (owner, 2026-11-16). The package has no NIF and no native toolchain, and Nx is not a dependency, not even an optional one: the binary canvas writes its records with the binary constructor (07 §10, 10 §4.5). The raster target needs a resvg binary on the host, not a package (10).
 
 ```test:overview-deps
-macaw_frame's mix.exs names macaw_layers, macaw_data and macaw_component as its only family dependencies, and no module under lib/ references a Macaw.Live, Macaw.Surface, Macaw.State, Macaw.Page or Visualize module; no module under lib/macaw/draw references Macaw.Component, Macaw.Frame, Macaw.Data.Table or Macaw.Data.Delivery
+macaw_frame's mix.exs names macaw_base, macaw_layers, macaw_data and macaw_component as its only family dependencies, and no module under lib/ references a Macaw.Live, Macaw.Surface, Macaw.State, Macaw.Page or Visualize module; no module under lib/macaw/draw references Macaw.Component, Macaw.Frame, Macaw.Data.Table or Macaw.Data.Delivery
+```
+
+```test:overview-base-names
+no file under lib/ or test/ names Macaw.Layers.Names, Macaw.Layers.Vocabulary, Macaw.Layers.Fault, Macaw.Layers.Version, Macaw.Layers.Digest or Macaw.Layers.Callback, nor Macaw.Layers.Document's digest or encoding: they are macaw_base's, Macaw.Base.* and Macaw.Base.Encoding (#132)
 ```
 
 ```test:overview-no-core
-with only macaw_layers, macaw_data and macaw_component loaded, the Frame, the Sparkline and every catalog fragment render in all four modes and pass the component kit with its visual check set
+with only macaw_base, macaw_layers, macaw_data and macaw_component loaded, the Frame, the Sparkline and every catalog fragment render in all four modes and pass the component kit with its visual check set
 ```
 
 ### 1.2 What "frame" means {#overview-word}
@@ -94,12 +99,12 @@ no layer kind module uses Macaw.Component, and the Frame is the only component a
 
 | Namespace | Holds | Depends on | Rules |
 |---|---|---|---|
-| **`Macaw.Draw.*`** | the drawing library: scales (06), shapes and utilities (07), layouts (08), geo (09), the scene IR and its render targets: SVG, canvas, binary canvas, incremental canvas, raster (10) | `macaw_layers` and `macaw_data` (units, format, stack); never `macaw_component` | pure functions: no process, no ETS, no clock, no randomness but a seeded generator, no I/O but the raster target's port (10); errors are values |
-| **`Macaw.Frame.*`** | the components and their contracts: the Frame and its contained value, the Sparkline and the Legend (01); the frame document type (02); coordinate models (03); layer kinds, their registry and kit (04); data and state (05); accessibility (11); the catalogs (13) | `Macaw.Draw`, `macaw_layers`, `macaw_data`, `macaw_component` | components implement `macaw_component`'s contract; documents are `macaw_layers` document types |
+| **`Macaw.Draw.*`** | the drawing library: scales (06), shapes and utilities (07), layouts (08), geo (09), the scene IR and its render targets: SVG, canvas, binary canvas, incremental canvas, raster (10) | `macaw_base` (names, vocabularies, faults), `macaw_layers` and `macaw_data` (units, format, stack); never `macaw_component` | pure functions: no process, no ETS, no clock, no randomness but a seeded generator, no I/O but the raster target's port (10); errors are values |
+| **`Macaw.Frame.*`** | the components and their contracts: the Frame and its contained value, the Sparkline and the Legend (01); the frame document type (02); coordinate models (03); layer kinds, their registry and kit (04); data and state (05); accessibility (11); the catalogs (13) | `Macaw.Draw`, `macaw_base`, `macaw_layers`, `macaw_data`, `macaw_component` | components implement `macaw_component`'s contract; documents are `macaw_layers` document types |
 
 - **The split into packages is a rename of nothing.** When a second consumer of the primitives appears (a Scene, printouts, another component package), `Macaw.Draw` moves into a package `macaw_draw` with every module name unchanged. The catalogs start as `Macaw.Frame.Charts.*`, `Macaw.Frame.Maps.*` and `Macaw.Frame.Diagrams.*` and split out the same way when one needs its own release cadence. One package avoids version churn between packages during a large port (macaw#334, alternatives).
 - **`Macaw.Draw` never reaches up.** It holds no component, no slot, no delivery, no event and no state: a scale takes numbers and times, a shape takes points, a renderer takes the scene. The Frame turns a delivery's columns into what `Macaw.Draw` takes (04).
-- **Errors are values in both.** Every public function of `Macaw.Draw` is total: it answers every term, a wrong argument type included, with a value, never a clause error (06 §1.2). Every public function that can fail on its input answers `{:ok, _}` or `{:error, faults}`, each fault a `{path, reason}` of `Macaw.Layers.Fault`, every one at once, ordered by path; a function raises only as the `!` twin of a value-answering function (macaw spec/00 §4.3). A layer kind, a coordinate model and a component callback may raise as any supplied callback may; the host isolates it by process and nothing in this package catches with `try/rescue`.
+- **Errors are values in both.** Every public function of `Macaw.Draw` is total: it answers every term, a wrong argument type included, with a value, never a clause error (06 §1.2). Every public function that can fail on its input answers `{:ok, _}` or `{:error, faults}`, each fault a `{path, reason}` of `Macaw.Base.Fault`, every one at once, ordered by path; a function raises only as the `!` twin of a value-answering function (macaw spec/00 §4.3). A layer kind, a coordinate model and a component callback may raise as any supplied callback may; the host isolates it by process and nothing in this package catches with `try/rescue`.
 - **Names are strings in documents, matched by spelling.** A slot's, a layer's, a scale's, a style's, a variable's and an event's name is a string, and no atom is ever made from one. The library's own vocabularies (layer kinds, coordinate models, merge rules, scale kinds) stay atoms (macaw_layers spec/01 §1–§2).
 
 ```test:overview-draw-pure

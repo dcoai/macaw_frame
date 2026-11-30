@@ -36,7 +36,7 @@ defmodule Macaw.Frame.Document.Types do
   `:ok`, or every channel whose field's schema type its scale cannot take, by path. A
   slot's schema is a `Macaw.Data.Schema` or a map of field to its type.
   """
-  @spec check_types(term(), term()) :: :ok | {:error, [Macaw.Layers.Fault.t(), ...]}
+  @spec check_types(term(), term()) :: :ok | {:error, [Macaw.Base.Fault.t(), ...]}
   def check_types(design, schemas) when is_map(design) and is_map(schemas) do
     frames = map(Map.get(design, :frames))
 

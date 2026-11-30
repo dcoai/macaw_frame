@@ -50,7 +50,7 @@ defmodule Macaw.Draw.Shape.Area do
   @typedoc "A run's points as `runs_path/2` takes them: `{{x1, y1}, {x0, y0}}`, top and bottom."
   @type pair :: {{number(), number()}, {number(), number()}}
   @typedoc "A refusal: faults with their paths."
-  @type error :: {:error, [Macaw.Layers.Fault.t()]}
+  @type error :: {:error, [Macaw.Base.Fault.t()]}
 
   @doc "An area with `x` from tuple element 0, `y1` from element 1 and the baseline `y0 = 0`."
   @spec new() :: t()

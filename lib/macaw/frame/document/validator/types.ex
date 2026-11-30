@@ -9,7 +9,8 @@ defmodule Macaw.Frame.Document.Validator.Types do
 
   alias Macaw.Frame.Document.{Schema, Validator, Words}
   alias Macaw.Frame.Fact
-  alias Macaw.Layers.{Color, Names, Var}
+  alias Macaw.Base.Names
+  alias Macaw.Layers.{Color, Var}
   alias Macaw.Layers.Color.Typed
 
   @not_names [nil, true, false]
@@ -18,7 +19,7 @@ defmodule Macaw.Frame.Document.Validator.Types do
   @frame_points Words.frame_points()
 
   @doc false
-  @spec check(Schema.type(), term(), list(), map()) :: [Macaw.Layers.Fault.t()]
+  @spec check(Schema.type(), term(), list(), map()) :: [Macaw.Base.Fault.t()]
   def check(_type, %Var{name: name}, path, ctx), do: var(name, path, ctx)
   def check(_type, %Fact{} = fact, path, ctx), do: fact(fact, path, ctx)
 
@@ -192,7 +193,7 @@ defmodule Macaw.Frame.Document.Validator.Types do
   @doc false
   # A name declared under its kind's map (§10.1), checked against an empty set when the
   # declaring map is absent; a fragment's walk looks nothing up.
-  @spec ref(atom(), String.t(), list(), map()) :: [Macaw.Layers.Fault.t()]
+  @spec ref(atom(), String.t(), list(), map()) :: [Macaw.Base.Fault.t()]
   def ref(_kind, _name, _path, %{refs?: false}), do: []
 
   def ref(:scale, name, path, ctx) do

@@ -38,7 +38,7 @@ defmodule Macaw.Draw.IR.Path do
 
   @type t :: %__MODULE__{commands: [command()], metadata: map()}
   @typedoc "A refusal: faults with their paths."
-  @type error :: {:error, [Macaw.Layers.Fault.t()]}
+  @type error :: {:error, [Macaw.Base.Fault.t()]}
 
   @path {:struct, __MODULE__, :path}
 
@@ -506,7 +506,7 @@ defmodule Macaw.Draw.IR.Path do
   @doc false
   # The faults of a path's commands, each `{[:commands, i], {:bad_command, command}}`
   # (spec/10 §2.5): a command of no shape in spec/10 §1.2.
-  @spec bad_commands(list()) :: [Macaw.Layers.Fault.t()]
+  @spec bad_commands(list()) :: [Macaw.Base.Fault.t()]
   def bad_commands(commands) do
     for {command, i} <- Enum.with_index(commands),
         not command?(command),

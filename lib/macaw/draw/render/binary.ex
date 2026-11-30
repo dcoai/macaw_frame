@@ -84,7 +84,7 @@ defmodule Macaw.Draw.Render.Binary do
   @type precision :: :f32 | :f64
 
   @typedoc "A refusal: faults with their paths."
-  @type error :: {:error, [Macaw.Layers.Fault.t()]}
+  @type error :: {:error, [Macaw.Base.Fault.t()]}
 
   @opcodes [
     %{name: :version, byte: 0x00, version: 2, record: "the version of the records after it"},

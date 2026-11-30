@@ -49,7 +49,7 @@ defmodule Macaw.Draw.Render.SVG do
   alias Macaw.Layers.Color
 
   @typedoc "A refusal: faults with their paths."
-  @type error :: {:error, [Macaw.Layers.Fault.t()]}
+  @type error :: {:error, [Macaw.Base.Fault.t()]}
 
   @xmlns "http://www.w3.org/2000/svg"
 
@@ -265,7 +265,7 @@ defmodule Macaw.Draw.Render.SVG do
   # `Macaw.Draw.SVG.Element.from_ir/1` takes these, so the builder and the renderer write
   # one markup (spec/07 §24, spec/10 §3.2). A clipped node is two elements, its
   # definition and itself.
-  @spec tree(term(), [term()], map(), map()) :: {[Tag.t()], [Macaw.Layers.Fault.t()]}
+  @spec tree(term(), [term()], map(), map()) :: {[Tag.t()], [Macaw.Base.Fault.t()]}
   def tree(%Element{clip: %{shape: %Element{} = shape, keep: keep}} = node, path, inherited, ctx)
       when keep in [:inside, :outside] do
     shape = %{shape | transform: nil, clip: nil}
@@ -357,7 +357,7 @@ defmodule Macaw.Draw.Render.SVG do
   # Every fault of a node and everything under it, by path, writing nothing: the check the
   # canvas encoders run before they write, so every target refuses one scene alike
   # (spec/10 §2.5).
-  @spec faults(term(), [term()]) :: [Macaw.Layers.Fault.t()]
+  @spec faults(term(), [term()]) :: [Macaw.Base.Fault.t()]
   def faults(node, path \\ [])
 
   def faults(%Element{clip: %{shape: %Element{} = shape, keep: keep}} = node, path)

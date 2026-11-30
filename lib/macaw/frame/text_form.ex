@@ -24,7 +24,7 @@ defmodule Macaw.Frame.TextForm do
   """
 
   alias Macaw.Frame.Document
-  alias Macaw.Layers.Fault
+  alias Macaw.Base.Fault
 
   @typedoc "Where a path of the fragment was written: line, column and length, from 1."
   @type position :: {pos_integer(), pos_integer(), non_neg_integer()}
@@ -190,7 +190,7 @@ defmodule Macaw.Frame.TextForm do
   """
   @spec format(term()) :: String.t()
   def format({[:text, line, column], reason}) when is_integer(line) and is_integer(column),
-    do: "line #{line}, column #{column}: #{Macaw.Frame.Document.Validator.Words.words(reason)}"
+    do: "line #{line}, column #{column}: #{Macaw.Frame.Document.Validator.Words.sentence(reason)}"
 
   def format(fault), do: Document.format(fault)
 end

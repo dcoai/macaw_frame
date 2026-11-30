@@ -16,7 +16,7 @@ defmodule Macaw.Frame.Summary.Layers do
   alias Macaw.Frame.Coordinates.Model
   alias Macaw.Frame.Layer.{Label, Read}
   alias Macaw.Frame.Layer.Summary, as: Contribution
-  alias Macaw.Layers.Names
+  alias Macaw.Base.Names
 
   # The hierarchy layouts, whose `field` is the value each node is sized by.
   @hierarchies ["tree", "cluster", "pack", "partition", "treemap"]

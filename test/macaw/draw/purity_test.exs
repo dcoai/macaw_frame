@@ -1,10 +1,10 @@
 defmodule Macaw.Draw.PurityTest do
-  # Macaw.Draw is a library of pure functions that depends on macaw_layers and macaw_data
-  # alone (spec/06 §1.1), read from the compiled modules' own import tables: every remote
-  # call a module can make is there.
+  # Macaw.Draw is a library of pure functions that depends on macaw_base, macaw_layers and
+  # macaw_data alone (spec/06 §1.1), read from the compiled modules' own import tables:
+  # every remote call a module can make is there.
   use ExUnit.Case, async: true
 
-  @allowed_prefixes ~w(Macaw.Draw Macaw.Layers Macaw.Data)
+  @allowed_prefixes ~w(Macaw.Draw Macaw.Base Macaw.Layers Macaw.Data)
 
   # The calls that read state or the clock, whatever module they are in.
   @impure [
@@ -85,7 +85,7 @@ defmodule Macaw.Draw.PurityTest do
 
   # scales-draw-pure
   @tag verifies: ["spec/06-draw-scales.md#scales-draw-pure"]
-  test "a scan of every Macaw.Draw module's remote calls finds none outside Macaw.Draw, Macaw.Layers, Macaw.Data, Elixir's standard library and Erlang's, and none to the process dictionary, :rand's implicit state, ETS, :persistent_term, Application or the system clock; Port and System.find_executable appear in Macaw.Draw.Render.Raster alone",
+  test "a scan of every Macaw.Draw module's remote calls finds none outside Macaw.Draw, Macaw.Base, Macaw.Layers, Macaw.Data, Elixir's standard library and Erlang's, and none to the process dictionary, :rand's implicit state, ETS, :persistent_term, Application or the system clock; Port and System.find_executable appear in Macaw.Draw.Render.Raster alone",
     do: scales_draw_pure()
 
   defp scales_draw_pure do

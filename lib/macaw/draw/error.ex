@@ -4,8 +4,8 @@ defmodule Macaw.Draw.Error do
 
   A twin raises exactly where its value twin answers `{:error, faults}`, and carries those
   faults on `:reason` unchanged, so a test asserts the terms without parsing words. The
-  message words each fault with `Macaw.Layers.Fault.format/2`, its empty path named
-  `argument`:
+  message words each fault with `Macaw.Base.Fault.format/2` and layers' words for layers'
+  own reasons (`Macaw.Layers.Words`), its empty path named `argument`:
 
       iex> error = Macaw.Draw.Error.exception(reason: [{[0], {:not_positive, 0}}])
       iex> {error.reason, Exception.message(error)}
@@ -14,7 +14,7 @@ defmodule Macaw.Draw.Error do
 
   defexception [:reason, :message]
 
-  @type t :: %__MODULE__{reason: [Macaw.Layers.Fault.t()], message: String.t()}
+  @type t :: %__MODULE__{reason: [Macaw.Base.Fault.t()], message: String.t()}
 
   @impl true
   def exception(opts) when is_list(opts) do
@@ -25,7 +25,7 @@ defmodule Macaw.Draw.Error do
   defp words(faults) when is_list(faults) do
     Enum.map_join(faults, "; ", fn
       {path, _reason} = fault when is_list(path) ->
-        Macaw.Layers.Fault.format(fault, root: "argument")
+        Macaw.Base.Fault.format(fault, root: "argument", words: &Macaw.Layers.Words.words/1)
 
       other ->
         inspect(other)

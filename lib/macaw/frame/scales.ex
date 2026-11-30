@@ -24,7 +24,8 @@ defmodule Macaw.Frame.Scales do
   alias Macaw.Draw.Scale
   alias Macaw.Draw.Scale.Band
   alias Macaw.Frame.Fact
-  alias Macaw.Layers.{Fault, Names, Theme}
+  alias Macaw.Base.{Fault, Names}
+  alias Macaw.Layers.Theme
 
   @color_kinds [:sequential, :diverging]
   @clamped [:linear, :log, :power, :sqrt, :symlog, :time, :radial] ++ @color_kinds

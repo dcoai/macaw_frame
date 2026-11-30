@@ -35,7 +35,7 @@ defmodule Macaw.Draw.Geo.Delaunay do
           hull: [non_neg_integer()]
         }
   @typedoc "A refusal: faults with their paths."
-  @type error :: {:error, [Macaw.Layers.Fault.t()]}
+  @type error :: {:error, [Macaw.Base.Fault.t()]}
 
   @doc """
   The triangulation of a list of `{x, y}` points (spec/09 §9.1). Fewer than three points
@@ -56,7 +56,7 @@ defmodule Macaw.Draw.Geo.Delaunay do
 
   @doc false
   # The faults of a point list: each element that is no pair of numbers.
-  @spec point_faults([term()]) :: [Macaw.Layers.Fault.t()]
+  @spec point_faults([term()]) :: [Macaw.Base.Fault.t()]
   def point_faults(points) do
     for {p, i} <- Enum.with_index(points), not point?(p), do: {[i], {:type, :point}}
   end

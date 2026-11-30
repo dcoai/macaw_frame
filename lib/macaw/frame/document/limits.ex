@@ -19,7 +19,7 @@ defmodule Macaw.Frame.Document.Limits do
       [{[:frames, "main", :axes, 0, :ticks], {:limit, :ticks, 1000, 5000}}]
   """
 
-  alias Macaw.Layers.Fault
+  alias Macaw.Base.Fault
 
   @defaults %{ticks: 1_000, iterations: 10_000, counts: 1_000_000}
   @kernel Map.keys(Macaw.Layers.Limits.defaults())

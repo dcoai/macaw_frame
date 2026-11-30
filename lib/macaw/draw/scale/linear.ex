@@ -20,7 +20,7 @@ defmodule Macaw.Draw.Scale.Linear do
 
   @type t :: %__MODULE__{domain: [number()], range: [number()], clamp?: boolean()}
   @typedoc "A refusal: faults with their paths."
-  @type error :: {:error, [Macaw.Layers.Fault.t()]}
+  @type error :: {:error, [Macaw.Base.Fault.t()]}
 
   @doc "The default scale: domain `[0, 1]`, range `[0, 1]`, no clamping."
   @spec new() :: t()

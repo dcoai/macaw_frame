@@ -9,7 +9,7 @@ defmodule Macaw.Frame.Document.Validator.Palette do
   alias Macaw.Layers.Theme
 
   @doc false
-  @spec held(atom(), map(), list(), map()) :: [Macaw.Layers.Fault.t()]
+  @spec held(atom(), map(), list(), map()) :: [Macaw.Base.Fault.t()]
   def held(:design, %{theme: %{} = node}, path, _ctx) when not is_struct(node) do
     case Theme.new(node) do
       {:ok, theme} -> Theme.unsafe(theme) |> under(path ++ [:theme])

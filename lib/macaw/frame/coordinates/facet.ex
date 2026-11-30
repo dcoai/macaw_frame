@@ -28,7 +28,7 @@ defmodule Macaw.Frame.Coordinates.Facet do
   alias Macaw.Frame.{Clip, Coordinates, Furniture, Labels, Scales}
   alias Macaw.Frame.Furniture.Legend
   alias Macaw.Frame.Coordinates.{Common, Model}
-  alias Macaw.Layers.Names
+  alias Macaw.Base.Names
 
   @margin %{top: 20, right: 20, bottom: 30, left: 40}
   @zero %{top: 0, right: 0, bottom: 0, left: 0}

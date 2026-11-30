@@ -41,7 +41,7 @@ defmodule Macaw.Draw.Shape.Arc do
           pad_radius: (term() -> term()) | nil
         }
   @typedoc "A refusal: faults with their paths."
-  @type error :: {:error, [Macaw.Layers.Fault.t()]}
+  @type error :: {:error, [Macaw.Base.Fault.t()]}
 
   @pi :math.pi()
   @half_pi :math.pi() / 2

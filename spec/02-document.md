@@ -20,7 +20,7 @@ Names in a design are strings, matched by spelling. The library's own vocabulari
 | `Macaw.Frame.Document.Validator.*` | the validator's parts: bindings, colors, context, cycles, defaults, domain, frames, generators, held, motion, palette, types, units, words | `Visualize.Chart.Validator.Bindings`, `.Colors`, `.Context`, `.Cycles`, `.Defaults`, `.Domain`, `.Frames`, `.Generators`, `.Held`, `.Motion`, `.Palette`, `.Types`, `.Units`, `.Words` |
 | `Macaw.Frame.Document.Migration` | the version line's steps and `canonical/1` | `Visualize.Chart.Migration.canonical/1`, `Migration.Named` (the steps themselves are new: the line starts at 1, §9) |
 | `Macaw.Frame.Document.Tags` | the type's `$` tag table (`use Macaw.Layers.Tags`) | `Visualize.Chart.Type.Tags`, `Visualize.Chart.Codec.Tags` |
-| `Macaw.Frame.Document.Words` | `keys/0` and `atoms/0`, the closed vocabularies a reader looks words up in | `Visualize.Chart.Words` (lookups through `Macaw.Layers.Vocabulary`) |
+| `Macaw.Frame.Document.Words` | `keys/0` and `atoms/0`, the closed vocabularies a reader looks words up in | `Visualize.Chart.Words` (lookups through `Macaw.Base.Vocabulary`) |
 | `Macaw.Frame.Document.Limits` | the type's counts: ticks, iterations and the counts a step reads | `Visualize.Chart.Limits` (`counts/2`; `structure/2` is `Macaw.Layers.Limits`) |
 | `Macaw.Frame.Text` | a text's parts, holes and lines; widths through `Macaw.Draw.Text.width/2,3` on the Frame's resolved measurer: `measurer/2` resolves it, `measure/2` reads it and `in_font/2` sets it in a style's font (07 §20) | `Visualize.Chart.Text` |
 | `Macaw.Frame.Style` | style resolution, merge, projection and binding | `Visualize.Chart.Style` |
@@ -46,7 +46,7 @@ Names in a design are strings, matched by spelling. The library's own vocabulari
 | Behavior | What it supplies | § |
 |---|---|---|
 | `Macaw.Layers.Document` | `validate/1`: every fault of a value, ordered by path | 10 |
-| `Macaw.Layers.Version` | `current/0` and `step/2`, the type's own version line | 9 |
+| `Macaw.Base.Version` | `current/0` and `step/2`, the type's own version line | 9 |
 | `Macaw.Layers.Fragment` | `root/0`, `key/2`, `identity/2`, `kinds/0`, `wrapper/1`, `place/3`, `holes/3`, `bind_holes/4`, `normalize/4`, `under/3`, `scope/3`, `place_whole/2`, `inline/2`, `decompose/1` | 8, 16 |
 | `Macaw.Layers.Form` | `tags/0`, `keys/0`, `atoms/0`, `encode_value/1`, `decode_value/2`, `name_map?/1` | 11 |
 
@@ -1225,7 +1225,7 @@ reading 2,000 documents with fresh key, kind, op, generator and category spellin
 
 ### 10.1 The fault and its order {#validation-faults}
 
-`validate/1` answers `:ok` or `{:error, faults}` with **every** fault, each `{path, reason}` (`Macaw.Layers.Fault`), ordered by path. The path runs from the design to the value: `[:layers, 1, :channels, "y"]`, `[:styles, "series", :stroke]`, `[:frames, "main", :axes, 0, :scale]`, `[]` for the design. A key the type does not know stays its string. `Macaw.Frame.Document.format/1` words a fault through `Macaw.Layers.Fault.format/2` with `root: "design"` and this type's words for its own reasons.
+`validate/1` answers `:ok` or `{:error, faults}` with **every** fault, each `{path, reason}` (`Macaw.Base.Fault`), ordered by path. The path runs from the design to the value: `[:layers, 1, :channels, "y"]`, `[:styles, "series", :stroke]`, `[:frames, "main", :axes, 0, :scale]`, `[]` for the design. A key the type does not know stays its string. `Macaw.Frame.Document.format/1` words a fault through `Macaw.Base.Fault.format/2` with `root: "design"` and, as `words:`, layers' words for layers' own reasons (`Macaw.Layers.Words`) first, so such a reason reads one way whatever the type, then this type's words for its own reasons; base words the general ones.
 
 For every node, in order: unknown keys; required keys; the type of every present value, recursing; enumerations; references (a scale against the frame's `scales`, a style against `styles` and the palette, a slot against `slots`, a variable against `vars`, a field against the slot or the steps' outputs, a paint against `defs`, a slot of the theme against its slots); then each layer kind's and the model's own checks. A variable is accepted after its declaration is checked; nothing under it is examined.
 
@@ -1235,7 +1235,7 @@ a design with four faults in four nodes answers all four, ordered by path; forma
 
 ### 10.2 The reasons {#validation-reasons}
 
-The kernel's reasons (macaw_layers 01 §3) and `Macaw.Data.Parameter`'s keep their words. This type's own:
+The general reasons (macaw_base 01 §3, worded by `Macaw.Base.Fault`), layers' own (macaw_layers 01 §3, worded by `Macaw.Layers.Words`) and `Macaw.Data.Parameter`'s keep their words. This type's own:
 
 | Reason | Meaning |
 |---|---|
@@ -1361,7 +1361,7 @@ a registered test form reads a text into a fragment and its source map; a syntax
 
 ```elixir
 @spec compile(design :: map(), Macaw.Component.Context.t(), keyword()) ::
-        {:ok, Macaw.Frame.Compiled.t()} | {:error, [Macaw.Layers.Fault.t()]}
+        {:ok, Macaw.Frame.Compiled.t()} | {:error, [Macaw.Base.Fault.t()]}
 ```
 
 Options: `vars:` (the values of the design's variables, bound ones at their current state value), `fetch:` (a store's fetch, for a composite's references), `registry:` (the layer kinds, models, operations, text forms and presets; for a Frame, the registry its module fixes, [01-components](01-components.md) §2.3), `generators:`, `urls:`, `profile:`, `limits:`, `ceiling:` (the point count above which a layer leaves SVG, `1000`), `motion:` (`:full` or `:reduce`).
@@ -1455,7 +1455,7 @@ a bound variable that stands in a style restyles without re-flattening or re-val
 ```elixir
 @type design :: map()
 @type fragment :: map()
-@type fault :: Macaw.Layers.Fault.t()
+@type fault :: Macaw.Base.Fault.t()
 
 @spec read(String.t() | map(), keyword()) :: {:ok, design} | {:error, [fault]}
 @spec check(term(), keyword()) :: {:ok, design} | {:error, [fault]}

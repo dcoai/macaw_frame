@@ -30,7 +30,7 @@ defmodule Macaw.Draw.Geo.Voronoi do
   @type bounds :: {number(), number(), number(), number()}
   @type t :: %__MODULE__{delaunay: Delaunay.t(), bounds: bounds(), circumcenters: [point()]}
   @typedoc "A refusal: faults with their paths."
-  @type error :: {:error, [Macaw.Layers.Fault.t()]}
+  @type error :: {:error, [Macaw.Base.Fault.t()]}
 
   @doc """
   The diagram of `points` bounded by `bounds`, `{x0, y0, x1, y1}` with `x0 < x1` and

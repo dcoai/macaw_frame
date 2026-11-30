@@ -35,7 +35,7 @@ defmodule Macaw.Draw.Contour.Density do
           thresholds: [number()] | pos_integer()
         }
   @typedoc "A refusal: faults with their paths."
-  @type error :: {:error, [Macaw.Layers.Fault.t()]}
+  @type error :: {:error, [Macaw.Base.Fault.t()]}
 
   @doc """
   A density estimator, its options checked at once (spec/09 §12.1): `size` (`{w, h}`

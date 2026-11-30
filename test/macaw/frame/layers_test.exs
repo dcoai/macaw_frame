@@ -35,7 +35,7 @@ defmodule Macaw.Frame.LayersTest do
                 {[:layer, "dot"], {:named_twice, Macaw.Frame.Test.LayerKinds.Twin, Dot}},
                 {[Behaviorless, Enum], :no_behavior}
               ]
-              |> Macaw.Layers.Fault.sort()}
+              |> Macaw.Base.Fault.sort()}
 
     # The digest ignores registration order and changes with membership.
     {:ok, ab} = Layers.registry([LayerKinds, More])

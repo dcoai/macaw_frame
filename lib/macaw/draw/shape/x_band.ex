@@ -37,7 +37,7 @@ defmodule Macaw.Draw.Shape.XBand do
           label: (term() -> term()) | nil
         }
   @typedoc "A refusal: faults with their paths."
-  @type error :: {:error, [Macaw.Layers.Fault.t()]}
+  @type error :: {:error, [Macaw.Base.Fault.t()]}
 
   @doc "An x-band reading tuple elements 0 and 1 as its edges, extent `0` to `100`, the brush's fill."
   @spec new() :: t()

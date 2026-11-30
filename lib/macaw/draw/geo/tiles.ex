@@ -39,7 +39,7 @@ defmodule Macaw.Draw.Geo.Tiles do
         }
 
   @typedoc "A refusal: faults with their paths."
-  @type error :: {:error, [Macaw.Layers.Fault.t()]}
+  @type error :: {:error, [Macaw.Base.Fault.t()]}
 
   @doc """
   `:ok` when the projection is tile-aligned (spec/09 §7.1): `:mercator`, a zero center
@@ -173,7 +173,7 @@ defmodule Macaw.Draw.Geo.Tiles do
       for(name <- Enum.uniq(names), name not in ~w(z x y s), do: {[:url], {:placeholder, name}}) ++
         if("s" in names and subdomains == [], do: [{[:subdomains], :required}], else: [])
 
-    if faults == [], do: :ok, else: {:error, Macaw.Layers.Fault.sort(faults)}
+    if faults == [], do: :ok, else: {:error, Macaw.Base.Fault.sort(faults)}
   end
 
   def check_template(template, subdomains),

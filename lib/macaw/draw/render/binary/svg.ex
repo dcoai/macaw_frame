@@ -75,7 +75,7 @@ defmodule Macaw.Draw.Render.Binary.SVG do
       <<0x04, 1::little-32, 0.0::little-float-64, 0.0::little-float-64, 1.0::little-float-64, 1.0::little-float-64>>
   """
   @spec encode_tree(Element.t(), Binary.precision()) ::
-          binary() | {:error, [Macaw.Layers.Fault.t()]}
+          binary() | {:error, [Macaw.Base.Fault.t()]}
   def encode_tree(%Element{} = element, precision) when precision in [:f32, :f64] do
     ctx = %{precision: precision, ids: Defs.ids(element)}
     {records, paints} = encode(element, ctx, %{}, %{})

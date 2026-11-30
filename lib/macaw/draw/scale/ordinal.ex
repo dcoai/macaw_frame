@@ -3,7 +3,7 @@ defmodule Macaw.Draw.Scale.Ordinal do
   A discrete scale, a category to a range element (spec/06 §9).
 
   `apply/2` finds the first domain element equal (`==`) to the value, else the first of
-  the same spelling (`Macaw.Layers.Names.same?/2`: `:ok` and `"ok"` are one category), and
+  the same spelling (`Macaw.Base.Names.same?/2`: `:ok` and `"ok"` are one category), and
   answers the range element at its index, the range cycling when the domain is longer. A
   value the domain lacks answers `unknown`, `nil` by default; the domain is never extended
   implicitly.
@@ -17,7 +17,7 @@ defmodule Macaw.Draw.Scale.Ordinal do
   @behaviour Macaw.Draw.Scale.Behaviour
 
   alias Macaw.Draw.Scale.Check
-  alias Macaw.Layers.Names
+  alias Macaw.Base.Names
 
   @derive {Inspect, except: [:index, :spelled, :values]}
   defstruct domain: [], range: [], unknown: nil, index: %{}, spelled: %{}, values: {}
@@ -31,7 +31,7 @@ defmodule Macaw.Draw.Scale.Ordinal do
           values: tuple()
         }
   @typedoc "A refusal: faults with their paths."
-  @type error :: {:error, [Macaw.Layers.Fault.t()]}
+  @type error :: {:error, [Macaw.Base.Fault.t()]}
 
   @doc "An ordinal scale with no domain and no range."
   @spec new() :: t()

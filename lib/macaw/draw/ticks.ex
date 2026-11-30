@@ -31,7 +31,7 @@ defmodule Macaw.Draw.Ticks do
   @nice_passes 10
 
   @typedoc "A refusal: faults with their paths."
-  @type error :: {:error, [Macaw.Layers.Fault.t()]}
+  @type error :: {:error, [Macaw.Base.Fault.t()]}
 
   @doc """
   d3's `ticks(start, stop, count)`: about `count` nice values inside the span, ascending,
@@ -177,7 +177,7 @@ defmodule Macaw.Draw.Ticks do
 
   defp count(length, spacing), do: (abs(length) / spacing) |> trunc() |> max(2) |> min(10)
 
-  @orientations Macaw.Layers.Vocabulary.table([:top, :right, :bottom, :left])
+  @orientations Macaw.Base.Vocabulary.table([:top, :right, :bottom, :left])
 
   @doc false
   # An orientation read by spelling (spec/06 §1.3): the atom, or its string.
@@ -185,7 +185,7 @@ defmodule Macaw.Draw.Ticks do
   def orientation(orient) when orient in [:top, :right, :bottom, :left], do: {:ok, orient}
 
   def orientation(orient) when is_binary(orient) do
-    case Macaw.Layers.Vocabulary.fetch(@orientations, orient) do
+    case Macaw.Base.Vocabulary.fetch(@orientations, orient) do
       {:ok, o} -> {:ok, o}
       :error -> {:error, {:unknown, :orientation, orient}}
     end

@@ -38,7 +38,8 @@ defmodule Macaw.Frame.Catalog do
 
   alias Macaw.Frame.Catalog.Use
   alias Macaw.Frame.Document
-  alias Macaw.Layers.{Fault, Var}
+  alias Macaw.Base.Fault
+  alias Macaw.Layers.Var
 
   @typedoc "A catalog parameter's type (§1.1)."
   @type parameter_type ::

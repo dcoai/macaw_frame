@@ -27,7 +27,7 @@ defmodule Macaw.Draw.Layout.Hierarchy do
   """
 
   alias Macaw.Draw.Layout
-  alias Macaw.Layers.Fault
+  alias Macaw.Base.Fault
 
   defstruct [
     :data,

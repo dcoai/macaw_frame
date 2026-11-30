@@ -423,7 +423,7 @@ defmodule Macaw.Frame.Value do
     %{
       size: size,
       digest:
-        case Macaw.Layers.Document.digest(document) do
+        case Macaw.Base.Encoding.digest(document) do
           {:ok, digest} -> digest
           {:error, _faults} -> nil
         end,

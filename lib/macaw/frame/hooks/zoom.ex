@@ -16,7 +16,7 @@ defmodule Macaw.Frame.Hooks.Zoom do
   @type t :: %{k: number(), x: number(), y: number()}
 
   @typedoc "A refusal: faults with their paths."
-  @type error :: {:error, [Macaw.Layers.Fault.t()]}
+  @type error :: {:error, [Macaw.Base.Fault.t()]}
 
   defguardp transform?(t)
             when is_map(t) and is_number(:erlang.map_get(:k, t)) and

@@ -76,7 +76,7 @@ defmodule Macaw.Frame.Benchmark do
   @type stream_result :: %{required(:config) => map(), optional(atom()) => stream_measure()}
 
   @typedoc "A refusal: faults with their paths."
-  @type error :: {:error, [Macaw.Layers.Fault.t()]}
+  @type error :: {:error, [Macaw.Base.Fault.t()]}
 
   @warmup 10
   @all_targets [:svg, :canvas, :binary, :incremental]

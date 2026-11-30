@@ -29,7 +29,7 @@ defmodule Macaw.Draw.Quantity do
   @typedoc "A measure: a unit code and a quantity, either or both absent."
   @type measure :: %{optional(:unit) => String.t() | nil, optional(:quantity) => atom() | nil}
   @typedoc "A refusal: faults with their paths."
-  @type error :: {:error, [Macaw.Layers.Fault.t()]}
+  @type error :: {:error, [Macaw.Base.Fault.t()]}
 
   @numeric [Linear, Power, Radial]
   @logarithmic [Log, Symlog]

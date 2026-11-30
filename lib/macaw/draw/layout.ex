@@ -11,7 +11,7 @@ defmodule Macaw.Draw.Layout do
   - **Options** (§1.1). A layout with options is built by `new/1`, which reads every
     option its table lists through `check/2`: a key given as a string is read by its
     spelling, an unknown key is `{[key], :unknown_key}`, and a bad value is a fault with
-    the option as its path, every fault at once, ordered by `Macaw.Layers.Fault.sort/1`.
+    the option as its path, every fault at once, ordered by `Macaw.Base.Fault.sort/1`.
   - **Vocabularies** (§1.2). An enumerated option is one of the layout's own atoms, or the
     string of its spelling, read by `spell/2`; no atom is ever made from text.
   - **Columns** (§1.4). Each layout's `columns` function answers a map from column name,
@@ -24,7 +24,7 @@ defmodule Macaw.Draw.Layout do
   """
 
   alias Macaw.Draw.IR.Path
-  alias Macaw.Layers.Fault
+  alias Macaw.Base.Fault
 
   @typedoc """
   The type of one option, as `check/2` reads it:

@@ -11,7 +11,7 @@ defmodule Macaw.Frame.Style.Explain do
   @drawn_parts [:fill, :stroke, :marker, :font, :text]
 
   @doc false
-  @spec explain(Compiled.t(), keyword()) :: {:ok, map()} | {:error, [Macaw.Layers.Fault.t(), ...]}
+  @spec explain(Compiled.t(), keyword()) :: {:ok, map()} | {:error, [Macaw.Base.Fault.t(), ...]}
   def explain(%Compiled{} = compiled, opts) do
     at = Keyword.get(opts, :at)
 

@@ -43,7 +43,7 @@ defmodule Macaw.Draw.IR.Motion do
   @type transition :: [{property(), number(), atom()}]
 
   @typedoc "A refusal: faults with their paths."
-  @type error :: {:error, [Macaw.Layers.Fault.t()]}
+  @type error :: {:error, [Macaw.Base.Fault.t()]}
 
   # The easing is sampled at t = 0, 0.05, …, 1: CSS's `linear()` and the hooks read the
   # same points (spec/10 §1.5).

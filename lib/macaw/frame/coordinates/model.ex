@@ -85,6 +85,6 @@ defmodule Macaw.Frame.Coordinates.Model do
           layers: [map()],
           writes_from: map(),
           sync: String.t() | nil,
-          warnings: [Macaw.Layers.Fault.t()]
+          warnings: [Macaw.Base.Fault.t()]
         }
 end

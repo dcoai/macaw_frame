@@ -64,7 +64,7 @@ defmodule Macaw.Draw.Geo.OptionsTest do
     assert Projection.new("not_a_projection_zq7") ==
              {:error, [{[:type], {:unknown, :projection, "not_a_projection_zq7"}}]}
 
-    # No atom is made from document text: names are read through Macaw.Layers.Vocabulary,
+    # No atom is made from document text: names are read through Macaw.Base.Vocabulary,
     # and no geo or contour module converts a string to an atom.
     makers = ~r/String\.to_(existing_)?atom|binary_to_(existing_)?atom|List\.to_(existing_)?atom/
 

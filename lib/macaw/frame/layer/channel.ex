@@ -33,7 +33,7 @@ defmodule Macaw.Frame.Layer.Channel do
 
   alias Macaw.Data.Operations
   alias Macaw.Data.Operations.Option
-  alias Macaw.Layers.Fault
+  alias Macaw.Base.Fault
 
   @roles [:position, :edge, :size, :share, :angle, :radius, :color, :series, :geometry, :text]
   @families ["x", "y", "angle", "r", "color", "size"]

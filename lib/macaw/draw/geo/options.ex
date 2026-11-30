@@ -3,10 +3,10 @@ defmodule Macaw.Draw.Geo.Options do
   # The option reader every geo module's `new` shares (spec/09 §1, spec/08 §1.1): a keyword
   # list or a map, each key an atom or the string of its spelling, every option checked and
   # every fault answered at once, each at its option's path, ordered by
-  # `Macaw.Layers.Fault.sort/1`. No atom is made from a key: a key that spells no option is
+  # `Macaw.Base.Fault.sort/1`. No atom is made from a key: a key that spells no option is
   # `{[key], :unknown_key}` at the key as given.
 
-  alias Macaw.Layers.{Fault, Vocabulary}
+  alias Macaw.Base.{Fault, Vocabulary}
 
   @type fault :: Fault.t()
   @typedoc "An option's checker: the value read, or the reason it is refused."

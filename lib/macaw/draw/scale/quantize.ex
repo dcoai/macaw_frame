@@ -19,7 +19,7 @@ defmodule Macaw.Draw.Scale.Quantize do
 
   @type t :: %__MODULE__{domain: [number()], range: [term()]}
   @typedoc "A refusal: faults with their paths."
-  @type error :: {:error, [Macaw.Layers.Fault.t()]}
+  @type error :: {:error, [Macaw.Base.Fault.t()]}
 
   @doc "A quantize scale over `[0, 1]` with no range."
   @spec new() :: t()

@@ -78,7 +78,7 @@ defmodule Macaw.Frame.Document.Facts do
   slot's `types` disagrees with is `{:schema_type, field, declared, described}` at
   `[:slots, slot, :types, field]`. `colors` is the page's colors, as `resolve/3` reads them.
   """
-  @spec check(term(), term(), map()) :: :ok | {:error, [Macaw.Layers.Fault.t(), ...]}
+  @spec check(term(), term(), map()) :: :ok | {:error, [Macaw.Base.Fault.t(), ...]}
   def check(design, schemas, colors \\ %{})
 
   def check(design, schemas, colors) when is_map(design) and is_map(schemas) and is_map(colors) do
@@ -99,7 +99,7 @@ defmodule Macaw.Frame.Document.Facts do
 
     case missing ++ types do
       [] -> :ok
-      faults -> {:error, Macaw.Layers.Fault.sort(faults)}
+      faults -> {:error, Macaw.Base.Fault.sort(faults)}
     end
   end
 
@@ -125,14 +125,14 @@ defmodule Macaw.Frame.Document.Facts do
   reads first (`Macaw.Frame.Fact`).
   """
   @spec resolve(term(), term(), map()) ::
-          {:ok, term()} | {:error, [Macaw.Layers.Fault.t(), ...]}
+          {:ok, term()} | {:error, [Macaw.Base.Fault.t(), ...]}
   def resolve(design, schemas, colors \\ %{})
 
   def resolve(design, schemas, colors) when is_map(schemas) and is_map(colors) do
     # The walk carries the schemas and the colors as one value, which only a fact reads.
     case walk(design, [], {schemas, colors}) do
       {value, []} -> {:ok, value}
-      {_value, faults} -> {:error, Macaw.Layers.Fault.sort(faults)}
+      {_value, faults} -> {:error, Macaw.Base.Fault.sort(faults)}
     end
   end
 

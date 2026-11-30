@@ -14,7 +14,7 @@ defmodule Macaw.Frame.Document.Validator.Domain do
   @colored ~w(series value)
 
   @doc false
-  @spec faults(map(), map()) :: [Macaw.Layers.Fault.t()]
+  @spec faults(map(), map()) :: [Macaw.Base.Fault.t()]
   def faults(%{layers: layers} = design, ctx) when is_list(layers) and ctx.refs? do
     frames = Map.get(design, :frames, %{})
 

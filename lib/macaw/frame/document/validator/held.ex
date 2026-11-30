@@ -24,7 +24,7 @@ defmodule Macaw.Frame.Document.Validator.Held do
   @no_ramp [:quantize, :quantile, :linear, :log, :power, :sqrt, :symlog, :time, :band, :radial]
 
   @doc false
-  @spec held(atom(), map(), list(), map()) :: [Macaw.Layers.Fault.t()]
+  @spec held(atom(), map(), list(), map()) :: [Macaw.Base.Fault.t()]
   def held(kind, map, path, ctx) do
     own(kind, map, path, ctx) ++
       Units.faults(kind, map, path) ++

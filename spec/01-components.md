@@ -120,7 +120,7 @@ Macaw.Frame resolves every first-cut kind and model; a Frame built with a test p
 | `context` | the `%Macaw.Component.Context{}` of `init/2`, its `size` replaced by each `size/2` |
 | `document` | the validated frame document, every variable resolved |
 | `compiled` | the compiled document: one compiled frame per frame of the document, its regions, static furniture and render targets (02's compilation) |
-| `compiled_for` | what `compiled` was made for: the size, the document's digest (`Macaw.Layers.Document.digest/1`) and the schemas' versions |
+| `compiled_for` | what `compiled` was made for: the size, the document's digest (`Macaw.Base.Encoding.digest/1`) and the schemas' versions |
 | `slots` | by slot name, `%{delivery, table, schema}`: the latest delivery, its rows as a `Macaw.Data.Table` (05 §4.2) and the schema it names |
 | `cache` | the per-chunk cache of the layers' data steps, a `Macaw.Data.Operations.Cache` (05 §5.4) |
 | `layouts` | the warm layouts: each force step's node positions and velocities by node id (§3.6) |
@@ -306,7 +306,7 @@ each of the eight states assigned renders its notice in every mode, as a banner 
 ### 4.4 Tokens {#components-tokens}
 
 **Each drawing carries a token** (the drawn-token rule, macaw_data spec/01 §8.1, visualize D-170), written as `data-mw-token` on the root in `:live` and `:socketless`:
-- **It is content-addressed:** the first twelve lowercase hex digits of `Macaw.Layers.Document.digest/1` of what the drawing is drawn from — each slot's table identity (its chunks' ids and versions, never its rows), the size, the document's digest, the variables and the selection. So two renders of one value carry one token, and two values drawn from different deliveries carry different ones, which the visual check set holds (macaw_component spec/04 §4).
+- **It is content-addressed:** the first twelve lowercase hex digits of `Macaw.Base.Encoding.digest/1` of what the drawing is drawn from — each slot's table identity (its chunks' ids and versions, never its rows), the size, the document's digest, the variables and the selection. So two renders of one value carry one token, and two values drawn from different deliveries carry different ones, which the visual check set holds (macaw_component spec/04 §4).
 - **A pointer event is identity-addressed.** The Frame's events carry the item's declared identity, which the server wrote into the drawing (§5.3), never an ordinal into the rows; so an event from a drawing since replaced still names what was acted on, and the token's role is to mark which drawing a client stands on (its hooks' arrays, its keyboard point, 11).
 
 ```test:components-token

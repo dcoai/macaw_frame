@@ -37,7 +37,7 @@ defmodule Macaw.Draw.Scale.Time do
         }
 
   @typedoc "A refusal: faults with their paths."
-  @type error :: {:error, [Macaw.Layers.Fault.t()]}
+  @type error :: {:error, [Macaw.Base.Fault.t()]}
 
   @typedoc "Why the host's time zone database cannot show a zone."
   @type zone_error :: :time_zone_not_found | :utc_only_time_zone_database

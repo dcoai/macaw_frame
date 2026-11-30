@@ -9,7 +9,7 @@ defmodule Macaw.Frame.Document do
   | Behavior | What it supplies | spec/02 |
   |---|---|---|
   | `Macaw.Layers.Document` | `validate/1`: every fault of a value, ordered by path | §10 |
-  | `Macaw.Layers.Version` | `current/0` and `step/2`, the type's own version line, from 1 | §9 |
+  | `Macaw.Base.Version` | `current/0` and `step/2`, the type's own version line, from 1 | §9 |
   | `Macaw.Layers.Fragment` | the merge rules, identities, kinds and placement of its fragments | §8, §16 |
   | `Macaw.Layers.Form` | its tags, keys and atoms and its values' map form | §11 |
 
@@ -27,14 +27,15 @@ defmodule Macaw.Frame.Document do
   """
 
   @behaviour Macaw.Layers.Document
-  @behaviour Macaw.Layers.Version
+  @behaviour Macaw.Base.Version
   @behaviour Macaw.Layers.Fragment
   @behaviour Macaw.Layers.Form
 
   alias Macaw.Frame.Document.{Limits, Migration, Schema, Validator, Words}
   alias Macaw.Frame.{Fact, Text}
   alias Macaw.Frame.Style.Parts
-  alias Macaw.Layers.{Fault, Form, Fragment, Names, Url, Var}
+  alias Macaw.Base.{Fault, Names}
+  alias Macaw.Layers.{Form, Fragment, Url, Var}
 
   @typedoc "A frame document: a `:design` node."
   @type design :: map()
@@ -42,7 +43,7 @@ defmodule Macaw.Frame.Document do
   @typedoc "A fragment of the type: a design, or a part of one (§16)."
   @type fragment :: map()
 
-  @typedoc "A fault: the path to the value, and why (`Macaw.Layers.Fault`)."
+  @typedoc "A fault: the path to the value, and why (`Macaw.Base.Fault`)."
   @type fault :: Fault.t()
 
   @kinds [:design, :composite, :frame, :layer, :label, :axis, :scale, :style, :paint] ++
@@ -237,7 +238,7 @@ defmodule Macaw.Frame.Document do
   """
   @spec format(term()) :: String.t()
   def format({path, _reason} = fault) when is_list(path),
-    do: Fault.format(fault, root: "design", words: &Validator.Words.words/1)
+    do: Fault.format(fault, root: "design", words: Validator.Words.all())
 
   def format(other), do: "design: #{inspect(other)}"
 
@@ -480,15 +481,15 @@ defmodule Macaw.Frame.Document do
 
   defp canonical_fragment(fragment), do: Migration.canonical(fragment)
 
-  # -- Macaw.Layers.Version ------------------------------------------------------------------
+  # -- Macaw.Base.Version --------------------------------------------------------------------
 
   @doc "The type's current version (§9.1): `1`."
-  @impl Macaw.Layers.Version
+  @impl Macaw.Base.Version
   @spec current() :: pos_integer()
   defdelegate current(), to: Migration
 
   @doc "The step from one version to the next (§9.1); the line has none yet."
-  @impl Macaw.Layers.Version
+  @impl Macaw.Base.Version
   @spec step(term(), term()) :: {:ok, map()} | {:error, [fault(), ...]}
   defdelegate step(document, from), to: Migration
 
@@ -742,12 +743,12 @@ defmodule Macaw.Frame.Document do
 
   @doc "The keys a fragment's map form reads as atoms (§11.1)."
   @impl Macaw.Layers.Form
-  @spec keys() :: Macaw.Layers.Vocabulary.table()
+  @spec keys() :: Macaw.Base.Vocabulary.table()
   defdelegate keys(), to: Words
 
   @doc "The atoms a `$atom` may spell (§9.3)."
   @impl Macaw.Layers.Form
-  @spec atoms() :: Macaw.Layers.Vocabulary.table()
+  @spec atoms() :: Macaw.Base.Vocabulary.table()
   defdelegate atoms(), to: Words
 
   @doc """

@@ -43,7 +43,7 @@ defmodule Macaw.Draw.Shape.PercentileBand do
   @typedoc "One entry per path, `nil` where the band or the median is unset."
   @type output(path) :: %{outer: path | nil, inner: path | nil, median: path | nil}
   @typedoc "A refusal: faults with their paths."
-  @type error :: {:error, [Macaw.Layers.Fault.t()]}
+  @type error :: {:error, [Macaw.Base.Fault.t()]}
 
   @doc "A percentile band with `x` from tuple element 0, nothing else set."
   @spec new() :: t()

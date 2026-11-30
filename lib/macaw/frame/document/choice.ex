@@ -13,7 +13,8 @@ defmodule Macaw.Frame.Document.Choice do
   # validator reads a choice as the variable it is on, so a choice is typed where its
   # value stands once resolved, as a variable is (§7.1).
 
-  alias Macaw.Layers.{Fault, Var}
+  alias Macaw.Base.Fault
+  alias Macaw.Layers.Var
 
   @typedoc "A choice: the parameter it is on and the value of each of its values."
   @type t :: {:case, Var.t() | term(), map()}

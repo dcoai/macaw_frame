@@ -33,7 +33,7 @@ defmodule Macaw.Draw.Geo.Viewport do
   @typedoc "A `:point` box window."
   @type box :: %{west: number(), south: number(), east: number(), north: number()}
   @typedoc "A refusal: faults with their paths."
-  @type error :: {:error, [Macaw.Layers.Fault.t()]}
+  @type error :: {:error, [Macaw.Base.Fault.t()]}
 
   # ── The view as a box (§8.1) ────────────────────────────────────────────────────────
 

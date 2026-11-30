@@ -30,7 +30,8 @@ defmodule Macaw.Frame.Furniture.Legend do
   alias Macaw.Draw.IR.{Element, Transform}
   alias Macaw.Frame.{Furniture, Scales}
   alias Macaw.Frame.Coordinates.{Common, Model}
-  alias Macaw.Layers.{Color, Names, Theme}
+  alias Macaw.Base.Names
+  alias Macaw.Layers.{Color, Theme}
 
   @swatch 12
   @gap 16

@@ -26,7 +26,7 @@ defmodule Macaw.Draw.Scale.Radial do
 
   @type t :: %__MODULE__{domain: [number()], range: [number()], clamp?: boolean()}
   @typedoc "A refusal: faults with their paths."
-  @type error :: {:error, [Macaw.Layers.Fault.t()]}
+  @type error :: {:error, [Macaw.Base.Fault.t()]}
 
   @doc "A radial scale: domain `[0, 1]`, range `[0, 2π]`."
   @spec new() :: t()

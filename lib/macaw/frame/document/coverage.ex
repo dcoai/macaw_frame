@@ -22,7 +22,7 @@ defmodule Macaw.Frame.Document.Coverage do
   `:ok`, or every mapping that misses a declared value; `theme` the theme whose palette
   names are styles too (the default theme's when not given).
   """
-  @spec check(term(), term(), term()) :: :ok | {:error, [Macaw.Layers.Fault.t(), ...]}
+  @spec check(term(), term(), term()) :: :ok | {:error, [Macaw.Base.Fault.t(), ...]}
   def check(design, schemas, theme \\ Theme.default())
 
   def check(design, schemas, %Theme{} = theme) when is_map(design) and is_map(schemas) do

@@ -303,7 +303,7 @@ defmodule Macaw.Frame.Style do
   `{:fault, reason}` in its entry's `generators`. A path compilation holds no site at is
   `{:unknown, :site, at}`.
   """
-  @spec explain(term(), term()) :: {:ok, map()} | {:error, [Macaw.Layers.Fault.t(), ...]}
+  @spec explain(term(), term()) :: {:ok, map()} | {:error, [Macaw.Base.Fault.t(), ...]}
   def explain(%Macaw.Frame.Compiled{} = compiled, opts) when is_list(opts),
     do: Macaw.Frame.Style.Explain.explain(compiled, opts)
 
@@ -326,7 +326,7 @@ defmodule Macaw.Frame.Style do
   size in no unit is `{:error, faults}`, each at its element key.
   """
   @spec resolve(term(), term(), term(), keyword()) ::
-          {:ok, map()} | {:error, [Macaw.Layers.Fault.t(), ...]}
+          {:ok, map()} | {:error, [Macaw.Base.Fault.t(), ...]}
   def resolve(node, theme, mode, opts \\ [])
 
   def resolve(%Var{name: name}, _theme, _mode, _opts),

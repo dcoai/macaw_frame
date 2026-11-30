@@ -33,7 +33,7 @@ defmodule Macaw.Frame.Output do
   Options: `title:` and `description:` (spec/11 §3).
   """
   @spec svg(Value.t(), Context.t(), keyword()) ::
-          {:ok, String.t(), [term()]} | {:error, [Macaw.Layers.Fault.t()]}
+          {:ok, String.t(), [term()]} | {:error, [Macaw.Base.Fault.t()]}
   def svg(%Value{} = value, %Context{} = context, opts) when is_list(opts) do
     drawn =
       Value.Draw.draw(%{value | context: %{context | mode: :print}, drawing: nil},
@@ -107,7 +107,7 @@ defmodule Macaw.Frame.Output do
       iex> Macaw.Frame.Output.embed(~s(<svg class="none-of-ours"></svg>))
       ~s(<svg class="none-of-ours"></svg>)
   """
-  @spec embed(String.t()) :: String.t() | {:error, [Macaw.Layers.Fault.t()]}
+  @spec embed(String.t()) :: String.t() | {:error, [Macaw.Base.Fault.t()]}
   def embed(markup) when is_binary(markup) do
     with false <- String.contains?(markup, ~s(data-mw-sheet="")),
          rules when rules != "" <- rules(classes(markup)),

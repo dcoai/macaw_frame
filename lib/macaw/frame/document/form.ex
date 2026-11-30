@@ -13,7 +13,8 @@ defmodule Macaw.Frame.Document.Form do
   alias Macaw.Frame.Document.{Schema, Words}
   alias Macaw.Frame.Fact
   alias Macaw.Layers.Color.Form, as: ColorForm
-  alias Macaw.Layers.{Fragment, Use, Var, Vocabulary}
+  alias Macaw.Base.Vocabulary
+  alias Macaw.Layers.{Fragment, Use, Var}
 
   @type_module Macaw.Frame.Document
   @units Vocabulary.table(Words.units())

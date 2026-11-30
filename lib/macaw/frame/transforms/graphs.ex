@@ -11,7 +11,7 @@ defmodule Macaw.Frame.Transforms.Graphs do
   alias Macaw.Data.Table
   alias Macaw.Draw.Layout.Graph
   alias Macaw.Frame.Transforms
-  alias Macaw.Layers.Names
+  alias Macaw.Base.Names
 
   @doc false
   # The options every graph step reads; `field` required unless `default` is given.

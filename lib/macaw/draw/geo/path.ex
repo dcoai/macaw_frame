@@ -38,7 +38,7 @@ defmodule Macaw.Draw.Geo.Path do
 
   @type t :: %__MODULE__{projection: Projection.t() | nil, point_radius: number()}
   @typedoc "A refusal: faults with their paths."
-  @type error :: {:error, [Macaw.Layers.Fault.t()]}
+  @type error :: {:error, [Macaw.Base.Fault.t()]}
 
   @doc """
   A geo path, its options checked at once (spec/09 §4.1): `projection` (a `Projection`,

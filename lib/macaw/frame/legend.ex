@@ -60,7 +60,8 @@ defmodule Macaw.Frame.Legend do
   alias Macaw.Draw.Render.SVG
   alias Macaw.Frame.{Columns, Drawn, Fact}
   alias Macaw.Frame.Furniture.Legend, as: Furniture
-  alias Macaw.Layers.{Color, Names, Theme}
+  alias Macaw.Base.Names
+  alias Macaw.Layers.{Color, Theme}
 
   @svg_ns "http://www.w3.org/2000/svg"
   @slot "entries"

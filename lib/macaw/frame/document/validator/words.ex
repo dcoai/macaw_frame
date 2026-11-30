@@ -1,12 +1,23 @@
 defmodule Macaw.Frame.Document.Validator.Words do
   @moduledoc false
-  # The frame document's own reasons in words (spec/02 §10.2), for
-  # `Macaw.Layers.Fault.format/2`: the kernel words its own reasons first, so a reason is
-  # worded one way whatever the type. Every reason this type produces has words here; one
-  # it does not know falls back to a generic sentence naming its term.
+  # The frame document's own reasons in words (spec/02 §10.2), for `Macaw.Base.Fault`'s
+  # `words:`. `all/0` is what every formatter of a design's faults passes: layers' own
+  # reasons first (`Macaw.Layers.Words`), so a reason layers words reads one way whatever
+  # the type; then this type's (`words/1`, `nil` for a reason it doesn't word); then base's
+  # general words; and last a generic sentence naming the term, for a reason none words.
+  # Every reason this type produces has words.
 
   @doc false
-  @spec words(term()) :: String.t()
+  @spec all() :: [Macaw.Base.Fault.words(), ...]
+  def all,
+    do: [&Macaw.Layers.Words.words/1, &words/1, &Macaw.Base.Fault.general/1, &at_fault/1]
+
+  @doc false
+  @spec sentence(term()) :: String.t()
+  def sentence(reason), do: Macaw.Base.Fault.words(reason, words: all())
+
+  @doc false
+  @spec words(term()) :: String.t() | nil
   def words({:undeclared, kind, name}), do: "names #{kind} #{show(name)}, which nothing declares"
   def words({:unknown, :layer, name}), do: "no registered layer kind is named #{show(name)}"
 
@@ -96,9 +107,11 @@ defmodule Macaw.Frame.Document.Validator.Words do
   def words(:bindable_without_default), do: "a variable bound to state needs a default"
 
   def words({:at, path, reason}),
-    do: "#{Macaw.Layers.Fault.format_path(path, root: "design")}: #{words(reason)}"
+    do: Macaw.Base.Fault.format({path, reason}, root: "design", words: all())
 
-  def words(reason), do: "is at fault: #{inspect(reason)}"
+  def words(_reason), do: nil
+
+  defp at_fault(reason), do: "is at fault: #{inspect(reason)}"
 
   defp show(name) when is_binary(name), do: inspect(name)
   defp show(term), do: inspect(term)

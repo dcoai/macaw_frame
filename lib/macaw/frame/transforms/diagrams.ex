@@ -10,7 +10,7 @@ defmodule Macaw.Frame.Transforms.Diagrams do
   alias Macaw.Data.Table
   alias Macaw.Draw.IR.Path
   alias Macaw.Draw.Text
-  alias Macaw.Layers.Names
+  alias Macaw.Base.Names
 
   # A line's height as a share of the font size.
   @leading 1.2

@@ -21,14 +21,14 @@ defmodule Macaw.Draw.Random do
   @typedoc "A `:rand` state, as `:rand.seed_s/2` makes it."
   @type state :: :rand.state()
   @typedoc "A draw: the value and the next state, or the faults of its parameters."
-  @type draw(value) :: {value, state()} | {:error, [Macaw.Layers.Fault.t()]}
+  @type draw(value) :: {value, state()} | {:error, [Macaw.Base.Fault.t()]}
 
   defguardp is_state(s)
             when is_tuple(s) and tuple_size(s) == 2 and is_map(elem(s, 0)) and
                    is_map_key(elem(s, 0), :type)
 
   @doc "The state of an integer seed: `:rand.seed_s(:exsss, {s, 2s, 3s})`."
-  @spec new(integer()) :: state() | {:error, [Macaw.Layers.Fault.t()]}
+  @spec new(integer()) :: state() | {:error, [Macaw.Base.Fault.t()]}
   def new(seed) when is_integer(seed), do: :rand.seed_s(:exsss, {seed, seed * 2, seed * 3})
   def new(_seed), do: {:error, [{[], {:type, :integer}}]}
 

@@ -54,7 +54,7 @@ defmodule Macaw.Draw.Render.Segments do
   @type cache :: map()
 
   @typedoc "A refusal: faults with their paths."
-  @type error :: {:error, [Macaw.Layers.Fault.t()]}
+  @type error :: {:error, [Macaw.Base.Fault.t()]}
 
   @doc """
   The node's SVG markup as segments: their texts concatenated are

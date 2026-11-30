@@ -30,7 +30,7 @@ defmodule Macaw.Draw.Render do
   @type target :: atom() | module()
 
   @typedoc "A refusal: faults with their paths."
-  @type error :: {:error, [Macaw.Layers.Fault.t()]}
+  @type error :: {:error, [Macaw.Base.Fault.t()]}
 
   @targets %{
     svg: Macaw.Draw.Render.SVG,
@@ -124,7 +124,7 @@ defmodule Macaw.Draw.Render do
       iex> Macaw.Draw.Render.format_fault({[2, 0], {:missing_attr, :r}})
       "at [2, 0]: the attribute r is missing"
   """
-  @spec format_fault(Macaw.Layers.Fault.t()) :: String.t()
+  @spec format_fault(Macaw.Base.Fault.t()) :: String.t()
   def format_fault({path, reason}) when is_list(path),
     do: "at #{inspect(path)}: #{reason(reason)}"
 

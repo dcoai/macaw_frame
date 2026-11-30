@@ -36,7 +36,7 @@ defmodule Macaw.Frame.Coordinates.Geographic do
   alias Macaw.Frame.{Furniture, Labels, Scales, Writes}
   alias Macaw.Frame.Furniture.Legend
   alias Macaw.Frame.Coordinates.{Cartesian, Common, Model}
-  alias Macaw.Layers.Names
+  alias Macaw.Base.Names
 
   @margin %{top: 0, right: 0, bottom: 0, left: 0}
   @positions ~w(x x0 x1 y y0 y1 median inner_lo inner_hi outer_lo outer_hi inner outer q1 q3 lo hi open high low close)

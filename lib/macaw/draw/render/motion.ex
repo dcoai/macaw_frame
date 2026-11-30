@@ -36,7 +36,7 @@ defmodule Macaw.Draw.Render.Motion do
   @type part :: {:transition | :animation | :enter, term()}
 
   @typedoc "A refusal: faults with their paths."
-  @type error :: {:error, [Macaw.Layers.Fault.t()]}
+  @type error :: {:error, [Macaw.Base.Fault.t()]}
 
   @reduced ~s|@media (prefers-reduced-motion: reduce) { [class*="mw-transition-"], | <>
              ~s|[class*="mw-transition-"] * { transition: none !important } | <>

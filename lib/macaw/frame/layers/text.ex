@@ -57,7 +57,7 @@ defmodule Macaw.Frame.Layers.Text do
   scale's domain and is reported as `{:feeds_domain, family, n}` at its channel, a warning
   the Frame carries, never a refusal.
   """
-  @spec warnings(map(), list()) :: [Macaw.Layers.Fault.t()]
+  @spec warnings(map(), list()) :: [Macaw.Base.Fault.t()]
   def warnings(layer, path) when is_map(layer) do
     channels = Map.get(layer, :channels) || Map.get(layer, "channels") || %{}
 

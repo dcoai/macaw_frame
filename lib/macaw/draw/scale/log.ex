@@ -22,7 +22,7 @@ defmodule Macaw.Draw.Scale.Log do
           clamp?: boolean()
         }
   @typedoc "A refusal: faults with their paths."
-  @type error :: {:error, [Macaw.Layers.Fault.t()]}
+  @type error :: {:error, [Macaw.Base.Fault.t()]}
 
   @doc "The default scale, base 10."
   @spec new() :: t()

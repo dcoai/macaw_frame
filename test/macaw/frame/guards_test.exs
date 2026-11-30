@@ -40,13 +40,13 @@ defmodule Macaw.Frame.GuardsTest do
         do: {file, mod}
   end
 
-  test "the family dependencies are macaw_layers, macaw_data and macaw_component only" do
+  test "the family dependencies are macaw_base, macaw_layers, macaw_data and macaw_component only" do
     family =
       Mix.Project.config()[:deps]
       |> Enum.map(&elem(&1, 0))
       |> Enum.filter(&String.starts_with?(Atom.to_string(&1), "macaw"))
 
-    assert family -- [:macaw_layers, :macaw_data, :macaw_component] == []
+    assert family -- [:macaw_base, :macaw_layers, :macaw_data, :macaw_component] == []
 
     assert offending(@lib, ~w(Macaw.Live Macaw.Surface Macaw.State Macaw.Page Visualize)) == []
 

@@ -7,7 +7,7 @@ defmodule Macaw.Draw.Layout.Sequence.Down do
 
   alias Macaw.Draw.Layout
   alias Macaw.Draw.Layout.Sequence.Result
-  alias Macaw.Layers.Fault
+  alias Macaw.Base.Fault
 
   @doc false
   @spec layout(map(), [map()], [tuple()]) :: {:ok, Result.t()} | Layout.error()

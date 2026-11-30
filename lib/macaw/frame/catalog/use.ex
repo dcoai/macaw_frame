@@ -6,7 +6,8 @@ defmodule Macaw.Frame.Catalog.Use do
 
   alias Macaw.Frame.Document
   alias Macaw.Frame.Document.{Apply, Choice, Facts}
-  alias Macaw.Layers.{Fault, Names, Var}
+  alias Macaw.Base.{Fault, Names}
+  alias Macaw.Layers.Var
 
   @scalars [:number, :integer, :boolean, :string, :text, :color, :scale_kind, :margin, :url]
   @scale_kinds ~w(linear log power sqrt symlog time ordinal band quantize quantile threshold) ++

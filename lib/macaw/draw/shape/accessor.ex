@@ -2,13 +2,13 @@ defmodule Macaw.Draw.Shape.Accessor do
   @moduledoc false
   # The accessors every shape generator takes (spec/07 §1.1): a 1-arity function, a field
   # name (an atom or a string, read from a map datum by spelling), or a numeric constant.
-  # A field is read by `Macaw.Layers.Names.fetch/2`, which finds `:v` under `"v"` and the
+  # A field is read by `Macaw.Base.Names.fetch/2`, which finds `:v` under `"v"` and the
   # other way round as `Macaw.Data.Table.get/2` does; a `Macaw.Draw` module references no
   # `Macaw.Data.Table` (spec/00 §1.1), and this read keeps no per-process memory. A
   # coordinate that is not a number is undefined (§1.1): `read/2` answers `nil` for it,
   # and the generators break a run or draw nothing there.
 
-  alias Macaw.Layers.Names
+  alias Macaw.Base.Names
 
   @type t :: (term() -> term())
 
@@ -56,7 +56,7 @@ defmodule Macaw.Draw.Shape.Accessor do
   end
 
   # `struct` with `key` set to the accessor, or the setter's fault at `[]`.
-  @spec put(struct(), atom(), term()) :: struct() | {:error, [Macaw.Layers.Fault.t()]}
+  @spec put(struct(), atom(), term()) :: struct() | {:error, [Macaw.Base.Fault.t()]}
   def put(struct, key, accessor) do
     case normalize(accessor) do
       {:ok, fun} -> Map.put(struct, key, fun)
@@ -65,12 +65,12 @@ defmodule Macaw.Draw.Shape.Accessor do
   end
 
   # As `put/3`, `nil` clearing the setting.
-  @spec put_or_clear(struct(), atom(), term()) :: struct() | {:error, [Macaw.Layers.Fault.t()]}
+  @spec put_or_clear(struct(), atom(), term()) :: struct() | {:error, [Macaw.Base.Fault.t()]}
   def put_or_clear(struct, key, nil), do: Map.put(struct, key, nil)
   def put_or_clear(struct, key, accessor), do: put(struct, key, accessor)
 
   # A predicate setter's value: a 1-arity function, or `nil` clearing it.
-  @spec put_predicate(struct(), term()) :: struct() | {:error, [Macaw.Layers.Fault.t()]}
+  @spec put_predicate(struct(), term()) :: struct() | {:error, [Macaw.Base.Fault.t()]}
   def put_predicate(struct, predicate) when is_function(predicate, 1) or is_nil(predicate),
     do: Map.put(struct, :defined, predicate)
 
@@ -104,7 +104,7 @@ defmodule Macaw.Draw.Shape.Accessor do
 
   # `struct` with `key` set to the label or fill accessor, or the setter's fault at `[]`.
   @spec put_styled(struct(), atom(), term(), :label | :fill) ::
-          struct() | {:error, [Macaw.Layers.Fault.t()]}
+          struct() | {:error, [Macaw.Base.Fault.t()]}
   def put_styled(struct, key, value, kind) do
     case styled(value, kind) do
       {:ok, fun} -> Map.put(struct, key, fun)

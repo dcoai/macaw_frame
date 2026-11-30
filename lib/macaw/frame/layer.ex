@@ -14,7 +14,7 @@ defmodule Macaw.Frame.Layer do
   (`Macaw.Frame.LayerKit`).
 
   **Every callback is pure** (no process, clock, randomness or ETS) and none raises on any
-  input. A refusal is a list of `Macaw.Layers.Fault`s, each at its path in the frame
+  input. A refusal is a list of `Macaw.Base.Fault`s, each at its path in the frame
   document.
 
   ## The checked layer (§1.6)
@@ -47,7 +47,8 @@ defmodule Macaw.Frame.Layer do
   alias Macaw.Frame.Layer.{Channel, Summary}
   alias Macaw.Frame.Style
   alias Macaw.Frame.Style.{Defaults, Inherited}
-  alias Macaw.Layers.{Fault, Theme}
+  alias Macaw.Base.Fault
+  alias Macaw.Layers.Theme
 
   @typedoc "A checked layer (§1.6)."
   @type t :: %{String.t() => term()}

@@ -25,7 +25,8 @@ defmodule Macaw.Frame.Document.Migration do
   alias Macaw.Frame.{Fact, Text}
   alias Macaw.Frame.Document.Schema
   alias Macaw.Frame.Style.Parts
-  alias Macaw.Layers.{Names, Var}
+  alias Macaw.Base.Names
+  alias Macaw.Layers.Var
 
   @style_kinds [:style, :defaults, :kind_defaults]
   @not_names [nil, true, false]
@@ -39,7 +40,7 @@ defmodule Macaw.Frame.Document.Migration do
   version asked for is `{:error, [{[], {:no_step, from}}]}`; the kernel never asks for one
   while `current/0` is `1`.
   """
-  @spec step(term(), term()) :: {:ok, map()} | {:error, [Macaw.Layers.Fault.t(), ...]}
+  @spec step(term(), term()) :: {:ok, map()} | {:error, [Macaw.Base.Fault.t(), ...]}
   def step(_document, from), do: {:error, [{[], {:no_step, from}}]}
 
   @doc """

@@ -34,7 +34,7 @@ defmodule Macaw.Draw.Text do
   @estimate Seam.measurer(font: @font) |> elem(1)
 
   @typedoc "A refusal: faults with their paths."
-  @type error :: {:error, [Macaw.Layers.Fault.t()]}
+  @type error :: {:error, [Macaw.Base.Fault.t()]}
 
   @typedoc """
   `metrics:` the measurer (`Macaw.Layers.Text.Estimate` by default, `nil` the same) and

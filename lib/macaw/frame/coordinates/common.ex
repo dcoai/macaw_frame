@@ -9,7 +9,8 @@ defmodule Macaw.Frame.Coordinates.Common do
   alias Macaw.Frame.{Coordinates, Scales}
   alias Macaw.Frame.Furniture.Legend
   alias Macaw.Frame.Coordinates.Model
-  alias Macaw.Layers.{Names, Theme}
+  alias Macaw.Base.Names
+  alias Macaw.Layers.Theme
 
   @systems [:metric, :us, :uk, :as_posted]
 

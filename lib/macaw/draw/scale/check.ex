@@ -4,7 +4,7 @@ defmodule Macaw.Draw.Scale.Check do
   # numbers, a boolean flag, a tick count read as a hint, and the type faults of the
   # arguments of a function, each at its path.
 
-  @type fault :: Macaw.Layers.Fault.t()
+  @type fault :: Macaw.Base.Fault.t()
 
   # A two-element list of numbers, or a two-tuple where `tuple?`: the list, or the faults.
   @spec pair(term(), boolean()) :: {:ok, [number()]} | {:error, [fault()]}

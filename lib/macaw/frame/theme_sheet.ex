@@ -55,7 +55,7 @@ defmodule Macaw.Frame.ThemeSheet do
           required(:id) => String.t(),
           required(:title) => String.t(),
           required(:svg) => String.t() | nil,
-          optional(:faults) => [Macaw.Layers.Fault.t()]
+          optional(:faults) => [Macaw.Base.Fault.t()]
         }
 
   @doc """
@@ -66,7 +66,7 @@ defmodule Macaw.Frame.ThemeSheet do
   `{:enum, visions}` at `[:vision]`.
   """
   @spec render(term(), keyword()) ::
-          {:ok, [card()]} | {:ok, [card()], [Macaw.Layers.Fault.t(), ...]} | {:error, list()}
+          {:ok, [card()]} | {:ok, [card()], [Macaw.Base.Fault.t(), ...]} | {:error, list()}
   def render(theme, opts \\ [])
 
   def render(%Theme{} = theme, opts) when is_list(opts) do

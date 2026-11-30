@@ -24,7 +24,7 @@ defmodule Macaw.Frame.Preset do
   """
 
   alias Macaw.Frame.Document
-  alias Macaw.Layers.Fault
+  alias Macaw.Base.Fault
 
   @doc "The preset's name, unique in a registry (`\"line_chart\"`)."
   @callback name() :: String.t()

@@ -30,7 +30,7 @@ defmodule Macaw.Draw.Interpolate do
   @typedoc "An interpolator: a function of `t`."
   @type interpolator(value) :: (number() -> value)
   @typedoc "A refusal: faults with their paths."
-  @type error :: {:error, [Macaw.Layers.Fault.t()]}
+  @type error :: {:error, [Macaw.Base.Fault.t()]}
 
   # A number embedded in a string (§17): found by a scan, compiled with the module.
   @number ~r/-?\d+\.?\d*/

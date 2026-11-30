@@ -32,7 +32,7 @@ defmodule Macaw.Draw.SVG.Element do
   @typedoc "Attributes: a map, or a keyword list."
   @type attrs :: map() | keyword()
   @typedoc "A refusal: faults with their paths."
-  @type error :: {:error, [Macaw.Layers.Fault.t()]}
+  @type error :: {:error, [Macaw.Base.Fault.t()]}
 
   @doc "An element of `tag` with `attrs`."
   @spec new(atom(), attrs()) :: t() | error

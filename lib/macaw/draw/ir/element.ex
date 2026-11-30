@@ -113,7 +113,7 @@ defmodule Macaw.Draw.IR.Element do
   @typedoc "A node's style: the keys of spec/10 §1.1."
   @type style :: map()
   @typedoc "A refusal: faults with their paths."
-  @type error :: {:error, [Macaw.Layers.Fault.t()]}
+  @type error :: {:error, [Macaw.Base.Fault.t()]}
 
   @element {:struct, __MODULE__, :element}
 

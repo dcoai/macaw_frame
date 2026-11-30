@@ -93,7 +93,7 @@ defmodule Macaw.Frame.Document.Schema do
   The key specs of a node kind, in the order of its table in spec/02;
   `{:error, [{[], {:enum, kinds}}]}` for a term that is no kind.
   """
-  @spec describe(term()) :: [key_spec()] | {:error, [Macaw.Layers.Fault.t(), ...]}
+  @spec describe(term()) :: [key_spec()] | {:error, [Macaw.Base.Fault.t(), ...]}
   def describe(kind) do
     case @tables do
       %{^kind => specs} -> specs

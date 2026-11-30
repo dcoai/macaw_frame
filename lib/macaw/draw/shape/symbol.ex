@@ -34,7 +34,7 @@ defmodule Macaw.Draw.Shape.Symbol do
           size: number() | (term() -> term())
         }
   @typedoc "A refusal: faults with their paths."
-  @type error :: {:error, [Macaw.Layers.Fault.t()]}
+  @type error :: {:error, [Macaw.Base.Fault.t()]}
 
   @doc "A `:circle` of size 64."
   @spec new() :: t()

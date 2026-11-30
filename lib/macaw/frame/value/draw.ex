@@ -915,7 +915,7 @@ defmodule Macaw.Frame.Value.Draw do
 
   defp layout_frame?(%{model: %{} = model}, frame) do
     case Map.get(model, frame) do
-      %{name: name} -> Macaw.Layers.Names.name(name) == "layout"
+      %{name: name} -> Macaw.Base.Names.name(name) == "layout"
       _none -> false
     end
   end
@@ -1009,7 +1009,7 @@ defmodule Macaw.Frame.Value.Draw do
       "layouts" => hashed(layouts)
     }
 
-    case Macaw.Layers.Document.digest(of) do
+    case Macaw.Base.Encoding.digest(of) do
       {:ok, digest} -> binary_part(digest, 0, 12)
       {:error, _faults} -> value.token
     end

@@ -25,7 +25,8 @@ defmodule Macaw.Frame.Document.Apply do
 
   alias Macaw.Frame.Document
   alias Macaw.Frame.Document.{Facts, Migration}
-  alias Macaw.Layers.{Fault, Var}
+  alias Macaw.Base.Fault
+  alias Macaw.Layers.Var
 
   @doc """
   The site's bindings of a design's variables judged (§2.4, §7.2): `{:ok, values}`, each

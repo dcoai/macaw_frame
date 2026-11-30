@@ -19,7 +19,7 @@ defmodule Macaw.Frame.Document.Validator.Units do
   }
 
   @doc false
-  @spec faults(atom(), map(), list()) :: [Macaw.Layers.Fault.t()]
+  @spec faults(atom(), map(), list()) :: [Macaw.Base.Fault.t()]
   def faults(kind, map, path) do
     boxless =
       for key <- Map.get(@no_box, kind, []),

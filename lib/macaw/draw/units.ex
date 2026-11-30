@@ -30,7 +30,7 @@ defmodule Macaw.Draw.Units do
   @typedoc "A world length unit."
   @type length_unit :: :mm | :cm | :m | :km | :in | :ft | :yd | :mi
   @typedoc "A refusal: faults with their paths."
-  @type error :: {:error, [Macaw.Layers.Fault.t()]}
+  @type error :: {:error, [Macaw.Base.Fault.t()]}
 
   @absolute [px: 1, pt: 4 / 3, pc: 16, in: 96, cm: 96 / 2.54, mm: 96 / 25.4]
   @px Map.new(@absolute)

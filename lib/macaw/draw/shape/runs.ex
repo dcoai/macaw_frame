@@ -38,7 +38,7 @@ defmodule Macaw.Draw.Shape.Runs do
 
   # Whether runs handed to `runs_path/2` are lists of points `valid?` accepts: `:ok`, or
   # the first bad one's fault at `[1, run, point]`.
-  @spec check(term(), (term() -> boolean())) :: :ok | {:error, [Macaw.Layers.Fault.t()]}
+  @spec check(term(), (term() -> boolean())) :: :ok | {:error, [Macaw.Base.Fault.t()]}
   def check(runs, valid?) when is_list(runs), do: check(runs, valid?, 0)
   def check(_runs, _valid?), do: {:error, [{[1], {:type, :list}}]}
 

@@ -27,7 +27,7 @@ defmodule Macaw.Frame.Layer.Tooltip do
 
   alias Macaw.Data.Schema
   alias Macaw.Draw.IR.Element
-  alias Macaw.Layers.{Fault, Names}
+  alias Macaw.Base.{Fault, Names}
 
   @reserved ["brush", "zoom", "reset", "pick", "view"]
 

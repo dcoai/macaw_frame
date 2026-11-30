@@ -3,7 +3,7 @@ defmodule Macaw.Frame.Document.Validator do
   Every fault of a frame document, by path (spec/02 §10).
 
   `validate/2` answers `:ok` or `{:error, faults}` with **every** fault, each
-  `{path, reason}` (`Macaw.Layers.Fault`), ordered by path. The path runs from the design
+  `{path, reason}` (`Macaw.Base.Fault`), ordered by path. The path runs from the design
   to the value: `[:layers, 1, :channels, "y"]`, `[:styles, "series", :stroke]`. A key the
   type does not know stays its string.
 
@@ -28,7 +28,8 @@ defmodule Macaw.Frame.Document.Validator do
 
   alias Macaw.Frame.Document.{Migration, Schema}
   alias Macaw.Frame.Document.Validator.{Context, Cycles, Domain, Generators, Held, Kinds, Types}
-  alias Macaw.Layers.{Fault, Names, Var}
+  alias Macaw.Base.{Fault, Names}
+  alias Macaw.Layers.Var
 
   @style_kinds [:style, :defaults, :kind_defaults, :paint, :stroke, :font, :text_layout] ++
                  [:effect, :marker, :curve]

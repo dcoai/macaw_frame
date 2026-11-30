@@ -38,7 +38,7 @@ defmodule Macaw.Draw.Scale do
     Time
   }
 
-  alias Macaw.Layers.Vocabulary
+  alias Macaw.Base.Vocabulary
 
   @modules [
     Linear,
@@ -102,7 +102,7 @@ defmodule Macaw.Draw.Scale do
   @typedoc "A kind, `kinds/0`'s, or its string."
   @type kind :: atom() | String.t()
   @typedoc "A refusal: faults with their paths."
-  @type error :: {:error, [Macaw.Layers.Fault.t()]}
+  @type error :: {:error, [Macaw.Base.Fault.t()]}
 
   @doc "A linear scale: domain `[0, 1]`, range `[0, 1]` (spec/06 §4)."
   @spec linear() :: Linear.t()
@@ -347,7 +347,7 @@ defmodule Macaw.Draw.Scale do
   defp under(option, faults),
     do: Enum.map(faults, fn {path, reason} -> {[option | path], reason} end)
 
-  defp sort(faults), do: Macaw.Layers.Fault.sort(faults)
+  defp sort(faults), do: Macaw.Base.Fault.sort(faults)
 
   # -- dispatch ----------------------------------------------------------------------------
 

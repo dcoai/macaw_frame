@@ -151,7 +151,7 @@ defmodule Macaw.Draw.Layout.Sequence do
 
     case faults do
       [] -> Down.layout(sequence, lanes, Enum.reverse(read))
-      faults -> {:error, Macaw.Layers.Fault.sort(faults)}
+      faults -> {:error, Macaw.Base.Fault.sort(faults)}
     end
   end
 

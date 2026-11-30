@@ -37,7 +37,7 @@ defmodule Macaw.Draw.Scale.Band do
           layout: {number(), number(), number(), boolean()}
         }
   @typedoc "A refusal: faults with their paths."
-  @type error :: {:error, [Macaw.Layers.Fault.t()]}
+  @type error :: {:error, [Macaw.Base.Fault.t()]}
 
   @doc "A band scale with no categories over `[0, 1]`."
   @spec new() :: t()

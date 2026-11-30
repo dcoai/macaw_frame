@@ -22,7 +22,7 @@ defmodule Macaw.Draw.SVG do
   alias Macaw.Draw.SVG.{Element, Renderer}
 
   @typedoc "A refusal: faults with their paths."
-  @type error :: {:error, [Macaw.Layers.Fault.t()]}
+  @type error :: {:error, [Macaw.Base.Fault.t()]}
 
   @doc "A root `<svg>` with `attrs`."
   @spec new(Element.attrs()) :: Element.t() | error

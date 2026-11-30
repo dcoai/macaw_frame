@@ -19,7 +19,7 @@ defmodule Macaw.Frame.Document.Validator.Generators do
   # The reader's `generators:` option as a registry: a list of modules handed to
   # `Macaw.Draw.Generators.registry/1`, whose faults are the read's under `[:generators]`;
   # a registry it built (a map) as it is; none, `nil`.
-  @spec options(keyword()) :: {:ok, keyword()} | {:error, [Macaw.Layers.Fault.t(), ...]}
+  @spec options(keyword()) :: {:ok, keyword()} | {:error, [Macaw.Base.Fault.t(), ...]}
   def options(opts) do
     case Keyword.get(opts, :generators) do
       nil ->
@@ -45,7 +45,7 @@ defmodule Macaw.Frame.Document.Validator.Generators do
   @doc false
   # A stored call at a position that takes one: looked up when the walk has a registry and
   # looks references up.
-  @spec call(Generators.call(), list(), map()) :: [Macaw.Layers.Fault.t()]
+  @spec call(Generators.call(), list(), map()) :: [Macaw.Base.Fault.t()]
   def call(call, path, %{refs?: true, generators: registry}) when is_map(registry) do
     case Generators.check(registry, call) do
       :ok -> []
@@ -57,7 +57,7 @@ defmodule Macaw.Frame.Document.Validator.Generators do
   def call(_call, _path, _ctx), do: []
 
   @doc false
-  @spec faults(atom(), map(), list(), map()) :: [Macaw.Layers.Fault.t()]
+  @spec faults(atom(), map(), list(), map()) :: [Macaw.Base.Fault.t()]
   def faults(kind, %{color: {:generate, _name, _args}}, path, %{no_generators: true})
       when kind in @colored,
       do: [{path ++ [:color], {:type, :color}}]

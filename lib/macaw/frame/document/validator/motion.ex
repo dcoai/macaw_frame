@@ -9,7 +9,7 @@ defmodule Macaw.Frame.Document.Validator.Motion do
   @motion [:style_transition, :part_transition, :style_animation, :style_enter, :style_exit]
 
   @doc false
-  @spec faults(atom(), map(), list()) :: [Macaw.Layers.Fault.t()]
+  @spec faults(atom(), map(), list()) :: [Macaw.Base.Fault.t()]
   def faults(kind, map, path) when kind in @motion do
     negative =
       for key <- [:duration, :delay, :iterations],

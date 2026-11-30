@@ -51,7 +51,8 @@ defmodule Macaw.Frame.Layer.Draw do
   alias Macaw.Frame.Coordinates.Polar.Bend
   alias Macaw.Frame.Layer.{Label, Read, Tooltip}
   alias Macaw.Frame.Style
-  alias Macaw.Layers.{Color, Names, Theme}
+  alias Macaw.Base.Names
+  alias Macaw.Layers.{Color, Theme}
 
   @element_keys [
     :fill,

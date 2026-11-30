@@ -32,7 +32,7 @@ defmodule Macaw.Draw.Contour do
           smooth: boolean()
         }
   @typedoc "A refusal: faults with their paths."
-  @type error :: {:error, [Macaw.Layers.Fault.t()]}
+  @type error :: {:error, [Macaw.Base.Fault.t()]}
 
   @doc """
   A contour generator, its options checked at once (spec/09 §11.1): `size`

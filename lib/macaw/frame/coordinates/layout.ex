@@ -48,7 +48,7 @@ defmodule Macaw.Frame.Coordinates.Layout do
   alias Macaw.Frame.{Furniture, Labels, Scales, Writes}
   alias Macaw.Frame.Furniture.Legend
   alias Macaw.Frame.Coordinates.{Cartesian, Common, Model}
-  alias Macaw.Layers.Names
+  alias Macaw.Base.Names
 
   @margin %{top: 0, right: 0, bottom: 0, left: 0}
   @hierarchies %{

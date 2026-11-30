@@ -15,7 +15,8 @@ defmodule Macaw.Frame.Document.Compile do
   alias Macaw.Frame.Document.{Apply, Choice, Facts, Migration, Schema}
   alias Macaw.Frame.Document.Validator.Generators
   alias Macaw.Frame.Style.{Defaults, Inherited, Parts}
-  alias Macaw.Layers.{Fault, Names, Theme, Var}
+  alias Macaw.Base.{Fault, Names}
+  alias Macaw.Layers.{Theme, Var}
 
   @options [:vars, :fetch, :registry, :generators, :urls, :profile, :limits, :ceiling] ++
              [:motion, :themes]
@@ -662,7 +663,7 @@ defmodule Macaw.Frame.Document.Compile do
          }}
       end
 
-    frames = compiled.design |> Map.get(:frames, %{}) |> Macaw.Layers.Names.keys()
+    frames = compiled.design |> Map.get(:frames, %{}) |> Macaw.Base.Names.keys()
 
     compiled.layers
     |> Enum.group_by(& &1.frame)

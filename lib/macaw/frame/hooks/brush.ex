@@ -16,7 +16,7 @@ defmodule Macaw.Frame.Hooks.Brush do
   @continuous [Scale.Linear, Scale.Log, Scale.Power, Scale.Symlog, Scale.Time, Scale.Radial]
 
   @doc "The window a pixel selection of `frame`'s plot stands for."
-  @spec window(map(), Model.t()) :: {:ok, map()} | {:error, :no_scale | [Macaw.Layers.Fault.t()]}
+  @spec window(map(), Model.t()) :: {:ok, map()} | {:error, :no_scale | [Macaw.Base.Fault.t()]}
   def window(selection, %Model{scales: scales}) when is_map(selection) do
     axes =
       for {p0, p1, name, from, to} <- [

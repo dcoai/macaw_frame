@@ -43,7 +43,7 @@ defmodule Macaw.Draw.IR.Paint do
   @type box :: {number(), number(), number(), number()}
 
   @typedoc "A refusal: faults with their paths."
-  @type error :: {:error, [Macaw.Layers.Fault.t()]}
+  @type error :: {:error, [Macaw.Base.Fault.t()]}
 
   @doc "What SVG writes for the paint: `url(#<id>)`."
   @spec url(t()) :: String.t() | error

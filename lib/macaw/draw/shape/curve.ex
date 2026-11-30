@@ -41,7 +41,7 @@ defmodule Macaw.Draw.Shape.Curve do
           | :cardinal_closed
           | :basis_closed
   @typedoc "A refusal: faults with their paths."
-  @type error :: {:error, [Macaw.Layers.Fault.t()]}
+  @type error :: {:error, [Macaw.Base.Fault.t()]}
 
   @types [
     :linear,

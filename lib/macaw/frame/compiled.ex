@@ -47,7 +47,7 @@ defmodule Macaw.Frame.Compiled do
 
   alias Macaw.Frame.{Coordinates, Style}
   alias Macaw.Frame.Document.Compile
-  alias Macaw.Layers.Fault
+  alias Macaw.Base.Fault
 
   defstruct design: %{},
             bound: %{},

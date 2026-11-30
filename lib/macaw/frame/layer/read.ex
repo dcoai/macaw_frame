@@ -41,7 +41,7 @@ defmodule Macaw.Frame.Layer.Read do
   alias Macaw.Draw.Scale.Band
   alias Macaw.Frame.Coordinates.Model
   alias Macaw.Frame.Layer.Channel
-  alias Macaw.Layers.Names
+  alias Macaw.Base.Names
 
   defstruct count: 0, columns: %{}, raw: %{}
 

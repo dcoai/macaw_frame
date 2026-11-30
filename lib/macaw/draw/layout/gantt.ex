@@ -48,7 +48,7 @@ defmodule Macaw.Draw.Layout.Gantt do
   alias Macaw.Draw.Layout.Gantt.Result
   alias Macaw.Draw.Scale
   alias Macaw.Draw.Scale.{Linear, Time}
-  alias Macaw.Layers.Fault
+  alias Macaw.Base.Fault
 
   @units [:second, :minute, :hour, :day, :week]
   @seconds %{second: 1, minute: 60, hour: 3600, day: 86_400, week: 604_800}

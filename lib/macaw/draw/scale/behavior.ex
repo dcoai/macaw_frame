@@ -20,7 +20,7 @@ defmodule Macaw.Draw.Scale.Behaviour do
   @type scale :: struct()
 
   @typedoc "A refusal: faults with their paths."
-  @type error :: {:error, [Macaw.Layers.Fault.t()]}
+  @type error :: {:error, [Macaw.Base.Fault.t()]}
 
   @doc "Sets the input domain; the argument's shape is the module's own."
   @callback domain(scale, term()) :: {:ok, scale} | error | scale

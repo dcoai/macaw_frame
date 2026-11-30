@@ -255,7 +255,7 @@ defmodule Macaw.Frame.DocumentHintsTest do
 
       line = Document.format(found)
       refute line =~ "is at fault:", line
-      assert String.starts_with?(line, Macaw.Layers.Fault.format_path(path, root: "design"))
+      assert String.starts_with?(line, Macaw.Base.Fault.format_path(path, root: "design"))
     end
 
     refute Document.format({[], {:unknown_theme, "nope"}}) =~ "is at fault:"

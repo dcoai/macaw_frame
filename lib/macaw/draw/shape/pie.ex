@@ -23,7 +23,7 @@ defmodule Macaw.Draw.Shape.Pie do
 
   alias Macaw.Draw.Scale.Check
   alias Macaw.Draw.Shape.Accessor
-  alias Macaw.Layers.Names
+  alias Macaw.Base.Names
 
   @tau 2 * :math.pi()
 
@@ -48,7 +48,7 @@ defmodule Macaw.Draw.Shape.Pie do
           pad_angle: number()
         }
   @typedoc "A refusal: faults with their paths."
-  @type error :: {:error, [Macaw.Layers.Fault.t()]}
+  @type error :: {:error, [Macaw.Base.Fault.t()]}
 
   @doc """
   A pie whose value is the datum itself when a number, its `:value` field (by spelling)

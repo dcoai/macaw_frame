@@ -117,7 +117,7 @@ defmodule Macaw.Draw.Layout.Swimlanes do
 
     case {Layered.input(graph, sizes, opts, extra), lane_faults} do
       {{:ok, %{lane_of: nil}}, faults} ->
-        {:error, Macaw.Layers.Fault.sort([{[:lane_of], :required} | faults])}
+        {:error, Macaw.Base.Fault.sort([{[:lane_of], :required} | faults])}
 
       {{:ok, input}, []} ->
         drawing =
@@ -133,10 +133,10 @@ defmodule Macaw.Draw.Layout.Swimlanes do
         {:ok, struct(Result, drawing)}
 
       {{:ok, _input}, faults} ->
-        {:error, Macaw.Layers.Fault.sort(faults)}
+        {:error, Macaw.Base.Fault.sort(faults)}
 
       {{:error, faults}, more} ->
-        {:error, Macaw.Layers.Fault.sort(faults ++ more)}
+        {:error, Macaw.Base.Fault.sort(faults ++ more)}
     end
   end
 

@@ -44,7 +44,7 @@ defmodule Macaw.Draw.Geo.Graticule do
   and `precision` (positive, `2.5`). `extent` sets both extents and `step` the minor step,
   as d3's `extent` and `step` do; a key naming one of them alone wins over it.
   """
-  @spec new(keyword() | map()) :: {:ok, t()} | {:error, [Macaw.Layers.Fault.t()]}
+  @spec new(keyword() | map()) :: {:ok, t()} | {:error, [Macaw.Base.Fault.t()]}
   def new(opts \\ []) do
     defaults = %__MODULE__{}
 
@@ -81,7 +81,7 @@ defmodule Macaw.Draw.Geo.Graticule do
   minor meridians not on a major one, and the minor parallels not on a major one, in that
   order.
   """
-  @spec lines(t()) :: [geometry()] | {:error, [Macaw.Layers.Fault.t()]}
+  @spec lines(t()) :: [geometry()] | {:error, [Macaw.Base.Fault.t()]}
   def lines(%__MODULE__{} = g) do
     Enum.map(coordinates(g), &%{"type" => "LineString", "coordinates" => &1})
   end
@@ -89,7 +89,7 @@ defmodule Macaw.Draw.Geo.Graticule do
   def lines(_g), do: Check.bad(:graticule)
 
   @doc "Every line as one `MultiLineString`: d3's `graticule()`."
-  @spec multi_line(t()) :: geometry() | {:error, [Macaw.Layers.Fault.t()]}
+  @spec multi_line(t()) :: geometry() | {:error, [Macaw.Base.Fault.t()]}
   def multi_line(%__MODULE__{} = g),
     do: %{"type" => "MultiLineString", "coordinates" => coordinates(g)}
 
@@ -100,7 +100,7 @@ defmodule Macaw.Draw.Geo.Graticule do
   at its north edge east, the meridian at its east edge down and the parallel at its south
   edge west, each sampled at `precision`, shared corners once.
   """
-  @spec outline(t()) :: geometry() | {:error, [Macaw.Layers.Fault.t()]}
+  @spec outline(t()) :: geometry() | {:error, [Macaw.Base.Fault.t()]}
   def outline(%__MODULE__{extent_major: [[x0, y0], [x1, y1]], precision: p}) do
     ring =
       meridian(x0, y0, y1, p) ++

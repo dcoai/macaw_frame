@@ -58,7 +58,7 @@ defmodule Macaw.Draw.Axis do
           theme: Theme.t() | nil
         }
   @typedoc "A refusal: faults with their paths."
-  @type error :: {:error, [Macaw.Layers.Fault.t()]}
+  @type error :: {:error, [Macaw.Base.Fault.t()]}
 
   @continuous [Linear, Log, Power, Symlog, Time, Radial, Band]
 

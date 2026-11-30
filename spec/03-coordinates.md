@@ -25,13 +25,13 @@ visualize had four frame kinds, `:cartesian`, `:polar`, `:geo` and `:facet`, bui
 
 ### 1.1 Callbacks {#coords-callbacks}
 
-`@behaviour Macaw.Frame.Coordinates`. Every callback is **pure**: no process, no clock, no randomness, no ETS. What varies comes in its arguments. Every callback that can be refused answers `{:ok, _}` or `{:error, faults}`, each fault a `Macaw.Layers.Fault` with its path in the frame document; none raises on any input (spec rule: errors are values).
+`@behaviour Macaw.Frame.Coordinates`. Every callback is **pure**: no process, no clock, no randomness, no ETS. What varies comes in its arguments. Every callback that can be refused answers `{:ok, _}` or `{:error, faults}`, each fault a `Macaw.Base.Fault` with its path in the frame document; none raises on any input (spec rule: errors are values).
 
 | Callback | Contract |
 |---|---|
 | `name() :: atom()` | the model's name, unique in a registry (§1.3): `:cartesian`, `:polar`, `:geographic`, `:layout`, `:facet`. A document spells it as a string, read by spelling ([02-document.md](02-document.md)) |
 | `keys() :: [{String.t(), Macaw.Data.Operations.Option.t()}]` | the frame keys the model reads beyond the keys every frame has (`margin`, `scales`, `axes`, `legend`, `box`, `cell`, `span`, `z`, `background`, `clip`, `defaults`), each declared as an option is ([macaw_data 04 §1.3](https://github.com/dcoai/macaw_data/blob/main/spec/04-operations.md#operations-options)): `projection` and `fit` for geographic, `layout` for layout, `facet` for facet, `viewport` for cartesian |
-| `validate(frame, context) :: [Macaw.Layers.Fault.t()]` | the model's own checks of a frame node, after the document type's generic ones: the faults of §6–§10, every one at once, `[]` for a good node |
+| `validate(frame, context) :: [Macaw.Base.Fault.t()]` | the model's own checks of a frame node, after the document type's generic ones: the faults of §6–§10, every one at once, `[]` for a good node |
 | `channel_scale(channel, kind, frame) :: String.t() \| :pixels` | the scale family a layer's channel reads through in this model (§2.2), before the layer's own renames; `:pixels` for a channel read as plot pixels |
 | `auto_range(scale_name, scale_node, plot) :: {:ok, range} \| :none` | the range of a scale whose `range` is `:auto` (§2.4), or `:none` when the model gives this name no default |
 | `realize(frame, inputs, opts) :: {:ok, Model.t()} \| {:error, faults}` | the realized model (§1.2): plot, scales, projection or layout, panels; `inputs` are the layers' rows after their data steps and the deliveries' served facts (§2.3) |

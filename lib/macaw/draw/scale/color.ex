@@ -21,7 +21,7 @@ defmodule Macaw.Draw.Scale.Color do
 
   alias Macaw.Draw.Scale.{Check, Linear}
   alias Macaw.Layers.Color, as: Literal
-  alias Macaw.Layers.Vocabulary
+  alias Macaw.Base.Vocabulary
 
   # The d3 schemes (spec/06 §14.4) in its order, written as hex and held as literals.
   @scheme_text [
@@ -308,7 +308,7 @@ defmodule Macaw.Draw.Scale.Color do
           clamp?: boolean()
         }
   @typedoc "A refusal: faults with their paths."
-  @type error :: {:error, [Macaw.Layers.Fault.t()]}
+  @type error :: {:error, [Macaw.Base.Fault.t()]}
 
   @doc """
   A sequential scale over `[0, 1]` from an interpolator: a scheme's name (atom or

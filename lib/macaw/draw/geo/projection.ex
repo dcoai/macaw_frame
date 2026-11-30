@@ -111,7 +111,7 @@ defmodule Macaw.Draw.Geo.Projection do
         }
 
   @typedoc "A refusal: faults with their paths."
-  @type error :: {:error, [Macaw.Layers.Fault.t()]}
+  @type error :: {:error, [Macaw.Base.Fault.t()]}
 
   @families Map.new(
               Enum.map(Enum.slice(@types, 0, 6), &{&1, Cylindrical}) ++
@@ -183,7 +183,7 @@ defmodule Macaw.Draw.Geo.Projection do
         {:ok, struct(__MODULE__, %{values | clip_angle: clip_angle} |> Map.put(:type, type))}
 
       {type, options} ->
-        {:error, Macaw.Layers.Fault.sort(faults(type) ++ faults(options))}
+        {:error, Macaw.Base.Fault.sort(faults(type) ++ faults(options))}
     end
   end
 

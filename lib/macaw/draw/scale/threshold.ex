@@ -20,7 +20,7 @@ defmodule Macaw.Draw.Scale.Threshold do
 
   @type t :: %__MODULE__{domain: [number()], range: [term()]}
   @typedoc "A refusal: faults with their paths."
-  @type error :: {:error, [Macaw.Layers.Fault.t()]}
+  @type error :: {:error, [Macaw.Base.Fault.t()]}
 
   @doc "A threshold scale with no thresholds and no range."
   @spec new() :: t()

@@ -24,7 +24,7 @@ defmodule Macaw.Draw.Ease do
   alias Macaw.Draw.Scale.Check
 
   @typedoc "A refusal: faults with their paths."
-  @type error :: {:error, [Macaw.Layers.Fault.t()]}
+  @type error :: {:error, [Macaw.Base.Fault.t()]}
 
   @tau 2 * :math.pi()
   @c1 1.70158

@@ -31,7 +31,7 @@ defmodule Macaw.Frame.Coordinates.Cartesian do
   alias Macaw.Draw.Scale.Band
   alias Macaw.Frame.{Columns, Furniture, Scales, Writes}
   alias Macaw.Frame.Coordinates.{Common, Model}
-  alias Macaw.Layers.Names
+  alias Macaw.Base.Names
 
   @margin %{top: 20, right: 20, bottom: 30, left: 40}
   @x ~w(x x0 x1)

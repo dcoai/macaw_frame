@@ -35,7 +35,7 @@ defmodule Macaw.Draw.Shape.Rule do
           label: (term() -> term()) | nil
         }
   @typedoc "A refusal: faults with their paths."
-  @type error :: {:error, [Macaw.Layers.Fault.t()]}
+  @type error :: {:error, [Macaw.Base.Fault.t()]}
 
   @line_style %{stroke: :current_color, stroke_width: 1}
 

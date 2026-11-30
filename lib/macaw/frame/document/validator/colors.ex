@@ -11,7 +11,7 @@ defmodule Macaw.Frame.Document.Validator.Colors do
   @unary [:intensity, :alpha, :lighten, :darken, :saturate]
 
   @doc false
-  @spec check(term(), list(), map()) :: [Macaw.Layers.Fault.t()]
+  @spec check(term(), list(), map()) :: [Macaw.Base.Fault.t()]
   def check(:none, _path, _ctx), do: []
   def check(%Var{}, _path, _ctx), do: []
 
@@ -52,7 +52,7 @@ defmodule Macaw.Frame.Document.Validator.Colors do
 
   @doc false
   # A ramp the theme has (§1.4 `:ramp`, §4.3).
-  @spec ramp(String.t(), list(), map()) :: [Macaw.Layers.Fault.t()]
+  @spec ramp(String.t(), list(), map()) :: [Macaw.Base.Fault.t()]
   def ramp(name, path, ctx) do
     if not ctx.refs? or Map.has_key?(ctx.theme.ramps, name),
       do: [],

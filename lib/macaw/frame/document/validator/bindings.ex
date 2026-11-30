@@ -11,7 +11,7 @@ defmodule Macaw.Frame.Document.Validator.Bindings do
   def datumless, do: @datumless
 
   @doc false
-  @spec faults(atom(), map(), list(), map()) :: [Macaw.Layers.Fault.t()]
+  @spec faults(atom(), map(), list(), map()) :: [Macaw.Base.Fault.t()]
   def faults(kind, %{style: stack}, path, _ctx) when kind in @datumless,
     do: bound(stack, path ++ [:style], kind)
 

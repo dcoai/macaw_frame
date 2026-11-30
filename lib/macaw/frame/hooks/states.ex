@@ -40,7 +40,7 @@ defmodule Macaw.Frame.Hooks.States do
   state of another name is `{:error, [{[1], {:enum, [:hover, :focused]}}]}`.
   """
   @spec attrs(Value.t() | term(), :hover | :focused) ::
-          [{String.t(), String.t()}] | {:error, [Macaw.Layers.Fault.t()]}
+          [{String.t(), String.t()}] | {:error, [Macaw.Base.Fault.t()]}
   def attrs(value, :hover), do: [{"data-mw-hover", held(value).hover}]
   def attrs(value, :focused), do: [{"data-mw-focused", held(value).focused}]
 

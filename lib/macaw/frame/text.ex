@@ -24,7 +24,8 @@ defmodule Macaw.Frame.Text do
   """
 
   alias Macaw.Frame.Fact
-  alias Macaw.Layers.{Var, Vocabulary}
+  alias Macaw.Base.Vocabulary
+  alias Macaw.Layers.Var
   alias Macaw.Layers.Text.Measurer
 
   @fact_keys Vocabulary.table(Fact.keys())
@@ -127,7 +128,7 @@ defmodule Macaw.Frame.Text do
       iex> Macaw.Frame.Text.width("Wednesday", 11)
       59.4
   """
-  @spec width(term(), term()) :: float() | {:error, [Macaw.Layers.Fault.t(), ...]}
+  @spec width(term(), term()) :: float() | {:error, [Macaw.Base.Fault.t(), ...]}
   defdelegate width(text, size), to: Macaw.Draw.Text
 
   @doc """
@@ -138,7 +139,7 @@ defmodule Macaw.Frame.Text do
       iex> Macaw.Frame.Text.width("Wednesday", 11, Macaw.Frame.Text.measure(nil, nil))
       59.4
   """
-  @spec width(term(), term(), term()) :: number() | {:error, [Macaw.Layers.Fault.t(), ...]}
+  @spec width(term(), term(), term()) :: number() | {:error, [Macaw.Base.Fault.t(), ...]}
   defdelegate width(text, size, measurer), to: Macaw.Draw.Text
 
   @doc """
@@ -155,7 +156,7 @@ defmodule Macaw.Frame.Text do
       {:error, [{[:metrics], {:type, :metrics}}]}
   """
   @spec measurer(term(), term()) ::
-          {:ok, Measurer.t()} | {:error, [Macaw.Layers.Fault.t(), ...]}
+          {:ok, Measurer.t()} | {:error, [Macaw.Base.Fault.t(), ...]}
   def measurer(metrics, theme),
     do: Macaw.Draw.Text.measurer(metrics: metrics, font: family(theme))
 
