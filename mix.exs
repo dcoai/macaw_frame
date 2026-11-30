@@ -56,8 +56,9 @@ defmodule Macaw.Frame.MixProject do
       },
       # The packed-column reads (`Table.packed/2`, `window/4`, `fold_column/4`, `extent/2`,
       # `count_valid/2`, macaw_data spec/01 §1.1.6, macaw_data#317) Macaw.Draw draws from.
-      # 0.20.0 holds no color (macaw_data#447, #123, #127).
-      {:macaw_data, "~> 0.20.0"},
+      # 0.20 holds no color (macaw_data#447, #123, #127); 0.20.1 formats a measure at its
+      # cost before ucum (macaw_data#459, #131).
+      {:macaw_data, "~> 0.20.1"},
       # git until macaw_component releases the render context's colors (`Context.colors`,
       # `Context.color/3`, macaw_component#101, #102) the Frame and the Legend read value
       # colors from, and the kit's fixtures carrying them (#103) (#123, #127); Hex ~> then.

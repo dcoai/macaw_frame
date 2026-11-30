@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **macaw_data `~> 0.20.1`** (#131, #130), in macaw_frame and `parity/`: 0.20.1 formats a measure at its cost before ucum (dco-tek/macaw/macaw_data#458, #459).
 - **macaw_data `~> 0.20.0` from Hex** (#129, #123). 0.20.0 holds no color and reads units through `ucum`. macaw_frame and `parity/` take it from Hex where they were pinned by git at macaw_data#447's merge, and macaw_component moves to its main at #104's merge, which does the same.
 - **Upgrading: value colors come from the page, not the schema; a column of colors is `:term`** (#127, #123, dco-tek/macaw/macaw_data#446, spec/01 §7, spec/02 §2.4 and §7.3, spec/03, spec/11 §8.2).
   - **Why:** macaw_data holds no color now. Schema value entries carry no `color`, `Schema.value_colors/2` is gone, and `:color` is no data type.

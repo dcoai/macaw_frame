@@ -38,7 +38,7 @@ defmodule Macaw.Frame.Parity.MixProject do
       # visualize asks for macaw_data ~> 0.16.0 and macaw_frame for the release with the
       # packed-column API (../mix.exs): one copy is loaded, macaw_frame's, and visualize is
       # compiled against it.
-      {:macaw_data, "~> 0.20.0", override: true, only: :test},
+      {:macaw_data, "~> 0.20.1", override: true, only: :test},
       # visualize asks for Hex macaw_layers and macaw_frame for its main by git (the text
       # measurement seam, Color.interpolate/4 and the resolved measurer, ../mix.exs,
       # macaw_layers#59, #60 and #63): one copy is loaded, macaw_frame's at the same
