@@ -11,7 +11,7 @@ What is **not** here: the runtime's bounds (a contained cell's process, its heap
 | `Macaw.Frame.Test.Grid` (test support) | the band × band grid of keyed items the move budget is held on (§5.1) | `Visualize.Components.ChartCostTest`'s grid |
 | `Macaw.Frame.Test.FrameLoop` (test support) | the live workload: one Frame fed a sliding, chunked window one chunk a frame (§5.5) | `Visualize.Test.FrameLoop` (`test/support/frame_loop.ex`), its Frame-side half |
 | `Macaw.Frame.Test.Trace` (test support) | call counts of named functions during a run, for the structural gates (§2–§4) | new |
-| `parity/` (a project of its own) | the parity gate: the same scenes through `macaw_frame` and visualize (§7) | new |
+| `Macaw.Frame.Test.Parity` (test support) and `test/support/parity/` | the parity gate's scenes and visualize's recorded counts and pictures (§7) | new |
 
 ## 1. Measuring {#perf-measuring}
 
@@ -285,9 +285,9 @@ stream/1 on a fake clock renders while the reading is under the duration and com
 
 **The same designs on the same data cost no more through `macaw_frame` than through visualize** (macaw#334 §9). Copying visualize along new seams must not lose the work its milestones bought back (#809, D-203–D-206).
 
-- **Where.** `parity/`, a Mix project in the repository beside the package, depending on `macaw_frame` by path and on visualize at a **pinned commit**, both `only: :test`. The package itself never depends on visualize. CI runs it as the `verify:parity` job (14 §6).
-- **The scenes** are the Frame's own fixtures (§1.3), each paired with the visualize design that draws the same picture, written by hand in `parity/` beside it (migrating designs is out of scope, 00). A pair whose two SVGs do not draw the same marks fails before anything is counted: their raster at 1× must match within the raster goldens' tolerance (14 §3).
-- **What is compared**, per scene and target, each by §1.1 in the same way on both sides:
+- **The target is recorded.** visualize's side was counted **once**, by §1.1 as the Frame's side is, at visualize's commit 0d8576b against the family commits `macaw_frame` main took at 97f4699 (macaw_data 0.20.1, macaw_layers 93a732e), on Elixir 1.20.4 and OTP 29.0.5, the CI image's, on 2026-12-01 (#136). Two recordings agreed within 0.05 %. The record is `test/support/parity/visualize.exs`, its provenance in it, and visualize's still picture of each scene is `test/support/parity/svg/`. The gate runs in the package's own suite. **visualize is no dependency of the repository**, of any kind or scope: no project, lock or CI job loads it.
+- **The scenes** are the 13 Frame fixtures (§1.3) there were at the recording, and the 50 × 50 grid. Each was paired with a hand-written visualize design that draws the same picture (migrating designs is out of scope, 00), and that picture was recorded. A scene whose Frame picture does not match visualize's recorded one fails: their raster at 1× must match within the raster goldens' tolerance (14 §3). A fixture added later has no visualize count; its cost is held by its own pinned bound (§1.2), not by this gate.
+- **What is compared**, per scene and target, each by §1.1 in the same way on both sides (visualize's column is what was recorded):
 
   | Step | `macaw_frame` | visualize |
   |---|---|---|
@@ -298,16 +298,24 @@ stream/1 on a fake clock renders while the reading is under the duration and com
   | wire bytes | the move's diff | the component's diff |
   | a live frame | §5.5's delivery and render, the Elixir path | the cell's share of `Visualize.Test.FrameLoop`'s frame |
 
-- **The bound**: the Frame's count is at most visualize's **plus 0.5 %**, the residue of §1.2, and its bytes at most visualize's. A scene the Frame draws on a target visualize does not have (the incremental chain) is held to its own pinned bound instead.
-- **The allowances** (macaw_frame#64): the Frame's count leaves out the work of the Macaw model that visualize's step does not do, each part counted in the same test by §1.1 and named in its failure message, and nothing else. They are the data table (11 §4) and the summary's derivation (11 §2.1), which every drawing carries for its accessible path; on a scene of several slots, every delivery before the last, since the contract hands a Frame one slot a delivery (01 §3.3) where visualize ticks all its sources at once; and on the wire, the token (01 §4.4) and the item attributes the contract writes for identity-addressed events and cues (`data-mw-identity`, `data-mw-value`, `data-mw-cue`, 10 §7), left out of both renders before the move is diffed. A cost of the Frame's own code is never an allowance: it is fixed, or the gate fails. The `verify:parity` job is required.
-- **Moving the pin** of visualize is a change to `parity/`'s lock with the counts of both sides recorded in the commit message, never a silent update.
+- **The bound**: the Frame's count is at most visualize's recorded count **plus 0.5 %**, the residue of §1.2, and its bytes at most visualize's. A scene the Frame draws on a target visualize does not have (the incremental chain) is held to its own pinned bound instead.
+- **The allowances** (macaw_frame#64): the Frame's count leaves out the work of the Macaw model that visualize's step does not do, each part counted in the same test by §1.1 and named in its failure message, and nothing else. They are the data table (11 §4) and the summary's derivation (11 §2.1), which every drawing carries for its accessible path; on a scene of several slots, every delivery before the last, since the contract hands a Frame one slot a delivery (01 §3.3) where visualize ticks all its sources at once; and on the wire, the token (01 §4.4) and the item attributes the contract writes for identity-addressed events and cues (`data-mw-identity`, `data-mw-value`, `data-mw-cue`, 10 §7), left out of the Frame's render before the move is diffed. A cost of the Frame's own code is never an allowance: it is fixed, or the gate fails. The gate is part of the `test` job, which is required.
+- **The record is never edited.** visualize is not run again, so a count in it is not a number that can be measured anew. A change to the Elixir or OTP the CI image runs moves the Frame's counts and not the record's. If that takes a step past its bound, the gate fails with both counts like any regression, and the answer is the Frame's code, or a change to this section that names the new toolchain, the Frame's counts measured on it before and after, and the reason (§1.2's rule for raising a bound). It is never a silent edit of `visualize.exs`.
+
+```test:perf-parity-record
+the record names its provenance and covers its scenes' compile, still render and tick, every grid size's move, the grid's wire bytes and the live frame, with a picture of every scene; every scene it names is a Frame fixture
+```
+
+```test:perf-parity-no-visualize
+visualize is no dependency of the repository: no mix file or lock names it
+```
 
 ```test:perf-parity-scenes
-every catalog fixture has a visualize pair in parity/, and each pair draws the same picture within the raster tolerance before any count
+every scene has a recorded visualize picture, and the Frame draws the same picture within the raster tolerance before any count
 ```
 
 ```test:perf-parity-cost
-for each pair and target, compile, still render, tick and grid move count at most visualize's plus 0.5 % beside the named allowances, and wire bytes no more than visualize's
+for each scene and target, compile, still render, tick and grid move count at most visualize's recorded count plus 0.5 % beside the named allowances, and wire bytes no more than visualize's
 ```
 
 ## 8. Absolute bounds of the drawing library {#perf-draw-absolute}
@@ -340,8 +348,8 @@ a Macaw.Draw module whose file states a cost ratio and has no absolute pin in th
 
 ## Decisions made in this file {#perf-decisions}
 
-- **The parity gate lives in `parity/`, a separate Mix project**, depending on visualize at a pinned commit, test-only, so the package never depends on visualize and the gate still runs in CI (§7).
-- **Each parity scene is a hand-written visualize design beside the frame fixture**, checked to draw the same picture by raster before it is counted (§7).
+- **The parity gate's target is visualize's recorded counts, frozen** (owner, 2026-12-01; #135, #136). It was first a separate Mix project, `parity/`, that loaded visualize at a pinned commit beside the package. Since a VM loads one copy of each dependency, visualize then had to compile against the exact family commits the package took, so every family rename waited on visualize (#133, dco-tek/visualize#1166). visualize no longer moved the target, so its counts and pictures were recorded once and the repository depends on it in no way (§7).
+- **Each parity scene was a hand-written visualize design beside the frame fixture**, checked to draw the same picture by raster before it was counted. The designs are `parity/` at 97f4699, and how they were recorded is on #136. The pictures they drew are recorded, so the raster check still runs (§7).
 - **The 2,500-item grid is held to visualize's `drawn/4` bounds as they are** (3.35 M, 3.4 M, 3.5 M; 660 k, 670 k, 690 k), since it is the same work under new modules (§5.1).
 - **Compile-once is gated structurally** (zero calls into composition, validation, kind resolution and scale construction per delivery), plus a delivery under a third of `init/2`, rather than by a bound alone (§2).
 - **Column reading is gated structurally** (zero `get/2` and `rows/1` calls) and by a linearity bound, 10.5× for 10× the rows (§3).

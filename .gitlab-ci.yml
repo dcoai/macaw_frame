@@ -63,9 +63,9 @@ spelling:
 # No locked package has a security advisory or is retired, outside the reasoned
 # allowlist (ci/advisories.exs, the family's copy, dco-tek/macaw/macaw#214). Every lock in
 # the repository is audited, each in its own project's directory against that project's
-# allowlist: parity/ is a project of its own with its own lock, which went unaudited until
-# #120. ci/audit_coverage.exs fails when a tracked mix.lock has no line here. The subshell
-# keeps the job at the root.
+# allowlist. The root's is the only lock since parity/ went (#136); ci/audit_coverage.exs
+# fails when a tracked mix.lock has no line here, so a sub-project's lock can't go
+# unaudited, as parity/'s once did (#120).
 audit:
   extends: .elixir
   stage: check
@@ -73,7 +73,6 @@ audit:
     - elixir ci/audit_coverage.exs --self-test
     - elixir ci/audit_coverage.exs
     - elixir ci/advisories.exs
-    - (cd parity && elixir ../ci/advisories.exs)
 
 # The rules for tests and state (ci/rules.exs, dco-tek/macaw/macaw#280).
 rules:
@@ -122,8 +121,7 @@ test:
   variables:
     # The run's flips (a test that passed and now fails, or the reverse), kept as an
     # artifact even when the job fails, for `mix surfex.failures --ingest`
-    # (dco-tek/macaw/macaw#363). The stress job extends this one and keeps them too; the
-    # parity project records no surfex evidence, so it has none.
+    # (dco-tek/macaw/macaw#363). The stress job extends this one and keeps them too.
     SURFEX_TRANSITIONS_OUT: _build/surfex/transitions.out
   script:
     - !reference [.resvg, script]
@@ -135,24 +133,6 @@ test:
     expire_in: 90 days
     paths:
       - _build/surfex/transitions.out
-
-# The parity gate (spec/12 §7): parity/, a project of its own depending on macaw_frame by
-# path and on visualize at the commit parity/mix.exs pins (its lock beside it), both
-# test-only, so the package never depends on visualize. Each pair draws the same picture
-# on the pinned resvg before anything is counted; then compile, still render, tick, the
-# grid's move, its wire bytes and the live frame count at most visualize's plus 0.5 %,
-# beside the Macaw-model work §7 names as allowances. visualize is fetched over the job's
-# token, which needs the visualize project's job token allowlist to name this project. The
-# gate is required, as every other is (macaw_frame#64): an unnamed excess fails the job.
-verify:parity:
-  extends: [.elixir, .resvg]
-  stage: test
-  script:
-    - !reference [.resvg, script]
-    - git config --global url."https://gitlab-ci-token:${CI_JOB_TOKEN}@gitlab.conet.yarina.org/".insteadOf "git@gitlab.conet.yarina.org:"
-    - cd parity
-    - mix deps.get
-    - mix test
 
 # A flake shows itself (ci/stress.exs, dco-tek/macaw/macaw#280): the weekly schedule whose
 # variable STRESS is true runs the suite repeatedly, each run with its own seed.

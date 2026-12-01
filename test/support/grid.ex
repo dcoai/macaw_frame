@@ -248,8 +248,8 @@ defmodule Macaw.Frame.Test.Grid do
   drawing (`data-mw-item`), any other part by a hash of its text and its repetition, so a
   part keeps its key when one before it comes or goes. The answer is the parts of `now`
   whose key `before` did not hold with the same text, `{key: text}`, so a drawing re-sent
-  whole sends every part. LiveView's own diff of a keyed comprehension is the parity
-  project's to measure (spec/12 §7), since this package takes no dependency on LiveView.
+  whole sends every part. visualize's LiveView diff of the same move was recorded for the
+  parity gate (spec/12 §7); this package takes no dependency on LiveView.
   """
   @spec wire(String.t(), String.t()) :: String.t()
   def wire(before, now) when is_binary(before) and is_binary(now) do

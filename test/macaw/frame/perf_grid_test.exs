@@ -64,7 +64,7 @@ defmodule Macaw.Frame.PerfGridTest do
     do: perf_grid_wire()
 
   # The bytes a keyed render sends for the move (`Grid.wire/2`, spec/10 §6); LiveView's
-  # own diff of both libraries' renders is the parity project's (spec/12 §7). Measured
+  # diff of visualize's render was recorded for the parity gate (spec/12 §7). Measured
   # 2026-11-17 on SVG: 1,082 bytes for the move against 1,305,157 for the first render
   # (visualize: 1.2 to 2.5 KB, D-203, D-204).
   defp perf_grid_wire do

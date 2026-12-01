@@ -22,7 +22,7 @@
     "spec/13-catalogs.md"
   ],
   heading_ids: ~r/\{#(?<id>[a-z0-9-]+)\}\s*$/,
-  tests: ["test/**/*_test.exs", "parity/test/**/*_test.exs"],
+  tests: ["test/**/*_test.exs"],
   require: [code: [:implements, :excuses], test_hint: [:verifies]],
   adoption: :trust,
   classes: [

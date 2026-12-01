@@ -10,7 +10,7 @@
 # The lines it reads, in the `audit` job's script:
 #
 #   - elixir ci/advisories.exs                          # the root lock
-#   - (cd parity && elixir ../ci/advisories.exs)        # parity/mix.lock
+#   - (cd sub && elixir ../ci/advisories.exs)           # sub/mix.lock, a sub-project's
 #
 # The subshell keeps the job's working directory at the root for the lines after it. A
 # line also fails the check when it names a directory with no lock, climbs back to

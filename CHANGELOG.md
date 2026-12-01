@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **visualize is no longer a dependency of any kind: the parity gate compares with visualize's recorded counts** (#136, #135, spec/12 §7). `parity/` loaded visualize beside the package, so visualize had to compile against the exact family commits macaw_frame took, and every family rename waited on it (#133, dco-tek/visualize#1166). visualize's side was counted once at its pinned commit 0d8576b, on the CI image's Elixir 1.20.4 and OTP 29.0.5: per scene compile, still render and tick, the grid moves, the grid's wire bytes and the live frame, with its picture of each scene. The record is `test/support/parity/`, and the gate runs in the package's suite with the same allowances and the same 0.5 %. `parity/`, the `verify:parity` job and its audit line are gone. A toolchain change that moves the Frame past a recorded count fails like any regression and is never answered by editing the record.
 - **macaw_data `~> 0.20.1`** (#131, #130), in macaw_frame and `parity/`: 0.20.1 formats a measure at its cost before ucum (dco-tek/macaw/macaw_data#458, #459).
 - **macaw_data `~> 0.20.0` from Hex** (#129, #123). 0.20.0 holds no color and reads units through `ucum`. macaw_frame and `parity/` take it from Hex where they were pinned by git at macaw_data#447's merge, and macaw_component moves to its main at #104's merge, which does the same.
 - **Upgrading: value colors come from the page, not the schema; a column of colors is `:term`** (#127, #123, dco-tek/macaw/macaw_data#446, spec/01 §7, spec/02 §2.4 and §7.3, spec/03, spec/11 §8.2).
