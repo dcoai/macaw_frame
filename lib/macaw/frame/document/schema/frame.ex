@@ -152,7 +152,7 @@ defmodule Macaw.Frame.Document.Schema.Frame do
   def describe(:measure) do
     [
       spec(:unit, :string, :content),
-      spec(:quantity, {:enum, Macaw.Data.Quantity.all()}, :content)
+      spec(:quantity, {:enum, Macaw.Units.Quantity.all()}, :content)
     ]
   end
 

@@ -42,7 +42,7 @@ defmodule Macaw.Frame.Document.Words do
                   Schema.field_types() ++
                   Macaw.Frame.Fact.keys() ++
                   Macaw.Data.Schema.words() ++
-                  Macaw.Data.Quantity.all() ++
+                  Macaw.Units.Quantity.all() ++
                   Macaw.Data.Schema.polarities() ++
                   @units ++
                   @frame_points ++

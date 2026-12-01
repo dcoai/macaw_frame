@@ -38,14 +38,15 @@ defmodule Macaw.Frame.MixProject do
 
   # Pure Elixir (spec/00 §1.1, spec/14 §6): no native dependency, optional ones included.
   # macaw_component joins with the Frame (step 5, spec/00 §8); Macaw.Draw needs only
-  # macaw_base, macaw_layers and macaw_data (spec/06 §1.1).
+  # macaw_base, macaw_layers, macaw_units and macaw_format (spec/06 §1.1).
   #
-  # The package split (dco-tek/macaw/macaw#478 step 3, #132): what every Macaw package
-  # shares is macaw_base's, and macaw_layers, macaw_data and macaw_component take it from
-  # there. All four by git, pinned by commit, until the family's coordinated release (#478
-  # step 9); Hex ~> then. CI fetches them over HTTPS with the job's token (.gitlab-ci.yml's
-  # `insteadOf`), which each one's job token allowlist names this project for. Each sibling
-  # asks for the others at these same commits, so none needs an override.
+  # The package split (dco-tek/macaw/macaw#478 steps 3–5, #132, #134): what every Macaw
+  # package shares is macaw_base's, and macaw_layers, macaw_units, macaw_format, macaw_data
+  # and macaw_component take it from there. All six by git, pinned by commit, until the
+  # family's coordinated release (#478 step 9); Hex ~> then. CI fetches them over HTTPS with
+  # the job's token (.gitlab-ci.yml's `insteadOf`), which each one's job token allowlist
+  # names this project for. Each sibling asks for the others at these same commits, so none
+  # needs an override.
   defp deps do
     [
       # Names, faults and their formatter, the canonical encoding and digest, schema
@@ -61,22 +62,36 @@ defmodule Macaw.Frame.MixProject do
       {:macaw_layers,
        git: "git@gitlab.conet.yarina.org:dco-tek/macaw/macaw_layers.git",
        ref: "4fe244fd89e825001786fc1ef31d84672c77156b"},
+      # Units as meaning (`Macaw.Units.Unit`, `Macaw.Units.Currency`, `Macaw.Units.Quantity`,
+      # macaw_units spec/01): the codes, conversions, symbols and quantities an axis is drawn
+      # in (dco-tek/macaw/macaw#478 step 4, #134). Pinned to its main at macaw_units#2's
+      # merge.
+      {:macaw_units,
+       git: "git@gitlab.conet.yarina.org:dco-tek/macaw/macaw_units.git",
+       ref: "2ae8303da5545297c4af3cfee79cedf44f79a0a6"},
+      # Presentation (`Macaw.Format` with its `Locale`, `Time` and `Measure`,
+      # `Macaw.Format.Quantity`): every number and time a tick, a label or a tooltip writes,
+      # a quantity's families and its title word (dco-tek/macaw/macaw#478 step 5, #134).
+      # Pinned to its main at macaw_format#4's merge.
+      {:macaw_format,
+       git: "git@gitlab.conet.yarina.org:dco-tek/macaw/macaw_format.git",
+       ref: "83046860286b07a6d4d78ef47f13111a9f964383"},
       # The packed-column reads (`Table.packed/2`, `window/4`, `fold_column/4`, `extent/2`,
-      # `count_valid/2`, macaw_data spec/01 §1.1.6, macaw_data#317) Macaw.Draw draws from.
+      # `count_valid/2`, macaw_data spec/01 §1.1.6, macaw_data#317) the Frame draws from.
       # 0.20 holds no color (macaw_data#447, #123, #127); 0.20.1 formats a measure at its
-      # cost before ucum (macaw_data#459, #131). Pinned to its main at macaw_data#467's
-      # merge: on macaw_base, without macaw_layers.
+      # cost before ucum (macaw_data#459, #131). Pinned to its main at macaw_data#469's
+      # merge: on macaw_base and macaw_units, without macaw_layers or macaw_format.
       {:macaw_data,
        git: "git@gitlab.conet.yarina.org:dco-tek/macaw/macaw_data.git",
-       ref: "2d3b250a9a4e946c0142641310f0ea6871bc5395"},
+       ref: "6cd29cbce985d450be41d2a20265a05425fc27af"},
       # The render context's colors (`Context.colors`, `Context.color/3`,
       # macaw_component#101, #102) the Frame and the Legend read value colors from, and the
       # kit's fixtures carrying them (#103) (#123, #127). Pinned to its main at
-      # macaw_component#108's merge, which takes macaw_base, macaw_layers and macaw_data at
-      # the commits above.
+      # macaw_component#110's merge, which takes macaw_base, macaw_layers, macaw_units,
+      # macaw_format and macaw_data at the commits above.
       {:macaw_component,
        git: "git@gitlab.conet.yarina.org:dco-tek/macaw/macaw_component.git",
-       ref: "5a42beaf9653dff2622ef8d680f91d2b4752181c"},
+       ref: "4e557772ab52478b78c49d96caca91f922c9ba08"},
       {:stream_data, "~> 1.1", only: :test},
       # The component kit reads renders as HTML with it (macaw_component spec/04 §1).
       {:lazy_html, "~> 0.1", only: :test},

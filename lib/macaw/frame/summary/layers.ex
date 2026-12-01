@@ -10,9 +10,10 @@ defmodule Macaw.Frame.Summary.Layers do
   # Every column is read through `Macaw.Frame.Columns` (through `Layer.Read.field/2`), and
   # nothing here reads a row through `Macaw.Data.Table.get/2`.
 
-  alias Macaw.Data.{Schema, Unit}
+  alias Macaw.Data.Schema
   alias Macaw.Draw.{Quantity, Scale}
   alias Macaw.Frame.{Columns, Furniture, Value}
+  alias Macaw.Units.Unit
   alias Macaw.Frame.Coordinates.Model
   alias Macaw.Frame.Layer.{Label, Read}
   alias Macaw.Frame.Layer.Summary, as: Contribution
@@ -428,8 +429,8 @@ defmodule Macaw.Frame.Summary.Layers do
     do: numbers(&(Macaw.Draw.Format.plain(&1) <> "s"))
 
   defp number_format(%{format: spec}, _scale, _system) when is_binary(spec) do
-    case Macaw.Data.Format.parse(spec) do
-      {:ok, format} -> numbers(&Macaw.Data.Format.number(format, &1))
+    case Macaw.Format.parse(spec) do
+      {:ok, format} -> numbers(&Macaw.Format.number(format, &1))
       _refused -> &plain/1
     end
   end
@@ -486,7 +487,7 @@ defmodule Macaw.Frame.Summary.Layers do
   defp text(value) when is_binary(value), do: value
   defp text(value), do: plain(value)
 
-  @significant (case Macaw.Data.Format.parse(",.4~r") do
+  @significant (case Macaw.Format.parse(",.4~r") do
                   {:ok, format} -> format
                 end)
 
@@ -496,7 +497,7 @@ defmodule Macaw.Frame.Summary.Layers do
   @spec plain(term()) :: String.t()
   def plain(value) when is_number(value) do
     if value == value and abs(value) < 1.0e300,
-      do: Macaw.Data.Format.number(@significant, value),
+      do: Macaw.Format.number(@significant, value),
       else: Macaw.Draw.Format.plain(value)
   end
 

@@ -108,7 +108,7 @@ defmodule Macaw.Draw.FormatTest do
     assert Format.for_scale(Scale.linear(), locale: "fr") ==
              {:error, [{[:locale], {:type, :locale}}]}
 
-    {:ok, german} = Macaw.Data.Format.Locale.new(decimal: ",", thousands: ".")
+    {:ok, german} = Macaw.Format.Locale.new(decimal: ",", thousands: ".")
 
     assert writer(Scale.new!(:linear, domain: [0, 90_000]), locale: german).(12_500.5) ==
              "12.500,5"

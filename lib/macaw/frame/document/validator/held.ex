@@ -62,7 +62,7 @@ defmodule Macaw.Frame.Document.Validator.Held do
   defp own(:measure, measure, path, _ctx) do
     case {Map.get(measure, :unit), Map.get(measure, :quantity)} do
       {unit, quantity} when is_binary(unit) ->
-        case Macaw.Data.Quantity.resolve(%{unit: unit, quantity: quantity}) do
+        case Macaw.Units.Quantity.resolve(%{unit: unit, quantity: quantity}) do
           {:ok, _measure} -> []
           {:error, {:unit, code, reason}} -> [{path ++ [:unit], {:unit, code, reason}}]
           {:error, {:quantity, q, code}} -> [{path ++ [:unit], {:quantity, q, code}}]

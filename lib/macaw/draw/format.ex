@@ -4,14 +4,14 @@ defmodule Macaw.Draw.Format do
 
   A realized scale knows its domain and its tick count, so it knows how its ticks should
   read: `for_scale/2` answers `%Macaw.Draw.Format{kind, format, zone, labels}`, `kind` one
-  of `:time`, `:number` and `:quantity`, `format` the `macaw_data` struct that writes a
-  value (`Macaw.Data.Format.Time` or `Macaw.Data.Format.Measure`), `zone` a time scale's
+  of `:time`, `:number` and `:quantity`, `format` the `macaw_format` struct that writes a
+  value (`Macaw.Format.Time` or `Macaw.Format.Measure`), `zone` a time scale's
   display zone, and `labels` the round-number labels of a quantity's placed ticks
   (`Macaw.Draw.Quantity`, spec/06 §19.3). It holds no function, so two derivations from one
   scale, count and locale are equal, and a compiled frame's axes can be compared.
 
-  `Macaw.Draw` never writes digits itself: every label is `macaw_data`'s
-  (`Macaw.Data.Format.time/2` or `measure/2`).
+  `Macaw.Draw` never writes digits itself: every label is `macaw_format`'s
+  (`Macaw.Format.time/2` or `measure/2`).
 
   - **Time:** one strftime pattern for every tick, from the span and the interval
     (`time_pattern/2`).
@@ -21,8 +21,8 @@ defmodule Macaw.Draw.Format do
     the domain reaches a million.
   """
 
-  alias Macaw.Data.Format, as: DataFormat
-  alias Macaw.Data.Format.Locale
+  alias Macaw.Format, as: MacawFormat
+  alias Macaw.Format.Locale
   alias Macaw.Draw.Scale
   alias Macaw.Draw.Scale.{Check, Linear, Log, Power, Radial, Symlog, Time}
 
@@ -30,7 +30,7 @@ defmodule Macaw.Draw.Format do
 
   @type t :: %__MODULE__{
           kind: :time | :number | :quantity,
-          format: DataFormat.Time.t() | DataFormat.Measure.t() | nil,
+          format: MacawFormat.Time.t() | MacawFormat.Measure.t() | nil,
           zone: String.t() | nil,
           labels: %{optional(number()) => String.t()}
         }
@@ -48,7 +48,7 @@ defmodule Macaw.Draw.Format do
   The tick format of a realized scale (spec/06 §18.2): `{:ok, format}` for a time or a
   numeric scale, `{:ok, nil}` for one whose ticks take the default label, or
   `{:error, faults}`. Options: `:count`, the tick count (default 10), and `:locale`, a
-  `Macaw.Data.Format.Locale` (English by default).
+  `Macaw.Format.Locale` (English by default).
   """
   @spec for_scale(Scale.t(), keyword()) :: {:ok, t() | nil} | error
   def for_scale(scale, opts) when is_struct(scale) and is_list(opts) do
@@ -71,7 +71,7 @@ defmodule Macaw.Draw.Format do
 
   defp derive(%Time{domain: [d0, d1], zone: zone}, count, locale) do
     with {:ok, pattern} <- time_pattern([d0, d1], count: count),
-         {:ok, format} <- DataFormat.parse_time(pattern, locale_opt(locale)) do
+         {:ok, format} <- MacawFormat.parse_time(pattern, locale_opt(locale)) do
       {:ok, %__MODULE__{kind: :time, format: format, zone: zone}}
     end
   end
@@ -91,12 +91,13 @@ defmodule Macaw.Draw.Format do
   defp derive(_scale, _count, _locale), do: {:ok, nil}
 
   @doc false
-  # The measure default with no measure, writing a notation (macaw_data spec/05 §6).
-  @spec number(DataFormat.Measure.notation() | {:error, term()}, Locale.t()) :: {:ok, t()} | error
+  # The measure default with no measure, writing a notation (macaw_format spec/01 §6).
+  @spec number(MacawFormat.Measure.notation() | {:error, term()}, Locale.t()) ::
+          {:ok, t()} | error
   def number({:error, _} = error, _locale), do: error
 
   def number(notation, locale) do
-    with {:ok, format} <- DataFormat.for_measure(%{}, [notation: notation] ++ locale_opt(locale)),
+    with {:ok, format} <- MacawFormat.for_measure(%{}, [notation: notation] ++ locale_opt(locale)),
          do: {:ok, %__MODULE__{kind: :number, format: format}}
   end
 
@@ -177,9 +178,9 @@ defmodule Macaw.Draw.Format do
   def write(%__MODULE__{} = format, value), do: written(format, value)
   def write(_format, value), do: plain(value)
 
-  defp written(%__MODULE__{kind: :time, format: %DataFormat.Time{} = f, zone: zone}, value) do
+  defp written(%__MODULE__{kind: :time, format: %MacawFormat.Time{} = f, zone: zone}, value) do
     case shown(value, zone) do
-      %DateTime{} = dt -> DataFormat.time(f, dt)
+      %DateTime{} = dt -> MacawFormat.time(f, dt)
       _ -> plain(value)
     end
   end
@@ -187,8 +188,8 @@ defmodule Macaw.Draw.Format do
   defp written(%__MODULE__{kind: :quantity, format: spec}, value) when is_map(spec),
     do: Macaw.Draw.Quantity.written(spec, value)
 
-  defp written(%__MODULE__{format: %DataFormat.Measure{} = f}, value) when is_number(value),
-    do: DataFormat.measure(f, value)
+  defp written(%__MODULE__{format: %MacawFormat.Measure{} = f}, value) when is_number(value),
+    do: MacawFormat.measure(f, value)
 
   defp written(_format, value), do: plain(value)
 

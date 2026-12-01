@@ -16,7 +16,7 @@ defmodule Macaw.Draw.Axis do
   wrong type its fault.
   """
 
-  alias Macaw.Data.Format, as: DataFormat
+  alias Macaw.Format, as: MacawFormat
   alias Macaw.Draw.{Format, Scale, Ticks}
   alias Macaw.Draw.IR.{Element, Path, Transform}
   alias Macaw.Draw.Scale.{Band, Check, Linear, Log, Ordinal, Power, Radial, Symlog, Time}
@@ -39,9 +39,9 @@ defmodule Macaw.Draw.Axis do
   @typedoc "How a tick value becomes its label."
   @type tick_format ::
           Format.t()
-          | DataFormat.t()
-          | DataFormat.Time.t()
-          | DataFormat.Measure.t()
+          | MacawFormat.t()
+          | MacawFormat.Time.t()
+          | MacawFormat.Measure.t()
           | (term() -> String.t())
           | nil
 
@@ -169,14 +169,14 @@ defmodule Macaw.Draw.Axis do
   def tick_values(axis, v), do: setter(axis, v, :list)
 
   @doc """
-  How a tick value becomes its label: a `Macaw.Draw.Format`, a `Macaw.Data.Format`, a
-  `Macaw.Data.Format.Time`, a `Macaw.Data.Format.Measure`, a 1-arity function, or `nil`
+  How a tick value becomes its label: a `Macaw.Draw.Format`, a `Macaw.Format`, a
+  `Macaw.Format.Time`, a `Macaw.Format.Measure`, a 1-arity function, or `nil`
   for the default label.
   """
   @spec tick_format(t(), tick_format()) :: t() | error
   def tick_format(%__MODULE__{} = axis, f)
-      when is_nil(f) or is_function(f, 1) or is_struct(f, Format) or is_struct(f, DataFormat) or
-             is_struct(f, DataFormat.Time) or is_struct(f, DataFormat.Measure),
+      when is_nil(f) or is_function(f, 1) or is_struct(f, Format) or is_struct(f, MacawFormat) or
+             is_struct(f, MacawFormat.Time) or is_struct(f, MacawFormat.Measure),
       do: %{axis | tick_format: f}
 
   def tick_format(axis, f), do: setter(axis, f, :format)
@@ -359,18 +359,18 @@ defmodule Macaw.Draw.Axis do
   defp label(%__MODULE__{tick_format: nil}, value), do: default_label(value)
   defp label(%__MODULE__{tick_format: %Format{} = f}, value), do: Format.write(f, value)
 
-  defp label(%__MODULE__{tick_format: %DataFormat{} = f}, value) when is_number(value),
-    do: DataFormat.number(f, value)
+  defp label(%__MODULE__{tick_format: %MacawFormat{} = f}, value) when is_number(value),
+    do: MacawFormat.number(f, value)
 
-  defp label(%__MODULE__{tick_format: %DataFormat.Time{} = f}, value) do
+  defp label(%__MODULE__{tick_format: %MacawFormat.Time{} = f}, value) do
     case value do
-      %DateTime{} -> DataFormat.time(f, value)
+      %DateTime{} -> MacawFormat.time(f, value)
       _ -> default_label(value)
     end
   end
 
-  defp label(%__MODULE__{tick_format: %DataFormat.Measure{} = f}, value) when is_number(value),
-    do: DataFormat.measure(f, value)
+  defp label(%__MODULE__{tick_format: %MacawFormat.Measure{} = f}, value) when is_number(value),
+    do: MacawFormat.measure(f, value)
 
   defp label(%__MODULE__{tick_format: f}, value) when is_function(f, 1) do
     case f.(value) do

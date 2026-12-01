@@ -2,8 +2,8 @@
 
 **Scales map values from a data domain to a visual range.** `Macaw.Draw.Scale` constructs every kind and dispatches the common operations to the module the scale struct names; ticks pick the values worth labeling; an axis draws a reference line, its ticks and its labels as scene elements; a derived format writes each tick the way its scale's domain wants; and quantity display writes a domain in the unit that fits it, its ticks on round numbers of that unit. This file is visualize's spec/03 (scales) and spec/05 §1, §3 and §4.3 (axes, derived formats, display scaling), carried over under `Macaw.Draw` (macaw#334 §1, §10):
 
-- **`Macaw.Draw` is a library of pure functions.** No process, no ETS, no application environment, no clock: the same arguments give the same answer. The raster target alone runs a program, through a port per call, and it too reads only its arguments (§1.1, [10-rendering.md §9](10-rendering.md#rendering-raster)). It depends on `macaw_layers` (themes, colors, faults) and on `macaw_data` for units, quantities, number and time formatting and stacking (`Macaw.Data.Stack`), never on `macaw_component`, and on nothing else (§1.1);
-- **unit math and number formatting are `macaw_data`'s.** `Macaw.Data.Unit` and `Macaw.Data.Quantity` are visualize's vocabulary, moved (macaw_data spec/03), and `Macaw.Data.Format` writes numbers, times and a measure's default (macaw_data spec/05). What stays here is the half that draws: the display unit an axis picks, the ticks it places in that unit, and the tick format derived from a realized scale (§17, §18);
+- **`Macaw.Draw` is a library of pure functions.** No process, no ETS, no application environment, no clock: the same arguments give the same answer. The raster target alone runs a program, through a port per call, and it too reads only its arguments (§1.1, [10-rendering.md §9](10-rendering.md#rendering-raster)). It depends on `macaw_base` (names, faults), `macaw_layers` (themes, colors), `macaw_units` for units and quantities and `macaw_format` for number and time formatting, never on `macaw_data` or `macaw_component`, and on nothing else (§1.1);
+- **unit math is `macaw_units`' and number formatting `macaw_format`'s.** `Macaw.Units.Unit` and `Macaw.Units.Quantity` are visualize's vocabulary, moved ([macaw_units spec/01](https://github.com/dcoai/macaw_units/blob/main/spec/01-units.md#units-codes)), and `Macaw.Format` writes numbers, times and a measure's default ([macaw_format spec/01](https://github.com/dcoai/macaw_format/blob/main/spec/01-format.md)), `Macaw.Format.Quantity` a quantity's families and label ([macaw_format spec/02](https://github.com/dcoai/macaw_format/blob/main/spec/02-presentation.md)); both were `macaw_data`'s until the package split (dco-tek/macaw/macaw#478 steps 4–5). What stays here is the half that draws: the display unit an axis picks, the ticks it places in that unit, and the tick format derived from a realized scale (§17, §18);
 - **errors are values, and every public function is total.** A setter that can refuse what it is given answers `{:ok, scale}` or `{:error, faults}` and has a `!` twin; `apply/2` is total and answers `nil` for a value it cannot place; an argument of the wrong type is `{:error, faults}`, never a clause error (§1.2);
 - **names a document writes are strings, read by spelling.** A scale kind, a scheme or an interpolator's name in a frame document is a string; the library's own vocabularies (kinds, schemes, orientations, intervals) stay atoms, and a string is read against them by spelling, never made into an atom (§1.3).
 
@@ -41,10 +41,10 @@ These hold for every `Macaw.Draw` module, in this file and in [07-draw-shapes.md
 
 **The raster target is the one exception, and only to purity, not to the environment** ([10-rendering.md §9](10-rendering.md#rendering-raster)). `Macaw.Draw.Render.Raster` runs resvg through a port, so its answer depends on the program it runs; but it reads that program and its font directories from its options (`:resvg`, `:fonts`), never from the application environment, and caches nothing between calls, so the package moves to `macaw_draw` unchanged and a host chooses the binary where it calls.
 
-**`Macaw.Draw` depends on `macaw_base`, `macaw_layers` and `macaw_data` alone** (macaw#334 §1, dco-tek/macaw/macaw#478 step 3): `Macaw.Base.Fault` for faults and `Macaw.Base.Names` and `Macaw.Base.Vocabulary` for names and closed vocabularies, `Macaw.Layers.Theme` and `Macaw.Layers.Color` for every color and theme slot, and `Macaw.Layers.Words` for the words of layers' own fault reasons, `Macaw.Data.Unit`, `Macaw.Data.Quantity` and `Macaw.Data.Format` for units, quantities and formatting, and `Macaw.Data.Stack` for stacking (07). It never calls `macaw_component`, `Macaw.Frame.*`, `macaw`, `macaw_live` or a host. A dependency guard in CI reads every `Macaw.Draw` module's remote calls and fails on one outside these packages, Elixir and Erlang.
+**`Macaw.Draw` depends on `macaw_base`, `macaw_layers`, `macaw_units` and `macaw_format` alone** (macaw#334 §1, dco-tek/macaw/macaw#478 steps 3–5): `Macaw.Base.Fault` for faults and `Macaw.Base.Names` and `Macaw.Base.Vocabulary` for names and closed vocabularies, `Macaw.Layers.Theme` and `Macaw.Layers.Color` for every color and theme slot, and `Macaw.Layers.Words` for the words of layers' own fault reasons, `Macaw.Units.Unit` and `Macaw.Units.Quantity` for units and quantities, and `Macaw.Format` and `Macaw.Format.Quantity` for formatting and a quantity's families. Stacking is the Frame's to call (07 §8). It never calls `macaw_data`, `macaw_component`, `Macaw.Frame.*`, `macaw`, `macaw_live` or a host. A dependency guard in CI reads every `Macaw.Draw` module's remote calls and fails on one outside these packages, Elixir and Erlang.
 
 ```test:scales-draw-pure
-a scan of every Macaw.Draw module's remote calls finds none outside Macaw.Draw, Macaw.Layers, Macaw.Data, Elixir's standard library and Erlang's, and none to the process dictionary, :rand's implicit state, ETS, :persistent_term, Application or the system clock; Port and System.find_executable appear in Macaw.Draw.Render.Raster alone
+a scan of every Macaw.Draw module's remote calls finds none outside Macaw.Draw, Macaw.Base, Macaw.Layers, Macaw.Units, Macaw.Format, Elixir's standard library and Erlang's, and none to the process dictionary, :rand's implicit state, ETS, :persistent_term, Application or the system clock; Port and System.find_executable appear in Macaw.Draw.Render.Raster alone
 ```
 
 ### 1.2 Errors are values {#scales-errors}
@@ -815,7 +815,7 @@ tick_count is floor(length / 80) across and floor(length / 35) down, held to 2..
 |---|---|---|---|
 | `ticks/2` | an integer | the count hint given to `Scale.ticks/2`; ignored when `tick_values` is set | the struct |
 | `tick_values/2` | a list, or `nil` | explicit tick values, bypassing the scale's `ticks/2` | the struct |
-| `tick_format/2` | a `Macaw.Draw.Format` (§18), a `Macaw.Data.Format`, a `Macaw.Data.Format.Time`, a `Macaw.Data.Format.Measure`, a 1-arity function, or `nil` | how a tick value becomes its label | the struct |
+| `tick_format/2` | a `Macaw.Draw.Format` (§18), a `Macaw.Format`, a `Macaw.Format.Time`, a `Macaw.Format.Measure`, a 1-arity function, or `nil` | how a tick value becomes its label | the struct |
 | `tick_size_inner/2` | a number | the length of each tick line | the struct |
 | `tick_size_outer/2` | a number | the length of the domain line's end caps | the struct |
 | `tick_size/2` | a number | inner and outer together | the struct |
@@ -823,7 +823,7 @@ tick_count is floor(length / 80) across and floor(length / 35) down, held to 2..
 | `offset/2` | a number | added to every tick position (crisp half-pixel alignment) | the struct |
 | `theme/2` | a `%Macaw.Layers.Theme{}` or `nil` | the theme the colors, font and size resolve from | the struct |
 
-**A tick format is data where it can be.** A frame builds its tick formats as `Macaw.Draw.Format` and `Macaw.Data.Format` structs, which hold no function, so a compiled frame's axes can be compared and digested and a keyed segment can tell that a format did not change ([10-rendering.md](10-rendering.md)). A 1-arity function is taken for a caller writing an axis by hand; the frame never stores one.
+**A tick format is data where it can be.** A frame builds its tick formats as `Macaw.Draw.Format` and `Macaw.Format` structs, which hold no function, so a compiled frame's axes can be compared and digested and a keyed segment can tell that a format did not change ([10-rendering.md](10-rendering.md)). A 1-arity function is taken for a caller writing an axis by hand; the frame never stores one.
 
 ### 17.3 Orientation {#scales-axis-orientation}
 
@@ -884,7 +884,7 @@ an axis in css mode carries var(--mw-axis, …), var(--mw-text, …) and the fon
 
 Tick values are `tick_values` when set, else `Scale.ticks(scale, ticks || 10)`. On a `Band` or `Ordinal` scale that is the domain, and on a `Band` each tick is centered in its band by `c` (§17.3).
 
-**The default label**, with no `tick_format` (`default_label/1`): a float is rounded to 6 decimal places and printed in plain decimal notation with trailing zeros and a trailing `.` removed (`2.0 → "2"`, `0.1 + 0.2 → "0.3"`, `1000.0 → "1000"`, `0.00001 → "0.00001"`), never in exponent form and never `-0` (visualize #354, D-12); any other value is `to_string/1` (a `DateTime` prints ISO 8601). A format's label is `Macaw.Draw.Format.write/2`, `Macaw.Data.Format.number/2`, `Macaw.Data.Format.time/2` or `Macaw.Data.Format.measure/2` by the format's struct, and a function's is its answer, which must be a string: a function answering anything else draws the default label for that tick.
+**The default label**, with no `tick_format` (`default_label/1`): a float is rounded to 6 decimal places and printed in plain decimal notation with trailing zeros and a trailing `.` removed (`2.0 → "2"`, `0.1 + 0.2 → "0.3"`, `1000.0 → "1000"`, `0.00001 → "0.00001"`), never in exponent form and never `-0` (visualize #354, D-12); any other value is `to_string/1` (a `DateTime` prints ISO 8601). A format's label is `Macaw.Draw.Format.write/2`, `Macaw.Format.number/2`, `Macaw.Format.time/2` or `Macaw.Format.measure/2` by the format's struct, and a function's is its answer, which must be a string: a function answering anything else draws the default label for that tick.
 
 **An axis built by hand is d3's axis**: ten ticks, the default label. A frame's axis derives its count from its length (`Ticks.tick_count/2`, §16) and its format from its scale (§18) where its document gives neither ([03-coordinates.md](03-coordinates.md)); a caller gets the same with `ticks(Ticks.tick_count(length, orient))` and `tick_format(format)`, `format` from `Macaw.Draw.Format.for_scale/2`.
 
@@ -913,30 +913,30 @@ Every function answering `{:ok, _}` has its `!` twin.
 
 ## 18. Formats {#scales-formats}
 
-### 18.1 What comes from `macaw_data` {#scales-formats-data}
+### 18.1 What comes from `macaw_format` {#scales-formats-data}
 
-**`macaw_data` writes every number and time** (macaw_data spec/05, macaw_data#251): a d3-format specifier read once into `%Macaw.Data.Format{}` and written by `number/2`; a strftime pattern read once into `%Macaw.Data.Format.Time{}` and written by `time/2`, a `DateTime` by its own wall clock and zone; a measure's default, `%Macaw.Data.Format.Measure{}`, with the axis notations `:plain`, `:grouped`, `{:si, e}` and `:si`, by magnitude or by a domain; and the locale, `%Macaw.Data.Format.Locale{}`. `Macaw.Draw` never writes digits itself: every label below is one of those calls.
+**`macaw_format` writes every number and time** ([macaw_format spec/01](https://github.com/dcoai/macaw_format/blob/main/spec/01-format.md), macaw_data#251, which wrote them before the package split moved them, dco-tek/macaw/macaw#478 step 5): a d3-format specifier read once into `%Macaw.Format{}` and written by `number/2`; a strftime pattern read once into `%Macaw.Format.Time{}` and written by `time/2`, a `DateTime` by its own wall clock and zone; a measure's default, `%Macaw.Format.Measure{}`, with the axis notations `:plain`, `:grouped`, `{:si, e}` and `:si`, by magnitude or by a domain; and the locale, `%Macaw.Format.Locale{}` ([macaw_format spec/01 §3](https://github.com/dcoai/macaw_format/blob/main/spec/01-format.md#format-locale)). `Macaw.Draw` never writes digits itself: every label below is one of those calls.
 
-visualize's `Visualize.Format` convenience functions are **not carried over**; each has its `macaw_data` form, which a frame document writes as a specifier:
+visualize's `Visualize.Format` convenience functions are **not carried over**; each has its `macaw_format` form, which a frame document writes as a specifier:
 
-| visualize | `macaw_data` form |
+| visualize | `macaw_format` form |
 |---|---|
 | `number/2` with `precision: p` | specifier `",.<p>f"` |
-| `number/1` (automatic precision by magnitude) | the measure default with no measure, `for_measure(%{}, [])`, which writes by notation (macaw_data spec/05 §6) |
+| `number/1` (automatic precision by magnitude) | the measure default with no measure, `for_measure(%{}, [])`, which writes by notation ([macaw_format spec/01 §6](https://github.com/dcoai/macaw_format/blob/main/spec/01-format.md#format-default)) |
 | `si/2` | specifier `".<p>s"` |
 | `percent/2` | specifier `".<p>%"` |
 | `fixed/2` | specifier `".<p>f"` |
 | `currency/2` with `symbol:` | specifier `"$,.<p>f"` under a locale whose `currency` is the symbol |
 | `currency/2` with `code:` | the measure `%{unit: "{iso4217:<code>}"}`'s default |
-| `formatter/1` | `Macaw.Data.Format.parse/2` |
-| `time/2` | `Macaw.Data.Format.parse_time/2` and `time/2` |
+| `formatter/1` | `Macaw.Format.parse/2` |
+| `time/2` | `Macaw.Format.parse_time/2` and `time/2` |
 | `duration/1` | the measure `%{quantity: :duration}` with `style: :magnitude` |
 | `duration/2`, `style: :compound` | the measure `%{quantity: :duration}`'s default |
 | `exponential/2` (Erlang's `1.23e3`) | none: specifier `".<p>e"` writes JavaScript's `1.23e+3` |
 
 ### 18.2 The derived tick format {#scales-formats-derived}
 
-**A realized scale knows its domain and its tick count, so it knows how its ticks should read** (visualize spec/05 §3, #532, D-134). `Macaw.Draw.Format` derives that format, as data: `%Macaw.Draw.Format{kind, format, zone, labels}`, where `kind` is `:time`, `:number` or `:quantity`, `format` the `macaw_data` struct that writes a value, `zone` the scale's display zone, and `labels` the round-number labels of a quantity's placed ticks (§19.3). It holds no function, so two derivations from one scale, count and locale are equal.
+**A realized scale knows its domain and its tick count, so it knows how its ticks should read** (visualize spec/05 §3, #532, D-134). `Macaw.Draw.Format` derives that format, as data: `%Macaw.Draw.Format{kind, format, zone, labels}`, where `kind` is `:time`, `:number` or `:quantity`, `format` the `macaw_format` struct that writes a value, `zone` the scale's display zone, and `labels` the round-number labels of a quantity's placed ticks (§19.3). It holds no function, so two derivations from one scale, count and locale are equal.
 
 **Time: from the span and the interval.** `time_pattern(domain, opts)` is the strftime pattern for a time domain `[t0, t1]` (any of §8.2's values, either order), `count:` the tick count (default 10). The span is `|t1 − t0|` in seconds; the interval is the one `Time.interval/2` chooses for that span and count (§8.3.1), **sub-day** when its unit is `:second`, `:minute` or `:hour`:
 
@@ -949,16 +949,16 @@ visualize's `Visualize.Format` convenience functions are **not carried over**; e
 
 Clock times within a day, days within a week, dates within a season and months beyond, each with the time of day while the ticks fall within a day. **One pattern serves every tick of the axis**, unlike d3's multi-scale `tickFormat`: an axis whose labels share one shape reads as one scale.
 
-**Numbers: from the magnitude.** `notation(domain)` classifies a numeric domain by its magnitude `m`, the greatest `|d|` among its numbers: `:plain` below 1,000; `:grouped` from 1,000 below 10⁶; `{:si, e}` from 10⁶, `e` the exponent of the largest SI prefix from `M` (6) to `Y` (24) not above `m`, so **one prefix serves every tick** (`0.5M, 1M, 1.5M`, never `500k, 1M, 1.5M`). The notation is written by `macaw_data`'s measure default with no measure (`for_measure(%{}, notation: notation, locale: locale)`), which writes these notations byte for byte as visualize's `Format.Auto.number/2` did (macaw_data spec/05 §6).
+**Numbers: from the magnitude.** `notation(domain)` classifies a numeric domain by its magnitude `m`, the greatest `|d|` among its numbers: `:plain` below 1,000; `:grouped` from 1,000 below 10⁶; `{:si, e}` from 10⁶, `e` the exponent of the largest SI prefix from `M` (6) to `Y` (24) not above `m`, so **one prefix serves every tick** (`0.5M, 1M, 1.5M`, never `500k, 1M, 1.5M`). The notation is written by `macaw_format`'s measure default with no measure (`for_measure(%{}, notation: notation, locale: locale)`), which writes these notations byte for byte as visualize's `Format.Auto.number/2` did ([macaw_format spec/01 §6](https://github.com/dcoai/macaw_format/blob/main/spec/01-format.md#format-default)).
 
-**One scale.** `for_scale(scale, opts)` (`count:`, default 10; `locale:`, a `Macaw.Data.Format.Locale`, English by default) answers `{:ok, format | nil}`:
+**One scale.** `for_scale(scale, opts)` (`count:`, default 10; `locale:`, a `Macaw.Format.Locale`, English by default) answers `{:ok, format | nil}`:
 
-- `Time`: `kind: :time`, the pattern of `time_pattern/2` read by `Macaw.Data.Format.parse_time/2`, `zone` the scale's; `write/2` shifts each tick into the zone by `Time.local/2` first, so a zoned axis reads local time (§8.4); a value that is no time writes as `to_string/1`;
+- `Time`: `kind: :time`, the pattern of `time_pattern/2` read by `Macaw.Format.parse_time/2`, `zone` the scale's; `write/2` shifts each tick into the zone by `Time.local/2` first, so a zoned axis reads local time (§8.4); a value that is no time writes as `to_string/1`;
 - `Linear`, `Power`, `Radial`: `kind: :number`, the measure default of `notation/1` of the domain;
 - `Log`, `Symlog`: `kind: :number`, the notation `:si` (each value its own prefix from `k` up) when the domain's notation is `{:si, e}`, else the domain's notation;
 - any other scale (`Band`, `Ordinal`, the discretizing scales): `nil`, the default label (§17.5).
 
-A locale that is no `Locale` is `{[:locale], {:type, :locale}}`, and the faults of `macaw_data`'s readers pass through at their keys. visualize took a locale name and raised for any but `"en"`; a locale here is `macaw_data`'s struct, any locale `Locale.new/1` builds. **The functions are pure:** the same domain, count and locale give the same format, so a frame re-derives it on every realization and an axis on a moving domain follows it, at no cost a document change did not already pay ([05-data-and-state.md](05-data-and-state.md)).
+A locale that is no `Locale` is `{[:locale], {:type, :locale}}`, and the faults of `macaw_format`'s readers pass through at their keys. visualize took a locale name and raised for any but `"en"`; a locale here is `macaw_format`'s struct, any locale `Locale.new/1` builds. **The functions are pure:** the same domain, count and locale give the same format, so a frame re-derives it on every realization and an axis on a moving domain follows it, at no cost a document change did not already pay ([05-data-and-state.md](05-data-and-state.md)).
 
 ```test:scales-format-time
 time_pattern names the units the span and interval need, per the table, with seconds when the interval is; one pattern serves every tick; a zoned time scale's format writes each tick in the zone's wall clock
@@ -980,11 +980,11 @@ notation is plain below 1,000, grouped below a million and one SI prefix from a 
 
 ## 19. Quantity display {#scales-quantity}
 
-**A domain is shown in the unit that fits it, its ticks on round numbers of that unit** (visualize spec/05 §4.3, D-138, D-156). The vocabulary this reads is `macaw_data`'s: a measure `%{unit: code | nil, quantity: atom | nil}` completed by `Macaw.Data.Quantity.resolve/1`, its families and conventions by `Macaw.Data.Quantity.family/3` under a unit system (`:metric`, `:us`, `:uk`, `:as_posted`), conversions by `Macaw.Data.Unit.conversion/2` and `convert/3` (which answer `{:ok, _}` or `{:error, reason}`), currencies' minor units by `Macaw.Data.Unit.minor_units/1`, and symbols by `Macaw.Data.Unit.symbol/2` (macaw_data spec/03 §1–§14). visualize made the same split (#970, visualize spec/05 §4, D-243): its `Visualize.Unit` and the facts of `Visualize.Quantity` are deprecated delegates to `Macaw.Data.Unit` and `Macaw.Data.Quantity`, and only the display half (`display_unit`, `formatter`, `ticks`, `suffix`, `format`) stays visualize's. That half is what this section carries over; none of the delegates is. **`Macaw.Draw.Quantity` only draws:** which member of the family an axis is drawn in, the ticks it places in it, and the tick format that labels them. One value's label or tooltip is `macaw_data`'s measure default (§19.4), and a title's word is `Macaw.Data.Quantity.label/1`.
+**A domain is shown in the unit that fits it, its ticks on round numbers of that unit** (visualize spec/05 §4.3, D-138, D-156). The vocabulary this reads is `macaw_units`' and `macaw_format`'s: a measure `%{unit: code | nil, quantity: atom | nil}` completed by `Macaw.Units.Quantity.resolve/1` ([macaw_units spec/01 §6](https://github.com/dcoai/macaw_units/blob/main/spec/01-units.md#quantities)), its families and conventions by `Macaw.Format.Quantity.family/3` under a unit system (`:metric`, `:us`, `:uk`, `:as_posted`) ([macaw_format spec/02](https://github.com/dcoai/macaw_format/blob/main/spec/02-presentation.md)), conversions by `Macaw.Units.Unit.conversion/2` and `convert/3` (which answer `{:ok, _}` or `{:error, reason}`), currencies' minor units by `Macaw.Units.Unit.minor_units/1`, and symbols by `Macaw.Units.Unit.symbol/2` ([macaw_units spec/01 §1–§5](https://github.com/dcoai/macaw_units/blob/main/spec/01-units.md#units-codes)). All of it was `macaw_data`'s (macaw_data spec/03) until the package split moved it (dco-tek/macaw/macaw#478 steps 4–5). visualize made the same split (#970, visualize spec/05 §4, D-243): its `Visualize.Unit` and the facts of `Visualize.Quantity` are deprecated delegates to what was then macaw_data's unit and quantity vocabulary, and only the display half (`display_unit`, `formatter`, `ticks`, `suffix`, `format`) stays visualize's. That half is what this section carries over; none of the delegates is. **`Macaw.Draw.Quantity` only draws:** which member of the family an axis is drawn in, the ticks it places in it, and the tick format that labels them. One value's label or tooltip is `macaw_format`'s measure default (§19.4), and a title's word is `Macaw.Format.Quantity.label/1`.
 
 ### 19.1 The display unit {#scales-quantity-unit}
 
-`display_unit(domain, measure, opts)` (`system:`, `:as_posted` by default) answers `{:ok, code | nil}`: the member of the family the system chooses (`Macaw.Data.Quantity.family(quantity, unit, system)`) that fits the domain's magnitude `M`, the greatest `|d|` among its numbers, converted into each member: **the largest member in which `M` is at least 1, else the smallest.** So 0–1,500 `ms` is shown in `s`, 0–900 `ms` in `ms`, 0–90 `s` in `min`, 0–1,500,000 `By` in `MBy`, 0–0.5 `/s` in `/min`, 0–3,000 `W` in `kW`, 0–0.5 `m` in `cm`; and under `:us`, 0–80 `kg` in `[lb_av]`, 0–5,000 `m` in `[mi_i]`, 0–20 `l` in `[gal_us]`, `Cel` in `[degF]`, and 950–1,050 `hPa` in `[in_i'Hg]`. A family of one member is that member. A measure whose unit belongs to no family under the system, one with no quantity, and a unit without a factor (`Cel`) in its own family keep the unit; at `M = 0` the unit is kept when it is in the family, else the member nearest it by factor is taken. A measure with no unit is `nil`. A measure `resolve/1` refuses is `{:error, [{[:measure], reason}]}`, and a system none of `systems/0` `{[:system], {:unknown_system, system}}`.
+`display_unit(domain, measure, opts)` (`system:`, `:as_posted` by default) answers `{:ok, code | nil}`: the member of the family the system chooses (`Macaw.Format.Quantity.family(quantity, unit, system)`) that fits the domain's magnitude `M`, the greatest `|d|` among its numbers, converted into each member: **the largest member in which `M` is at least 1, else the smallest.** So 0–1,500 `ms` is shown in `s`, 0–900 `ms` in `ms`, 0–90 `s` in `min`, 0–1,500,000 `By` in `MBy`, 0–0.5 `/s` in `/min`, 0–3,000 `W` in `kW`, 0–0.5 `m` in `cm`; and under `:us`, 0–80 `kg` in `[lb_av]`, 0–5,000 `m` in `[mi_i]`, 0–20 `l` in `[gal_us]`, `Cel` in `[degF]`, and 950–1,050 `hPa` in `[in_i'Hg]`. A family of one member is that member. A measure whose unit belongs to no family under the system, one with no quantity, and a unit without a factor (`Cel`) in its own family keep the unit; at `M = 0` the unit is kept when it is in the family, else the member nearest it by factor is taken. A measure with no unit is `nil`. A measure `resolve/1` refuses is `{:error, [{[:measure], reason}]}`, and a system none of `systems/0` `{[:system], {:unknown_system, system}}`.
 
 ```test:scales-quantity-display-unit
 display_unit picks the largest member the magnitude fills to at least 1, else the smallest, for each example of the section under as_posted and us; a unit no family holds, a unit with no factor and a measure with no quantity keep the unit; M = 0 keeps a member unit; a refused measure and an unknown system are faults
@@ -1016,7 +1016,7 @@ the formatter writes ticks in the display unit with its suffix and one notation,
 
 ### 19.4 One value, and a title {#scales-quantity-value}
 
-One value for a label or a tooltip is **`macaw_data`'s measure default**, `Macaw.Data.Format.for_measure(measure, opts)` and `measure/2` (macaw_data spec/05 §6), so a stat tile and a frame's tooltip over one field write it alike. visualize's `Visualize.Quantity.format/3` is not carried over: macaw_data#251 chose where the two differ (a value rescaled within its family under every system, a ratio written as a percent, no sign on a negative zero), and a frame follows macaw_data. A title's word for a measure is `Macaw.Data.Quantity.label/1`: the unit, else the quantity, else nothing.
+One value for a label or a tooltip is **`macaw_format`'s measure default**, `Macaw.Format.for_measure(measure, opts)` and `measure/2` ([macaw_format spec/01 §6](https://github.com/dcoai/macaw_format/blob/main/spec/01-format.md#format-default)), so a stat tile and a frame's tooltip over one field write it alike. visualize's `Visualize.Quantity.format/3` is not carried over: macaw_data#251 chose where the two differ (a value rescaled within its family under every system, a ratio written as a percent, no sign on a negative zero), macaw_format kept those choices, and a frame follows them. A title's word for a measure is `Macaw.Format.Quantity.label/1` ([macaw_format spec/02 §5](https://github.com/dcoai/macaw_format/blob/main/spec/02-presentation.md#quantities-label)): the unit, else the quantity, else nothing.
 
 ### 19.5 Functions {#scales-quantity-functions}
 
@@ -1025,7 +1025,7 @@ One value for a label or a tooltip is **`macaw_data`'s measure default**, `Macaw
 | `Macaw.Draw.Quantity.display_unit/2,3` | `{:ok, code \| nil}` or `{:error, faults}` (§19.1) |
 | `Macaw.Draw.Quantity.ticks/2,3` | `{:ok, [term()] \| nil}` or `{:error, faults}` (§19.2) |
 | `Macaw.Draw.Quantity.formatter/2,3` | `{:ok, %Macaw.Draw.Format{}}` or `{:error, faults}` (§19.3) |
-| `Macaw.Draw.Quantity.suffix/1` | the tick suffix of a display unit, `""` for `nil` or an empty symbol; `{:error, reason}` of `Macaw.Data.Unit.symbol/2` for a code that does not read |
+| `Macaw.Draw.Quantity.suffix/1` | the tick suffix of a display unit, `""` for `nil` or an empty symbol; `{:error, reason}` of `Macaw.Units.Unit.symbol/2` for a code that does not read |
 
 Each has its `!` twin.
 
@@ -1054,7 +1054,7 @@ apply over a 1,000-category band and ordinal domain costs the reductions of one 
 - **The one tick rule is `Macaw.Draw.Ticks`**, visualize's `Visualize.Ticks` (D-308) made public, since this package has no `Data.ticks/3` to front it; the d3 golden is copied as a fixture.
 - **The color scale's stops and output are literal `%Macaw.Layers.Color{}`, never strings**, per macaw_layers spec/04 §1.1; the output equals visualize's (a `%Macaw.Layers.Color{}` there too since #1006) and its `to_hex/1` is the string visualize wrote; a text stop is a fault, never read. The 25 d3 schemes stay with the scale; theme ramps stay in `macaw_layers`.
 - **An axis refuses a non-positional scale at construction**, `{:not_positional, kind}`, where visualize failed with `ArithmeticError` at the first tick.
-- **A derived tick format is data** (`%Macaw.Draw.Format{}` over `macaw_data`'s format structs), not a closure, so a compiled frame's axes can be compared and digested; an axis still takes a function from a hand-built caller.
-- **visualize's `Visualize.Format` convenience functions and `Visualize.Quantity.format/3` are not carried over:** `macaw_data` writes every number and time, and one value's label is its measure default (macaw_data#251's choices). `Macaw.Draw` keeps only the scale-derived formats and the display unit, ticks and tick format of quantity display, as macaw_data spec/03 says the drawing library keeps.
-- **A locale is `Macaw.Data.Format.Locale`**, not visualize's locale name that refused all but `"en"`.
+- **A derived tick format is data** (`%Macaw.Draw.Format{}` over `macaw_format`'s format structs), not a closure, so a compiled frame's axes can be compared and digested; an axis still takes a function from a hand-built caller.
+- **visualize's `Visualize.Format` convenience functions and `Visualize.Quantity.format/3` are not carried over:** `macaw_format` writes every number and time, and one value's label is its measure default (macaw_data#251's choices, which macaw_format kept). `Macaw.Draw` keeps only the scale-derived formats and the display unit, ticks and tick format of quantity display, as macaw_data spec/03 said the drawing library keeps.
+- **A locale is `Macaw.Format.Locale`**, not visualize's locale name that refused all but `"en"`.
 - **visualize's `scale/2` aliases and the application-environment default backend are not carried over.**

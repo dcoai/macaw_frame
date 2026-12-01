@@ -330,14 +330,14 @@ defmodule Macaw.Frame.Furniture do
     do: Axis.tick_format(axis, &duration/1)
 
   defp format(axis, %Scale.Time{}, spec, _count, _measure, _system) when is_binary(spec) do
-    case Macaw.Data.Format.parse_time(spec) do
+    case Macaw.Format.parse_time(spec) do
       {:ok, format} -> Axis.tick_format(axis, format)
       _refused -> axis
     end
   end
 
   defp format(axis, _scale, spec, _count, _measure, _system) when is_binary(spec) do
-    case Macaw.Data.Format.parse(spec) do
+    case Macaw.Format.parse(spec) do
       {:ok, format} -> Axis.tick_format(axis, format)
       _refused -> axis
     end
@@ -363,11 +363,11 @@ defmodule Macaw.Frame.Furniture do
   def written(fun, v) when is_function(fun, 1), do: fun.(v)
   def written(%Format{} = format, v), do: Format.write(format, v)
 
-  def written(%Macaw.Data.Format{} = f, v) when is_number(v), do: Macaw.Data.Format.number(f, v)
-  def written(%Macaw.Data.Format.Time{} = f, %DateTime{} = v), do: Macaw.Data.Format.time(f, v)
+  def written(%Macaw.Format{} = f, v) when is_number(v), do: Macaw.Format.number(f, v)
+  def written(%Macaw.Format.Time{} = f, %DateTime{} = v), do: Macaw.Format.time(f, v)
 
-  def written(%Macaw.Data.Format.Measure{} = f, v) when is_number(v),
-    do: Macaw.Data.Format.measure(f, v)
+  def written(%Macaw.Format.Measure{} = f, v) when is_number(v),
+    do: Macaw.Format.measure(f, v)
 
   def written(_format, v), do: Axis.default_label(v)
 
@@ -438,7 +438,7 @@ defmodule Macaw.Frame.Furniture do
   end
 
   defp measure_label(measure) do
-    case Macaw.Data.Quantity.label(measure) do
+    case Macaw.Format.Quantity.label(measure) do
       {:ok, label} when is_binary(label) -> label
       _none -> nil
     end

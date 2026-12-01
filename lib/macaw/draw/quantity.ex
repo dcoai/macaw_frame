@@ -3,26 +3,27 @@ defmodule Macaw.Draw.Quantity do
   Quantity display: a domain shown in the unit that fits it, its ticks on round numbers of
   that unit, and the tick format that labels them (spec/06 §19, visualize D-138, D-156).
 
-  The vocabulary is `macaw_data`'s: a measure `%{unit: code | nil, quantity: atom | nil}`
-  completed by `Macaw.Data.Quantity.resolve/1`, its family under a unit system by
-  `Macaw.Data.Quantity.family/3`, conversions by `Macaw.Data.Unit.convert/3` and symbols
-  by `Macaw.Data.Unit.symbol/2`. This module only draws: which member of the family an
-  axis is drawn in (`display_unit/3`), the ticks it places (`ticks/3`) and the
-  `Macaw.Draw.Format` that labels them (`formatter/3`). One value's label is `macaw_data`'s
-  measure default (`Macaw.Data.Format.for_measure/2`), and a title's word
-  `Macaw.Data.Quantity.label/1`.
+  The vocabulary is `macaw_units`' and `macaw_format`'s: a measure
+  `%{unit: code | nil, quantity: atom | nil}` completed by `Macaw.Units.Quantity.resolve/1`,
+  its family under a unit system by `Macaw.Format.Quantity.family/3`, conversions by
+  `Macaw.Units.Unit.convert/3` and symbols by `Macaw.Units.Unit.symbol/2`. This module only
+  draws: which member of the family an axis is drawn in (`display_unit/3`), the ticks it
+  places (`ticks/3`) and the `Macaw.Draw.Format` that labels them (`formatter/3`). One
+  value's label is `macaw_format`'s measure default (`Macaw.Format.for_measure/2`), and a
+  title's word `Macaw.Format.Quantity.label/1`.
 
       {:ok, scale} = Macaw.Draw.Scale.new(:linear, domain: [0, 100])
       Macaw.Draw.Quantity.ticks(scale, %{unit: "s"}, count: 5)
       #=> {:ok, [0.0, 12.0, 24.0, 36.0, 48.0, 60.0, 72.0, 84.0, 96.0]}
 
   A measure `resolve/1` refuses is `{:error, [{[:measure], reason}]}`, and a system none of
-  `Macaw.Data.Quantity.systems/0` is `{[:system], {:unknown_system, system}}`.
+  `Macaw.Format.Quantity.systems/0` is `{[:system], {:unknown_system, system}}`.
   """
 
-  alias Macaw.Data.Format, as: DataFormat
-  alias Macaw.Data.Format.Locale
-  alias Macaw.Data.{Quantity, Unit}
+  alias Macaw.Format, as: MacawFormat
+  alias Macaw.Format.Locale
+  alias Macaw.Format.Quantity, as: Presented
+  alias Macaw.Units.{Quantity, Unit}
   alias Macaw.Draw.{Format, Scale}
   alias Macaw.Draw.Scale.{Check, Linear, Log, Power, Radial, Symlog}
 
@@ -269,7 +270,7 @@ defmodule Macaw.Draw.Quantity do
     do: Format.for_scale(scale, opts)
 
   defp measure_format(notation, locale) do
-    case DataFormat.for_measure(%{}, notation: notation, locale: locale) do
+    case MacawFormat.for_measure(%{}, notation: notation, locale: locale) do
       {:ok, format} -> {:ok, format}
       {:error, faults} -> {:error, faults}
     end
@@ -294,7 +295,7 @@ defmodule Macaw.Draw.Quantity do
   def written(%{mode: :unit, unit: unit, display: display, number: n, suffix: s}, v)
       when is_number(v) do
     case scale(v, unit, display) do
-      scaled when is_number(scaled) -> DataFormat.measure(n, scaled) <> s
+      scaled when is_number(scaled) -> MacawFormat.measure(n, scaled) <> s
       _ -> Format.plain(v)
     end
   end
@@ -309,13 +310,13 @@ defmodule Macaw.Draw.Quantity do
         else: fit(decades, abs(in_base), base)
 
     case scale(v, posted, unit) do
-      scaled when is_number(scaled) -> DataFormat.measure(n, scaled) <> suffix_of(unit)
+      scaled when is_number(scaled) -> MacawFormat.measure(n, scaled) <> suffix_of(unit)
       _ -> Format.plain(v)
     end
   end
 
   def written(%{mode: :money, code: code, symbol: symbol, number: n}, v) when is_number(v) do
-    case {DataFormat.measure(n, v), symbol} do
+    case {MacawFormat.measure(n, v), symbol} do
       {"-" <> magnitude, symbol} when is_binary(symbol) -> "-" <> symbol <> magnitude
       {label, nil} -> label <> " " <> Format.plain(code)
       {label, symbol} -> symbol <> label
@@ -329,7 +330,7 @@ defmodule Macaw.Draw.Quantity do
   @doc """
   What follows a number written in a unit: its symbol after a space, `%`, `°` and a symbol
   beginning with `/` directly, and `""` for `nil` or an empty symbol; `{:error, reason}`
-  of `Macaw.Data.Unit.symbol/2` for a code that does not read.
+  of `Macaw.Units.Unit.symbol/2` for a code that does not read.
 
       iex> Macaw.Draw.Quantity.suffix("Cel")
       " °C"
@@ -385,7 +386,7 @@ defmodule Macaw.Draw.Quantity do
   defp system(opts) do
     system = Keyword.get(opts, :system, :as_posted)
 
-    if system in Quantity.systems(),
+    if system in Presented.systems(),
       do: {:ok, system},
       else: {:error, [{[:system], {:unknown_system, system}}]}
   end
@@ -398,7 +399,7 @@ defmodule Macaw.Draw.Quantity do
   end
 
   defp family(quantity, unit, system) do
-    case Quantity.family(quantity, unit, system) do
+    case Presented.family(quantity, unit, system) do
       {:ok, family} -> family
       _ -> []
     end

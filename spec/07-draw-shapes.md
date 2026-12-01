@@ -351,7 +351,7 @@ the shape facade has no stack (no stack/0, keys/2, order/2 or offset/2, and gene
 ```
 
 ```test:draw-boundary
-no module under lib/macaw/draw names Macaw.Data.* in code, but Format, Quantity, Unit and their submodules until they move to macaw_format and macaw_units, nor Macaw.Component.* nor Macaw.Frame.*; a planted name fails the check
+no module under lib/macaw/draw names Macaw.Data.* in code, its units and formats being macaw_units' Macaw.Units.* and macaw_format's Macaw.Format.* now, nor Macaw.Component.* nor Macaw.Frame.*; a planted name fails the check, a unit or a format of macaw_data's old homes too
 ```
 
 ## 9. `Macaw.Draw.Shape.Symbol` {#shapes-symbol}

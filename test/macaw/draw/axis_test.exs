@@ -2,7 +2,7 @@ defmodule Macaw.Draw.AxisTest do
   # Axes as scene elements (spec/06 §17) and the tick count from a length (§16).
   use ExUnit.Case, async: true
 
-  alias Macaw.Data.Format, as: DataFormat
+  alias Macaw.Format, as: MacawFormat
   alias Macaw.Draw.{Axis, Format, Scale, Ticks}
   alias Macaw.Frame.Test.Golden
 
@@ -155,8 +155,9 @@ defmodule Macaw.Draw.AxisTest do
     base = linear |> Axis.bottom!() |> Axis.tick_values([0, 1_500_000])
 
     assert labels.(Axis.tick_format(base, Format.for_scale!(linear))) == ["0", "1.5M"]
-    assert labels.(Axis.tick_format(base, DataFormat.parse!(",.1f"))) == ["0.0", "1,500,000.0"]
-    assert labels.(Axis.tick_format(base, DataFormat.for_measure!(%{unit: "s"}))) |> length() == 2
+    assert labels.(Axis.tick_format(base, MacawFormat.parse!(",.1f"))) == ["0.0", "1,500,000.0"]
+    measured = labels.(Axis.tick_format(base, MacawFormat.for_measure!(%{unit: "s"})))
+    assert length(measured) == 2
     assert labels.(Axis.tick_format(base, &"#{&1}!")) == ["0!", "1500000!"]
     assert labels.(Axis.tick_format(base, fn _ -> 7 end)) == ["0", "1500000"]
 
@@ -166,7 +167,7 @@ defmodule Macaw.Draw.AxisTest do
         range: [0, 10]
       )
 
-    {:ok, pattern} = DataFormat.parse_time("%H:%M")
+    {:ok, pattern} = MacawFormat.parse_time("%H:%M")
 
     dated =
       time

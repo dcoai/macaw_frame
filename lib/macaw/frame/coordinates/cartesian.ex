@@ -417,7 +417,7 @@ defmodule Macaw.Frame.Coordinates.Cartesian do
   defp title(_model, node, name) do
     case Map.get(node, :measure) do
       %{} = measure ->
-        case Macaw.Data.Quantity.label(measure) do
+        case Macaw.Format.Quantity.label(measure) do
           {:ok, label} -> label
           _none -> name
         end

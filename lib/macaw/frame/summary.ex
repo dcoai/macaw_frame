@@ -475,7 +475,7 @@ defmodule Macaw.Frame.Summary do
          true <-
            Map.has_key?(Map.get(node, :measure) || %{}, :unit) or
              Map.has_key?(Map.get(node, :measure) || %{}, :quantity),
-         {:ok, label} when is_binary(label) <- Macaw.Data.Quantity.label(measure) do
+         {:ok, label} when is_binary(label) <- Macaw.Format.Quantity.label(measure) do
       label
     else
       _none -> nil

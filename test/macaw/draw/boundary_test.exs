@@ -1,12 +1,10 @@
 defmodule Macaw.Draw.BoundaryTest do
   # Draw's boundary (spec/00 §1.1, spec/07 §8, macaw_frame#124): Macaw.Draw is to be a
   # package of its own, on macaw_layers, macaw_format, macaw_units and macaw_base, never on
-  # macaw_data's tables or sources, nor on macaw_component or the Frame. Until the package
-  # map moves them (dco-tek/macaw/macaw#478), Draw reads Format, Quantity and Unit from
-  # macaw_data.
+  # macaw_data, macaw_component or the Frame. Since the package map moved units and formats
+  # out of macaw_data (dco-tek/macaw/macaw#478 steps 4–5, #134), no `Macaw.Data` name is
+  # left that Draw may read.
   use ExUnit.Case, async: true
-
-  @allowed ~w(Format Quantity Unit)
 
   # Names a line's code gives, doc text and comments left out: a `Macaw.Data.X`, a
   # `Macaw.Component...` or a `Macaw.Frame...` outside backticks and `#`.
@@ -26,27 +24,21 @@ defmodule Macaw.Draw.BoundaryTest do
   defp strip_docs(source),
     do: Regex.replace(~r/@(?:module)?doc\s+(?:~S)?"""[\s\S]*?"""/, source, "")
 
-  defp offending(names) do
-    Enum.reject(names, fn name ->
-      case name do
-        "Macaw.Data." <> rest -> rest in @allowed
-        _other -> false
-      end
-    end)
-  end
-
   @tag verifies: "spec/07-draw-shapes.md#draw-boundary"
-  test "no module under lib/macaw/draw names macaw_data's tables or sources, macaw_component or the Frame in code" do
+  test "no module under lib/macaw/draw names macaw_data, macaw_component or the Frame in code" do
     found =
       for file <- Path.wildcard("lib/macaw/draw/**/*.ex"),
-          name <- offending(code_names(File.read!(file))),
+          name <- code_names(File.read!(file)),
           do: {file, name}
 
     assert found == []
   end
 
   @tag verifies: "spec/07-draw-shapes.md#draw-boundary"
-  test "a planted name fails the check, and doc text does not" do
+  test "a planted name fails the check, a unit or a format of macaw_data's old homes too, and doc text and macaw_units' and macaw_format's names do not" do
+    # The old home is built from parts, so Macaw.Frame.BaseNamesTest does not find it here.
+    old = "Macaw" <> ".Data.Format"
+
     planted = """
     defmodule Macaw.Draw.Planted do
       @moduledoc \"\"\"
@@ -55,10 +47,12 @@ defmodule Macaw.Draw.BoundaryTest do
       # Macaw.Component in a comment
       alias Macaw.Data.Table
       def f(x), do: Macaw.Component.Proxy.path(x, "a", "b")
-      def g(x), do: Macaw.Data.Format.number(x, 1)
+      def g(x), do: #{old}.number(x, 1)
+      def h(x), do: Macaw.Format.number(x, 1)
+      def k(x), do: Macaw.Units.Unit.symbol(x)
     end
     """
 
-    assert offending(code_names(planted)) == ["Macaw.Data.Table", "Macaw.Component"]
+    assert code_names(planted) == ["Macaw.Data.Table", "Macaw.Component", old]
   end
 end

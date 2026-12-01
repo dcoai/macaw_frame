@@ -18,7 +18,7 @@ defmodule Macaw.Draw.Units do
 
   **World lengths** are a scene's ground, in meters (`:mm` … `:mi`, the international inch,
   foot, yard and mile); one reaches the screen only through a scale a scene declares.
-  These are screen lengths, not data units: a field's unit is a UCUM code of `macaw_data`.
+  These are screen lengths, not data units: a field's unit is a UCUM code of `macaw_units`.
   A unit is an atom of the vocabulary or its string, read by spelling. Each refusable
   function has a `!` twin.
   """
