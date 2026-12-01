@@ -1,7 +1,7 @@
 defmodule Macaw.Frame.Transforms.Layered do
   @moduledoc """
   The `layered` step (spec/04 §5.2, §7.2): a directed graph laid out in ranks with routed
-  edges by `Macaw.Draw.Layout.Layered` (spec/08 §11), in the plot (`needs: [:frame]`), for
+  edges by `Macaw.Draw.Layout.Layered` (macaw_draw spec/08 §11), in the plot (`needs: [:frame]`), for
   the `node` and `edge` kinds of a flowchart, a state, class or ER diagram.
 
   A graph is two tables: its **nodes** (`id`, `label`, `shape`, by the options of those

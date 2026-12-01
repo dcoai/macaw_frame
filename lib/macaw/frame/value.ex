@@ -26,7 +26,7 @@ defmodule Macaw.Frame.Value do
   the per-chunk `Macaw.Data.Operations.Cache`), `layouts` (each force step's warm
   simulation by graph, §3.6), `selection`, `drawing`, `token` and `faults`. Beside them
   `registry` is the registry of the Frame module that built it (§2.3), and `component` its
-  name, the name its proxy routes are served under (spec/09 §7.5). `keyboard` is the
+  name, the name its proxy routes are served under (spec/10 §8.1). `keyboard` is the
   keyboard's armed reach and the point it stands on (`Macaw.Frame.Keyboard`, spec/11
   §5.4), `nil` while unarmed; `crosshair` the crosshair's arrays while its hook is armed
   (`Macaw.Frame.Hooks.Crosshair`, spec/10 §7, §7.4), `nil` otherwise; `request/2` answers

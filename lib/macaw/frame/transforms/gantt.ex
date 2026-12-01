@@ -1,7 +1,7 @@
 defmodule Macaw.Frame.Transforms.Gantt do
   @moduledoc """
   The `gantt` step (spec/04 §5.2, §7.2): tasks as bars against a time axis, in rows grouped
-  by section, laid out by `Macaw.Draw.Layout.Gantt` (spec/08 §14) across the plot
+  by section, laid out by `Macaw.Draw.Layout.Gantt` (macaw_draw spec/08 §14) across the plot
   (`needs: [:frame]`), for the `node`, `edge`, `lane` and `grid` kinds of a Gantt chart
   or a timeline.
 
@@ -11,7 +11,7 @@ defmodule Macaw.Frame.Transforms.Gantt do
   there is no `to`), `after` (the ids it waits on, a list or a space-separated text) and
   `state` (a text of words; `milestone` among them, or `milestone: true` for every row,
   makes the task a milestone). A task's start is its `from`, else the latest end of its
-  `after`, else the previous task's end (spec/08 §14.1). The time scale spans the tasks'
+  `after`, else the previous task's end (macaw_draw spec/08 §14.1). The time scale spans the tasks'
   starts and ends across the plot's width from `left` (`0`, the room a section's header
   takes), its ticks the grid, one each 80 pixels of it; every row is moved down by `top` (`24`), the grid's header. `row_height` (`24`) and `row_pad` (`4`) reach the
   layout.

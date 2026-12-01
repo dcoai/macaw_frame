@@ -1,5 +1,5 @@
 defmodule Macaw.Frame.Geo.ViewportRequestTest do
-  # The box window a geographic frame asks (spec/09 §8.1, spec/05 §6.4): a finished pan's
+  # The box window a geographic frame asks (spec/03 §8.4.1, spec/05 §6.4): a finished pan's
   # "view" box, mapped by a cell action to a state the point slot's request is bound to,
   # on a test surface (Macaw.Frame.Test.Page, a restated host).
   use ExUnit.Case, async: true
@@ -61,7 +61,7 @@ defmodule Macaw.Frame.Geo.ViewportRequestTest do
     do: page.values["map"].slots["sites"].table |> Macaw.Frame.Columns.read("lon") |> Enum.sort()
 
   # geo-viewport-box-request
-  @tag verifies: ["spec/09-draw-geo.md#geo-viewport-box-request"]
+  @tag verifies: ["spec/03-coordinates.md#geo-viewport-box-request"]
   test "a geographic frame's point slot is asked the viewport box; a slot whose window field is not a :point answers the window fault rather than an empty delivery; a box crossing the antimeridian serves rows on both sides",
     do: geo_viewport_box_request()
 

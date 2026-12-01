@@ -8,6 +8,7 @@
   "macaw_base": {:git, "git@gitlab.conet.yarina.org:dco-tek/macaw/macaw_base.git", "3da126d35435f7a44625d5063780258964c8bec1", [ref: "3da126d35435f7a44625d5063780258964c8bec1"]},
   "macaw_component": {:git, "git@gitlab.conet.yarina.org:dco-tek/macaw/macaw_component.git", "4e557772ab52478b78c49d96caca91f922c9ba08", [ref: "4e557772ab52478b78c49d96caca91f922c9ba08"]},
   "macaw_data": {:git, "git@gitlab.conet.yarina.org:dco-tek/macaw/macaw_data.git", "6cd29cbce985d450be41d2a20265a05425fc27af", [ref: "6cd29cbce985d450be41d2a20265a05425fc27af"]},
+  "macaw_draw": {:git, "git@gitlab.conet.yarina.org:dco-tek/macaw/macaw_draw.git", "eb618b6cc63916aa1bc098919552a98b418d3207", [ref: "eb618b6cc63916aa1bc098919552a98b418d3207"]},
   "macaw_format": {:git, "git@gitlab.conet.yarina.org:dco-tek/macaw/macaw_format.git", "83046860286b07a6d4d78ef47f13111a9f964383", [ref: "83046860286b07a6d4d78ef47f13111a9f964383"]},
   "macaw_layers": {:git, "git@gitlab.conet.yarina.org:dco-tek/macaw/macaw_layers.git", "4fe244fd89e825001786fc1ef31d84672c77156b", [ref: "4fe244fd89e825001786fc1ef31d84672c77156b"]},
   "macaw_units": {:git, "git@gitlab.conet.yarina.org:dco-tek/macaw/macaw_units.git", "2ae8303da5545297c4af3cfee79cedf44f79a0a6", [ref: "2ae8303da5545297c4af3cfee79cedf44f79a0a6"]},

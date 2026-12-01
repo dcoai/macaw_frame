@@ -197,7 +197,7 @@ defmodule Macaw.Frame.Document.Schema do
   @spec furniture() :: [String.t(), ...]
   def furniture, do: ~w(axis grid label title)
 
-  @doc "The scale kinds of spec/06 a `:scale` node names (§4.3)."
+  @doc "The scale kinds of macaw_draw spec/06 a `:scale` node names (§4.3)."
   @spec scale_kinds() :: [atom(), ...]
   defdelegate scale_kinds(), to: Frame
 

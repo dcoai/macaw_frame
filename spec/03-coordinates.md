@@ -2,7 +2,7 @@
 
 A frame composes layers in **one coordinate system** ([00-overview.md](00-overview.md)); a frame document may hold several frames, each with its own model, drawn by one Frame component under one summary and one keyboard reach ([02-document.md](02-document.md) §4): every layer of a frame is placed by the same scales, projection or layout, drawn under the same axes and legend, clipped to the same plot and hit-tested against the same model. The **coordinate model** is the part of a frame that owns that system. It is pluggable: a model is a registered module implementing one behavior (§1), and the frame asks it, never a `case` over model names, where a channel lands, what furniture to draw and where, what a pointer is over, and what window or selection a gesture writes.
 
-visualize had four frame kinds, `:cartesian`, `:polar`, `:geo` and `:facet`, built into `Visualize.Chart.Frame` and its helpers (visualize spec/14 §4, §4.6). This file splits them along the behavior, adds the **layout** model that visualize expressed as a zero-margin cartesian frame over a layout transform, and lets **facet** wrap any other model rather than only a cartesian one. The scale *math* (the thirteen scales, ticks, axes, formats) is `Macaw.Draw`'s ([06-draw-scales.md](06-draw-scales.md)); the projection math is `Macaw.Draw`'s ([09-draw-geo.md](09-draw-geo.md)); the frame keys as a document are [02-document.md](02-document.md)'s. What this file specifies is **ownership and placement**: which scales a model builds, how it infers their domains and ranges, where its furniture sits, how it answers a point, and what it writes to the page's state.
+visualize had four frame kinds, `:cartesian`, `:polar`, `:geo` and `:facet`, built into `Visualize.Chart.Frame` and its helpers (visualize spec/14 §4, §4.6). This file splits them along the behavior, adds the **layout** model that visualize expressed as a zero-margin cartesian frame over a layout transform, and lets **facet** wrap any other model rather than only a cartesian one. The scale *math* (the thirteen scales, ticks, axes, formats) is `Macaw.Draw`'s ([06-draw-scales.md](https://github.com/dcoai/macaw_draw/blob/main/spec/06-draw-scales.md)); the projection math is `Macaw.Draw`'s ([09-draw-geo.md](https://github.com/dcoai/macaw_draw/blob/main/spec/09-draw-geo.md)); the frame keys as a document are [02-document.md](02-document.md)'s. What this file specifies is **ownership and placement**: which scales a model builds, how it infers their domains and ranges, where its furniture sits, how it answers a point, and what it writes to the page's state.
 
 | Module | What it is | From visualize |
 |---|---|---|
@@ -74,7 +74,7 @@ a frame naming a model the registry lacks is refused at validation with {:unknow
 | `panels` | the facet's panel values in order, `[]` in any other model |
 | `inner` | a facet's inner model's name, `nil` otherwise |
 | `legend_fit` | `nil`, `%{status: :drawn, entries: n}` or `%{status: :omitted, reason: r, entries: n}` (§3.3.4) |
-| `system` | the viewer's unit system the axes read (`:metric`, `:us`, `:uk`, `:as_posted`), from the context's `units` preference ([06-draw-scales.md](06-draw-scales.md)) |
+| `system` | the viewer's unit system the axes read (`:metric`, `:us`, `:uk`, `:as_posted`), from the context's `units` preference ([06-draw-scales.md](https://github.com/dcoai/macaw_draw/blob/main/spec/06-draw-scales.md)) |
 | `zone` | the viewer's display zone for time scales, from the context's `zone` preference |
 
 The struct holds no theme, no rows and no scene: those are the Frame's contained value's ([01-components.md](01-components.md)). The model is **rebuilt only when what it owns can change**: on `init` and `size` always, on `delivery` only when a scale it owns infers from that slot or its projection fits it or its layout reads it (§2.3, §8.3, §9.2), never on `render`. A fixed scale is realized once per document change and reused by every later realization.
@@ -101,7 +101,7 @@ a frame's box is its fractions of the size; a cell resolves through normalized w
 
 ## 2. Scale ownership {#coords-scales}
 
-A frame **owns its scales** (visualize spec/14 §4.3, D-60): a scale name belongs to its frame, a layer reads its own frame's scales by name and never builds one, and an axis or a legend draws a scale its frame realized. The model decides which channel reads which scale (§2.2), which ranges are automatic (§2.4) and when a scale is shared (§2.5); `Macaw.Frame.Scales` realizes them through `Macaw.Draw.Scale`'s constructors ([06-draw-scales.md](06-draw-scales.md)).
+A frame **owns its scales** (visualize spec/14 §4.3, D-60): a scale name belongs to its frame, a layer reads its own frame's scales by name and never builds one, and an axis or a legend draws a scale its frame realized. The model decides which channel reads which scale (§2.2), which ranges are automatic (§2.4) and when a scale is shared (§2.5); `Macaw.Frame.Scales` realizes them through `Macaw.Draw.Scale`'s constructors ([06-draw-scales.md](https://github.com/dcoai/macaw_draw/blob/main/spec/06-draw-scales.md)).
 
 ### 2.1 Realization {#coords-scales-realize}
 
@@ -199,7 +199,7 @@ a grid line per tick spans the plot across its axis, all in one hidden group beh
 
 ### 3.2 Axes {#coords-axes}
 
-An axis is `Macaw.Draw.Axis` over the realized scale, oriented by its `side`, with its tick spec, `offset` and the theme applied ([06-draw-scales.md](06-draw-scales.md)), placed by the model: in cartesian, `bottom` at `translate(0, plot.height)`, `right` at `translate(plot.width, 0)`, `top` and `left` at the plot's origin. Its **derived defaults** are the model's to compute because they read the model's geometry (visualize D-134): the tick count, when none is given, is the axis's length in pixels at 80 px a tick for a horizontal axis and 35 px for a vertical one, at least 2 and at most 10; the format, when none is given, is `Macaw.Draw.Format.Auto` of the realized scale with that count; with a `measure` (a UCUM unit and quantity) and no format, ticks are written in the display unit that fits the domain under the viewer's unit system and placed at round values in that unit ([06-draw-scales.md](06-draw-scales.md), visualize D-138, D-156). An axis whose ticks cannot carry its unit draws a title of the measure's label at the axis title's anchor (§3.4), unless a label of the design already anchors there. The axis group is `class="mw-axis mw-axis-<side>"`.
+An axis is `Macaw.Draw.Axis` over the realized scale, oriented by its `side`, with its tick spec, `offset` and the theme applied ([06-draw-scales.md](https://github.com/dcoai/macaw_draw/blob/main/spec/06-draw-scales.md)), placed by the model: in cartesian, `bottom` at `translate(0, plot.height)`, `right` at `translate(plot.width, 0)`, `top` and `left` at the plot's origin. Its **derived defaults** are the model's to compute because they read the model's geometry (visualize D-134): the tick count, when none is given, is the axis's length in pixels at 80 px a tick for a horizontal axis and 35 px for a vertical one, at least 2 and at most 10; the format, when none is given, is `Macaw.Draw.Format.Auto` of the realized scale with that count; with a `measure` (a UCUM unit and quantity) and no format, ticks are written in the display unit that fits the domain under the viewer's unit system and placed at round values in that unit ([06-draw-scales.md](https://github.com/dcoai/macaw_draw/blob/main/spec/06-draw-scales.md), visualize D-138, D-156). An axis whose ticks cannot carry its unit draws a title of the measure's label at the axis title's anchor (§3.4), unless a label of the design already anchors there. The axis group is `class="mw-axis mw-axis-<side>"`.
 
 An axis's identity in a stack is `{scale, side}`: two axes on one scale and side cannot both draw.
 
@@ -219,7 +219,7 @@ One entry per value of `Macaw.Draw.Scale.ticks/2` of the scale (the domain of a 
 
 #### 3.3.2 Placement {#coords-legend-place}
 
-`position` is one of the four corners, `top`, `bottom`, `left`, `right`. Inside the plot (`inside: true`, the default) it sits 8 from the plot's edges: corners and sides stack entries downward, the right-hand ones right to left (the swatch at the edge, the label anchored `end`); `top` and `bottom` lay entries in rows centered on the plot's width, each entry `16 + Macaw.Draw.Text.width(label, font_size, measure)` wide followed by 8. In a margin (`inside: false`) it sits 8 out from the plot's edge on the named side, swatch then label. **A top or bottom row wraps** to the plot's width when `wrap: true` (the default), rows 16 apart, each centered. **A top or bottom margin grows** to hold its legend, `(rows − 1) × 16 + 12 + 8`, and the plot shrinks by the difference; the model realizes once more with the grown margin. `max_label` cuts a label to `max_label − 1` characters and `…`, the full label kept as the entry's `<title>` and `aria-label`. Text widths are the Frame's measurer's (`Macaw.Draw.Text.width/3`, the model's `metrics`, in the legend style's font family, else the theme's), the estimate of 0.6 × the font size per character without one ([07-draw-shapes.md](07-draw-shapes.md) §20).
+`position` is one of the four corners, `top`, `bottom`, `left`, `right`. Inside the plot (`inside: true`, the default) it sits 8 from the plot's edges: corners and sides stack entries downward, the right-hand ones right to left (the swatch at the edge, the label anchored `end`); `top` and `bottom` lay entries in rows centered on the plot's width, each entry `16 + Macaw.Draw.Text.width(label, font_size, measure)` wide followed by 8. In a margin (`inside: false`) it sits 8 out from the plot's edge on the named side, swatch then label. **A top or bottom row wraps** to the plot's width when `wrap: true` (the default), rows 16 apart, each centered. **A top or bottom margin grows** to hold its legend, `(rows − 1) × 16 + 12 + 8`, and the plot shrinks by the difference; the model realizes once more with the grown margin. `max_label` cuts a label to `max_label − 1` characters and `…`, the full label kept as the entry's `<title>` and `aria-label`. Text widths are the Frame's measurer's (`Macaw.Draw.Text.width/3`, the model's `metrics`, in the legend style's font family, else the theme's), the estimate of 0.6 × the font size per character without one ([07-draw-shapes.md](https://github.com/dcoai/macaw_draw/blob/main/spec/07-draw-shapes.md) §20).
 
 #### 3.3.3 Omission {#coords-legend-omit}
 
@@ -465,7 +465,7 @@ a geographic frame realizes its projection from its node with translate defaulti
 
 ### 8.2 Clipping is the view's {#coords-geographic-clip}
 
-The projection clips: the orthographic drops the far hemisphere and closes its paths along the horizon; a projection without a clip angle cuts at the rotated antimeridian and closes along the map's edge ([09-draw-geo.md](09-draw-geo.md)). **A clip hides a row; it does not drop it** (visualize D-130): the row keeps its place with `nil` positions, so inference and the summary read every row whatever the view, and the layers draw nothing for it.
+The projection clips: the orthographic drops the far hemisphere and closes its paths along the horizon; a projection without a clip angle cuts at the rotated antimeridian and closes along the map's edge ([09-draw-geo.md](https://github.com/dcoai/macaw_draw/blob/main/spec/09-draw-geo.md)). **A clip hides a row; it does not drop it** (visualize D-130): the row keeps its place with `nil` positions, so inference and the summary read every row whatever the view, and the layers draw nothing for it.
 
 ```test:coords-geographic-clip-rule
 a row clipped by the projection keeps its row with nil positions, feeds inference and draws nothing; a turning globe keeps each region's inferred color
@@ -489,9 +489,17 @@ The server's next realization reads the new view from the Frame's bound state ([
 a finished pan emits view with the box enclosing the inverted corners and midpoints, crossing the antimeridian as west east of east; window is written only over a point window field; corners off the sphere contribute nothing and a view of empty space emits nothing; the next render is the server's view and resets the client transform
 ```
 
+#### 8.4.1 The box a point slot is asked {#coordinates-viewport-box}
+
+**The box is what the geographic model asks a `:point`-windowed slot** (macaw_data spec/01 §2.3), computed by macaw_draw's `Macaw.Draw.Geo.Viewport.box/3` ([macaw_draw spec/09 §8.1](https://github.com/dcoai/macaw_draw/blob/main/spec/09-draw-geo.md#geo-viewport-box)). `macaw_data` checks it against the source's schema, so a box over a slot whose window field is not a `:point` is that slot's window fault (`{:invalid_for, type}`), never a silent empty map, and a source that does not honor `:box` is finished to it, both bounds inclusive and `west > east` read as crossing (visualize D-292). visualize asked the box per feed through `Feed.Monitor.box/3`; here the slot's request carries it (05).
+
+```test:geo-viewport-box-request
+a geographic frame's point slot is asked the viewport box; a slot whose window field is not a :point answers the window fault rather than an empty delivery; a box crossing the antimeridian serves rows on both sides
+```
+
 ### 8.5 Tiles alignment {#coords-geographic-tiles}
 
-A frame holding a `tiles` layer ([04-layer-kinds.md](04-layer-kinds.md#layers-tiles)) must be tile-aligned: `type: "mercator"`, `center` latitude `0`, `rotate` tilt and roll `0`; otherwise `{:tiles, :projection, what}` at the layer's `kind`. The zoom the tiles are drawn at is the projection's scale's (`Macaw.Draw.Geo.Tiles`, [09-draw-geo.md](09-draw-geo.md)).
+A frame holding a `tiles` layer ([04-layer-kinds.md](04-layer-kinds.md#layers-tiles)) must be tile-aligned: `type: "mercator"`, `center` latitude `0`, `rotate` tilt and roll `0`; otherwise `{:tiles, :projection, what}` at the layer's `kind`. The zoom the tiles are drawn at is the projection's scale's (`Macaw.Draw.Geo.Tiles`, [09-draw-geo.md](https://github.com/dcoai/macaw_draw/blob/main/spec/09-draw-geo.md)).
 
 ```test:coords-geographic-tiles-rule
 a tiles layer under a non-Mercator, offset-center or tilted projection is refused at the layer's kind naming what; a Mercator view's tile zoom follows its scale
@@ -509,7 +517,7 @@ the client's inverse from data-mw-projection equals the server's for the five pr
 
 ### 9.1 What it owns {#coords-layout-owns}
 
-A **layout** assigns the positions: a hierarchy (`tree`, `cluster`, `pack`, `partition`, `treemap`), a graph (`sankey`, `chord`, `force`) and, in the second cut, a layered DAG, sequence lanes, swimlanes, a Gantt grid and a radial tree ([08-draw-layouts.md](08-draw-layouts.md)). visualize drew these as a zero-margin cartesian frame whose layers each ran the layout in their own pipeline, with a special rule that a realization ran each `:force` step once for all the layers that shared it (visualize D-132). The layout model makes that rule the model: **the frame runs its layout once**, and its layers read the layout's outputs.
+A **layout** assigns the positions: a hierarchy (`tree`, `cluster`, `pack`, `partition`, `treemap`), a graph (`sankey`, `chord`, `force`) and, in the second cut, a layered DAG, sequence lanes, swimlanes, a Gantt grid and a radial tree ([08-draw-layouts.md](https://github.com/dcoai/macaw_draw/blob/main/spec/08-draw-layouts.md)). visualize drew these as a zero-margin cartesian frame whose layers each ran the layout in their own pipeline, with a special rule that a realization ran each `:force` step once for all the layers that shared it (visualize D-132). The layout model makes that rule the model: **the frame runs its layout once**, and its layers read the layout's outputs.
 
 Key beyond the common ones: `layout`, a node of `op` (a spatial transform's name), its options, and its slots: `nodes` (a hierarchy's single slot, or a graph's node slot, optional for a graph) and `links` (a graph's flows). The roles are the proposal's (frame proposal §12): a hierarchy's rows carry `id` and `parent` roles (and `value`); a network's `links` slot carries `source`, `target` and `value`; its optional `nodes` slot carries `id`. The schema's declared identity relates them. The default margin is zero.
 

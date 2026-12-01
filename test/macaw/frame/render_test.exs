@@ -398,7 +398,7 @@ defmodule Macaw.Frame.RenderTest do
     end
 
     # The y field's schema gives "ms": a domain past 1,500 ms writes seconds (the largest
-    # unit the domain holds one of, spec/06 §19.1), one under a second writes ms.
+    # unit the domain holds one of, macaw_draw spec/06 §19.1), one under a second writes ms.
     schema = Schema.new!(%{"t" => %{type: :time}, "v" => %{type: :number, unit: "ms"}})
 
     measured = fn top ->

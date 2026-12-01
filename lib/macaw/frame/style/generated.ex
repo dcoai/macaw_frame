@@ -9,7 +9,7 @@ defmodule Macaw.Frame.Style.Generated do
   nothing here rescues it (visualize's three `rescue` sites are not carried over).
 
   Calling a generator is `Macaw.Draw.Generators.call/4`'s, its registry
-  `Macaw.Draw.Generators.registry/1` (spec/07 §25); `Macaw.Frame.Style.stack/4` calls it and
+  `Macaw.Draw.Generators.registry/1` (macaw_draw spec/07 §25); `Macaw.Frame.Style.stack/4` calls it and
   hands the result here.
 
       iex> Macaw.Frame.Style.Generated.style(["warning", %{opacity: 0.5}])

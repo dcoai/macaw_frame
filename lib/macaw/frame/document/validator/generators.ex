@@ -7,7 +7,7 @@ defmodule Macaw.Frame.Document.Validator.Generators do
   # their own types.
   #
   # A call's name and arity are checked against the registry the read was given by
-  # `Macaw.Draw.Generators.check/2` (spec/07 §25): `{:undeclared, :generator, name}`,
+  # `Macaw.Draw.Generators.check/2` (macaw_draw spec/07 §25): `{:undeclared, :generator, name}`,
   # `{:arity, :generator, name, n}`. A fragment validated alone, or a read given no
   # `generators:`, does not look a name up.
 

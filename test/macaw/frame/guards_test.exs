@@ -1,11 +1,11 @@
 defmodule Macaw.Frame.GuardsTest do
   # The package's shape, checked from its sources: what it depends on, what it may
   # reference, what it never carries over from visualize, and that it is pure Elixir
-  # (spec/00 §1.1, §6; spec/06 §1.1; spec/14 §6).
+  # (spec/00 §1.1, §6; spec/14 §6). That Macaw.Draw names no component, Frame or data
+  # module is macaw_draw's to hold, by its dependencies (macaw_draw spec/00 §2).
   use ExUnit.Case, async: true
 
   @lib Path.wildcard("lib/**/*.ex")
-  @draw Enum.filter(@lib, &String.starts_with?(&1, "lib/macaw/draw"))
 
   # Every module a source file names, by alias or remote call: [Macaw.Data.Table, ...].
   defp modules(file) do
@@ -40,7 +40,7 @@ defmodule Macaw.Frame.GuardsTest do
         do: {file, mod}
   end
 
-  test "the family dependencies are macaw_base, macaw_layers, macaw_units, macaw_format, macaw_data and macaw_component only" do
+  test "the family dependencies are macaw_base, macaw_layers, macaw_units, macaw_format, macaw_draw, macaw_data and macaw_component only" do
     family =
       Mix.Project.config()[:deps]
       |> Enum.map(&elem(&1, 0))
@@ -51,15 +51,18 @@ defmodule Macaw.Frame.GuardsTest do
       :macaw_layers,
       :macaw_units,
       :macaw_format,
+      :macaw_draw,
       :macaw_data,
       :macaw_component
     ]
 
     assert family -- allowed == []
+    assert :macaw_draw in family
 
     assert offending(@lib, ~w(Macaw.Live Macaw.Surface Macaw.State Macaw.Page Visualize)) == []
 
-    assert offending(@draw, ~w(Macaw.Component Macaw.Frame Macaw.Data)) == []
+    # Macaw.Draw is a dependency now: no module is defined under it here.
+    refute Enum.any?(@lib, &String.starts_with?(&1, "lib/macaw/draw"))
   end
 
   test "no module under lib/ carries over a board-era mechanism by name" do

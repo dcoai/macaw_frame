@@ -37,7 +37,7 @@ defmodule Macaw.Frame.Document.Compile do
          {:ok, read} <- facts(resolved, context.schemas, context.colors),
          {:ok, checked} <- validate(read, registry, Keyword.merge(opts, generators)),
          {:ok, theme} <- theme(checked, context, Keyword.get(opts, :themes, %{})) do
-      # The Frame's measurer, resolved once in the theme's font (spec/07 §20): every text
+      # The Frame's measurer, resolved once in the theme's font (spec/01 §2.4): every text
       # the Frame lays out measures on it.
       context = %{context | measurer: Text.in_font(context.measurer, theme.font_family)}
 

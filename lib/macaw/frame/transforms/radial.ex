@@ -1,7 +1,7 @@
 defmodule Macaw.Frame.Transforms.Radial do
   @moduledoc """
   The `radial` step (spec/04 §5.2, §7.2): a radial tree or dendrogram of a hierarchy, laid
-  out by `Macaw.Draw.Layout.Radial` (spec/08 §15) around the plot's center
+  out by `Macaw.Draw.Layout.Radial` (macaw_draw spec/08 §15) around the plot's center
   (`needs: [:frame]`), for the `node` and `edge` kinds of a mind map.
 
   `id` and `by` (the parent, `nil` or `""` for the root) stratify the rows; `layout` is

@@ -1,7 +1,7 @@
 defmodule Macaw.Frame.Transforms.Sequence do
   @moduledoc """
   The `sequence` step (spec/04 §5.2, §7.2): a sequence diagram's participants as lanes
-  across and its events down, laid out by `Macaw.Draw.Layout.Sequence` (spec/08 §12) in
+  across and its events down, laid out by `Macaw.Draw.Layout.Sequence` (macaw_draw spec/08 §12) in
   the plot (`needs: [:frame]`), for the `lane`, `edge` and `node` kinds.
 
   Its input is the **events**, one a row in order: `fields: [from, to]` (`["from", "to"]`),

@@ -21,7 +21,7 @@ defmodule Macaw.Frame.Transforms.Hierarchies do
     treemap: Treemap
   }
 
-  # The positions each layout gives a node (spec/08 §3.5).
+  # The positions each layout gives a node (macaw_draw spec/08 §3.5).
   @positions %{
     tree: ~w(x y),
     cluster: ~w(x y),
@@ -121,7 +121,7 @@ defmodule Macaw.Frame.Transforms.Hierarchies do
   end
 
   # A horizontal tree or dendrogram is laid out across the plot: its breadth the plot's
-  # height and its depth the plot's width, as its links are drawn (spec/08 §3), unless the
+  # height and its depth the plot's width, as its links are drawn (macaw_draw spec/08 §3), unless the
   # node gives its `size`.
   defp across(op, node, {w, h}) when op in [:tree, :cluster] do
     horizontal? = node["orientation"] in [:horizontal, "horizontal"]

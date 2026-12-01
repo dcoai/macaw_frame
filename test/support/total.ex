@@ -1,7 +1,7 @@
 defmodule Macaw.Frame.Test.Total do
   @moduledoc """
   Totality: a public function answers every input with a value, never a raise
-  (spec/06 §1.2, the `overview-draw-pure` rule).
+  (macaw_draw spec/06 §1.2; spec/00 §3).
 
   The call runs in a process of its own, monitored, so a raise is observed as the
   process's exit reason rather than caught: the suite uses no `try`. `answer/2` says how

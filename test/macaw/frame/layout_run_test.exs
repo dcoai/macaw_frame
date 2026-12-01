@@ -1,5 +1,5 @@
 defmodule Macaw.Frame.LayoutRunTest do
-  # A layout runs once per realization (spec/08 §1.4): the Frame keys each layout's result
+  # A layout runs once per realization (spec/04 §1.13.3): the Frame keys each layout's result
   # by its options, its plot size and its input's chunks, through its pipeline.
   use ExUnit.Case, async: true
 
@@ -36,7 +36,7 @@ defmodule Macaw.Frame.LayoutRunTest do
   defp tree, do: delivery([%{"a" => "p", "b" => "q"}, %{"a" => "q", "b" => "r"}])
 
   # layouts-run-once
-  @tag verifies: ["spec/08-draw-layouts.md#layouts-run-once"]
+  @tag verifies: ["spec/04-layer-kinds.md#layouts-run-once"]
   test "layouts-run-once", do: layouts_run_once()
 
   defp layouts_run_once do

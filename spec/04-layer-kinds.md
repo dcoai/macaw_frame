@@ -197,7 +197,7 @@ Each kind gives an **anchor point** through `anchor/1`: the row's position for a
 | `y1`, `y0` | the top or bottom edge midpoint, 4 outside (`y0` with `dy 0.71em`) | `middle` |
 | `outward`, `inward` | 4 + `dr` along the ray from the model's center through the point, beyond the rim or inside it | by side: `start` right of center, `end` left, `middle` on the vertical |
 
-The edge anchors belong to the rectangular kinds (`rect`, `band`) and a diagram's `node`, whose box they read. On any other kind they fall back to the side of the same name (`x0` to `left`, `x1` to `right`, `y1` to `top`, `y0` to `bottom`), so the list stays total. `rotate: :radial` runs the text along the ray, `:tangent` across it, with the half-turn flip that keeps it upright. A `text-anchor` in the label's style replaces the anchor's. A `rule` and an `x_band` label themselves through their generator's own label, at the right of the upper end ([07-draw-shapes.md](07-draw-shapes.md)), lifted into the labels group.
+The edge anchors belong to the rectangular kinds (`rect`, `band`) and a diagram's `node`, whose box they read. On any other kind they fall back to the side of the same name (`x0` to `left`, `x1` to `right`, `y1` to `top`, `y0` to `bottom`), so the list stays total. `rotate: :radial` runs the text along the ray, `:tangent` across it, with the half-turn flip that keeps it upright. A `text-anchor` in the label's style replaces the anchor's. A `rule` and an `x_band` label themselves through their generator's own label, at the right of the upper end ([07-draw-shapes.md](https://github.com/dcoai/macaw_draw/blob/main/spec/07-draw-shapes.md)), lifted into the labels group.
 
 ```test:layers-label-anchors-rule
 each anchor places the text as the table says on each kind; edge anchors fall back to sides on non-rectangular kinds; outward and inward run along the ray beyond or inside the rim; radial and tangent rotations stay upright; rule and x_band labels are the generator's text lifted into the labels group
@@ -205,7 +205,7 @@ each anchor places the text as the table says on each kind; edge anchors fall ba
 
 #### 1.8.2 Fit {#layers-label-fit}
 
-`fit` decides what happens when the text is wider than the element: `none` draws it; `truncate` cuts it to the characters that fit and `…`, nothing when not one fits; `hide` draws nothing unless the whole text fits. The element's width is the kind's `extent/2`: a rect's or band's width, a circle's diameter, an arc's or rose's arc length at the label's radius; `:none` (symbol, line end, text) fits everything. A label inside a rect or band also needs the element's **height** to be at least its font size under any fit but `none` (visualize #497). The text's width is the Frame's measurer's (`Macaw.Draw.Text.width/3`, macaw_layers' seam), by default the estimate of 0.6 × the font size per character, which the layout and the raster share ([07-draw-shapes.md](07-draw-shapes.md) §20); `truncate` under the estimate keeps `capacity/2` characters, and under another measurer the longest prefix whose width with the `…` fits.
+`fit` decides what happens when the text is wider than the element: `none` draws it; `truncate` cuts it to the characters that fit and `…`, nothing when not one fits; `hide` draws nothing unless the whole text fits. The element's width is the kind's `extent/2`: a rect's or band's width, a circle's diameter, an arc's or rose's arc length at the label's radius; `:none` (symbol, line end, text) fits everything. A label inside a rect or band also needs the element's **height** to be at least its font size under any fit but `none` (visualize #497). The text's width is the Frame's measurer's (`Macaw.Draw.Text.width/3`, macaw_layers' seam), by default the estimate of 0.6 × the font size per character, which the layout and the raster share ([07-draw-shapes.md](https://github.com/dcoai/macaw_draw/blob/main/spec/07-draw-shapes.md) §20); `truncate` under the estimate keeps `capacity/2` characters, and under another measurer the longest prefix whose width with the `…` fits.
 
 ```test:layers-label-fit-rule
 truncate cuts to what fits with an ellipsis and none when nothing fits, hide draws all or nothing; each kind's extent is its width, diameter or arc length; a rect too short for the font draws no fitted label; widths use the one text estimate
@@ -242,7 +242,7 @@ tooltip fields are written as datum attributes with declared names beside them a
 
 A kind's hint is monotone non-decreasing in `w` and at least 1 for every `w ≥ 1`. The hint feeds the request's budget and window ([macaw_data 04 §7](https://github.com/dcoai/macaw_data/blob/main/spec/04-operations.md#operations-reducers)).
 
-**The triangulating steps cap their points at 2,000.** A layer whose steps include `delaunay` or `voronoi` asks its slot for at most **2,000 rows**, whatever its kind's hint, since the first cut's construction is quadratic in points ([09-draw-geo.md](09-draw-geo.md) §9.2). This is the cap 09's cost gate pins `Delaunay.new/1` at, beside 1,000 points, and the cap's construction must fit one frame's render budget there; when it no longer does, the sweep-hull construction replaces the quadratic one and the cap stays (09 §9.2: a cap is never lowered below what the catalog draws). The slot is still whole below the cap (a triangulation is not reduced); a delivery of more rows than the cap is triangulated over its first 2,000 in the slot's order and the layer draws `capped` ([01-components.md](01-components.md) §4.3).
+**The triangulating steps cap their points at 2,000.** A layer whose steps include `delaunay` or `voronoi` asks its slot for at most **2,000 rows**, whatever its kind's hint, since the first cut's construction is quadratic in points ([09-draw-geo.md](https://github.com/dcoai/macaw_draw/blob/main/spec/09-draw-geo.md) §9.2). This is the cap 09's cost gate pins `Delaunay.new/1` at, beside 1,000 points, and the cap's construction must fit one frame's render budget there; when it no longer does, the sweep-hull construction replaces the quadratic one and the cap stays (09 §9.2: a cap is never lowered below what the catalog draws). The slot is still whole below the cap (a triangulation is not reduced); a delivery of more rows than the cap is triangulated over its first 2,000 in the slot's order and the layer draws `capped` ([01-components.md](01-components.md) §4.3).
 
 **Each slot is reduced by what preserves its picture** (visualize spec/15 §8.2, #1075, #1081). The Frame also answers the slot's **reducer**, decided from the layers that read it, the most demanding deciding:
 - **whole** (no reduction; the host ceiling still bounds it, unless the document declares a budget) when any layer reading the slot passes its rows through a step that needs every row: any step but `filter`, `sort`, `window`, `lttb`, `m4` and `projection`. A `sum`, a `bin`, a `stack` or a layout counts, sums or aligns rows, and a reduced input gives it a different answer, not a coarser picture;
@@ -301,6 +301,44 @@ an opaque circle or symbol layer past 4w points leaves out a point covered in it
 
 ```test:layers-device-provisional
 values at or after complete_until are provisional: a line, an area and a percentile band are cut at the claim's x with no curve changing shape into a settled and a provisional element sharing the series' keys; points and bars take the state per row; a step that does not keep x makes a layer wholly settled; the boundary channel draws one element at the claim and nothing without one; with no claim the drawing is unchanged
+```
+
+### 1.13 Drawing through macaw_draw {#kinds-draw}
+
+**A layer kind draws with macaw_draw's functions**: its scales, shapes, layouts and geo, and the scene they build ([macaw_draw spec/00](https://github.com/dcoai/macaw_draw/blob/main/spec/00-overview.md)). macaw_draw specifies each function against its arguments alone; what this section holds is the Frame's side of the seam: the columns it hands Draw, the stacking it does before Draw sees the series, and when it runs a layout.
+
+#### 1.13.1 Packed columns {#kinds-columns}
+
+**A layer hands Draw macaw_data's packed columns as they are.** `Macaw.Draw.Scale.apply_column/2` maps a packed buffer or window piece in macaw_data's encoding to a pixel binary ([macaw_draw spec/06 §3.3](https://github.com/dcoai/macaw_draw/blob/main/spec/06-draw-scales.md#scales-apply-column)); the Frame's deliveries are macaw_data's own packing, `Table.packed/2` whole and `Table.window/4` in pieces, and the two meet here. No layer reads a row through `Macaw.Data.Table.get/2` on its drawing path (12 §3).
+
+```test:kinds-draw-columns
+over generated int64, float64 and instant columns with missing values that macaw_data packs, whole and as window pieces at every offset, apply_column/2 of every continuous and discrete scale equals mapping apply/2 over the decoded values, bit for bit
+```
+
+#### 1.13.2 Stacks {#kinds-stack}
+
+**There is one stacking implementation in the family, macaw_data's `Macaw.Data.Stack`, and the Frame calls it; Draw does not** ([macaw_draw spec/07 §8](https://github.com/dcoai/macaw_draw/blob/main/spec/07-draw-shapes.md#shapes-stack), macaw_frame#124). A layer that stacks the row places it draws calls `stacked/2`, as the `stack` step does, and hands Draw's generators the stacked series, plain values. Stacking stays in the frame (macaw#334 §7, §10): it is spatial, run by a layer over the rows it draws after the delivery's data steps (05). Where a frame stacks and where a derived source stacks, they call the same implementation, so a stacked area drawn from either agrees.
+
+```test:kinds-stack-one-implementation
+no Macaw.Frame module defines a stack order or offset of its own; a stacked area drawn from a frame-side stack and from a derived source's stack step over the same rows draws the same path
+```
+
+#### 1.13.3 When a layout runs {#kinds-layouts}
+
+A layout is spatial work, so it stays inside the Frame (macaw#334 §7); data work (binning, aggregating, KDE of values) is `macaw_data`'s operations. Draw's layouts are pure functions of their columns, options and size ([macaw_draw spec/08](https://github.com/dcoai/macaw_draw/blob/main/spec/08-draw-layouts.md#layouts-when)). In the Frame's contained value (01):
+
+| Transition | What it reruns |
+|---|---|
+| `init` | nothing here: options are checked when the frame document compiles (02), once per document change |
+| `delivery` of a slot a layout reads | that layout, over the new columns |
+| `size` | every layout sized to the plot (all but the force simulation's own coordinates, which are rescaled, macaw_draw spec/08 §9.5) |
+| `bound` of an option a design binds | that layout |
+| `render` | nothing: it reads the last columns |
+
+A layout is never recomputed per tick when its inputs have not changed: the Frame keys each layout's result by its options, its plot size and its input columns' chunk identities and versions, and reuses it when they are equal.
+
+```test:layouts-run-once
+a frame whose delivery changes one slot reruns only the layouts reading that slot; a size reruns sized layouts; an unchanged input reuses the result by key
 ```
 
 ## 2. The registry {#layers-registry}
@@ -584,7 +622,7 @@ Channels: none. Rows: none (`data` not required; one given is checked and read b
 
 **Tiles go through the proxy.** The kind's `assets/1` declares a proxy route for the template, `%{name: "tiles", url: <url>, types: ["image/png", "image/jpeg", "image/webp"]}`, and an image's `href` is the route's same-origin path for the tile, never the provider's URL. The host mounts Macaw's one proxy and enables the provider's origin ([macaw spec/10 §1.1](https://github.com/dcoai/macaw/blob/main/spec/10-web.md)). Tiles are assets, never data. visualize's `TileProxy` route is not carried over. Two `tiles` layers in one Frame with different templates declare routes `"tiles"` and `"tiles-2"`, in document order.
 
-**Drawing.** From the model's projection: the zoom, the tiles covering the plot, and each one's path (`{s}` is `subdomains[rem(x + y, n)]` over the wrapped column) from `Macaw.Draw.Geo.Tiles` ([09-draw-geo.md](09-draw-geo.md)):
+**Drawing.** From the model's projection: the zoom, the tiles covering the plot, and each one's path (`{s}` is `subdomains[rem(x + y, n)]` over the wrapped column) from `Macaw.Draw.Geo.Tiles` ([09-draw-geo.md](https://github.com/dcoai/macaw_draw/blob/main/spec/09-draw-geo.md)):
 
 ```
 group  class="mw-layer mw-layer-tiles", clip: rect 0 0 width height (inside)
@@ -638,7 +676,7 @@ A diagram is a **layout** model ([03-coordinates.md](03-coordinates.md#coords-la
 | `lane` | **`y0`**, **`y1`**, **`label`**, `series` | `header` (`120` px) | a horizontal band per row with its header: swimlanes, sequence participants' lifelines (vertical with `x0`, `x1`) |
 | `grid` | **`x0`**, **`x1`**, `label` | — | the Gantt time grid's columns and their headers (a calendar's days, weeks or months) |
 
-The layouts they read (the layered DAG with edge routing, sequence lanes, swimlanes, the Gantt grid, the radial tree) are [08-draw-layouts.md](08-draw-layouts.md)'s, run as spatial steps (§7.2). Each output carries `x`, `y`, `width`, `height` for nodes and `path` for edges in pixels. A node's and an edge's identity are the diagram's ids, so a pick writes `selection` with the node's id and hover outlines a node's edges ([03-coordinates.md](03-coordinates.md#coords-layout-hit)).
+The layouts they read (the layered DAG with edge routing, sequence lanes, swimlanes, the Gantt grid, the radial tree) are [08-draw-layouts.md](https://github.com/dcoai/macaw_draw/blob/main/spec/08-draw-layouts.md)'s, run as spatial steps (§7.2). Each output carries `x`, `y`, `width`, `height` for nodes and `path` for edges in pixels. A node's and an edge's identity are the diagram's ids, so a pick writes `selection` with the node's id and hover outlines a node's edges ([03-coordinates.md](03-coordinates.md#coords-layout-hit)).
 
 ```test:layers-second-diagrams-rule
 node, edge, lane and grid draw at the layout's pixels with their shapes, markers and fitted labels, and pass the layer kit; a pick on a node writes its id

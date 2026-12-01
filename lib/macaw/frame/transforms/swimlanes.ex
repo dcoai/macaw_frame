@@ -1,7 +1,7 @@
 defmodule Macaw.Frame.Transforms.Swimlanes do
   @moduledoc """
   The `swimlanes` step (spec/04 §5.2, §7.2): a layered graph banded into lanes by
-  `Macaw.Draw.Layout.Swimlanes` (spec/08 §13), in the plot (`needs: [:frame]`), for the
+  `Macaw.Draw.Layout.Swimlanes` (macaw_draw spec/08 §13), in the plot (`needs: [:frame]`), for the
   `node`, `edge` and `lane` kinds of a process map or an activity diagram.
 
   It reads the graph as `layered` does (its `fields`, `id`, `label`, `shape`, `nodes`,

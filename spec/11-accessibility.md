@@ -82,7 +82,7 @@ a two-series line names both series in order, its bottom axis from its least to 
 
 A value is written **as its axis writes it**, to four significant digits rather than at the ticks' step, so an extreme is never rounded to a tick (visualize spec/14 §21.1):
 - on a time scale, the axis's own tick format, in the context's zone;
-- on any other scale with an axis, by the axis's explicit `format`, else scaled into its measure's display unit under the context's unit system and followed by its symbol ([06-draw-scales](06-draw-scales.md)), else to four significant digits, inside the axis's `prefix` and `unit`;
+- on any other scale with an axis, by the axis's explicit `format`, else scaled into its measure's display unit under the context's unit system and followed by its symbol ([06-draw-scales](https://github.com/dcoai/macaw_draw/blob/main/spec/06-draw-scales.md)), else to four significant digits, inside the axis's `prefix` and `unit`;
 - a value with no axis, and anything not a number, as plain text;
 - **a category value is written by its declared name** where the slot's schema gives one (the `names` fact, [02-document](02-document.md) §7.3), so the summary, the data table, the readout and the legend name a value alike.
 

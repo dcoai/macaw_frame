@@ -70,11 +70,11 @@ defmodule Macaw.Frame.Document.Schema.Design do
   @spec kinds() :: [atom(), ...]
   def kinds, do: @design_kinds
 
-  @doc "The curve types of spec/07 a `curve` part names."
+  @doc "The curve types of macaw_draw spec/07 a `curve` part names."
   @spec curve_types() :: [atom(), ...]
   def curve_types, do: @curve_types
 
-  @doc "The symbol types of spec/07 a `marker` part names."
+  @doc "The symbol types of macaw_draw spec/07 a `marker` part names."
   @spec symbol_types() :: [atom(), ...]
   def symbol_types, do: @symbol_types
 
@@ -82,7 +82,7 @@ defmodule Macaw.Frame.Document.Schema.Design do
   @spec field_types() :: [atom(), ...]
   def field_types, do: @field_types
 
-  @doc "The easing curves of spec/07's ease a motion part names (§3.10)."
+  @doc "The easing curves of macaw_draw spec/07's ease a motion part names (§3.10)."
   @spec eases() :: [atom(), ...]
   def eases, do: @eases
 

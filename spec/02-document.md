@@ -423,8 +423,8 @@ A `:style` node holds its look in **parts**, each a node of its own, beside the 
 | `font` | `:font` | `family` (`:font`), `size` (`:size`), `weight` (an integer, or `:light`, `:normal`, `:medium`, `:bold`: 300, 400, 500, 700), `style` (`:normal`, `:italic`), `line_height` (`:number`, a factor of the size, `1.2` when absent) |
 | `text` | `:text_layout` | `anchor` (`:start`, `:middle`, `:end`), `baseline` (`:top`, `:middle`, `:baseline`, `:bottom`), `offset` (`{:list, :length}`, `[x, y]` along the anchor's outward direction), `angle` (`:number`, degrees clockwise about the anchor point) |
 | `effect` | `:effect` | `type` (`:none`, `:shadow`, `:blur`), `radius` (`:size`, `3`), and for a shadow `offset` (`{:list, :length}`, half the radius each way when absent) and `color` (`:color`, black at 0.35 when absent) |
-| `marker` | `:marker` | `shape` (a symbol type of [07-draw-shapes](07-draw-shapes.md), or a `:field_ref` read through a role's cue), `size` (`:size`, an area in square user units; a unit value is the side of the square) |
-| `curve` | `:curve` | `type` (a curve type of [07-draw-shapes](07-draw-shapes.md)), `tension`, `alpha` (`:number`) |
+| `marker` | `:marker` | `shape` (a symbol type of [07-draw-shapes](https://github.com/dcoai/macaw_draw/blob/main/spec/07-draw-shapes.md), or a `:field_ref` read through a role's cue), `size` (`:size`, an area in square user units; a unit value is the side of the square) |
+| `curve` | `:curve` | `type` (a curve type of [07-draw-shapes](https://github.com/dcoai/macaw_draw/blob/main/spec/07-draw-shapes.md)), `tension`, `alpha` (`:number`) |
 
 **Shorthands, normalized on read.** A part may be written short; the value is held in the full shape (`Macaw.Frame.Style.Parts.normalize/1`), so a tool reads one shape:
 - `fill: <color>` is `%{type: :solid, color: <color>}`, and `stroke` likewise; `:none` is `%{type: :none}`; `{:paint, name}` is `%{type: :paint, name: name}`.
@@ -570,7 +570,7 @@ a design default stroke width reaches every stroked layer, a "line" kind entry r
 
 ### 3.9 Sizes in units, and strokes that do not scale {#style-units}
 
-A size is written in any common unit (`{1.5, :pt}`, `{1.2, :em}`, `{2, :mm}`) and a bare number keeps its meaning, user units (visualize #651, #671, D-174). The units are `macaw_data`'s length units ([07-draw-shapes](07-draw-shapes.md) lengths). Every backend gets a number: the conversion happens when the style resolves.
+A size is written in any common unit (`{1.5, :pt}`, `{1.2, :em}`, `{2, :mm}`) and a bare number keeps its meaning, user units (visualize #651, #671, D-174). The units are `macaw_data`'s length units ([07-draw-shapes](https://github.com/dcoai/macaw_draw/blob/main/spec/07-draw-shapes.md) lengths). Every backend gets a number: the conversion happens when the style resolves.
 
 | Where | Accepts | Absolute | `em` | `pct` |
 |---|---|---|---|---|
@@ -598,7 +598,7 @@ When a datum's style changes, its new look may be reached over time (visualize #
 | Key | Type | Notes |
 |---|---|---|
 | `duration` | `:number` | milliseconds, `300` when absent; range `0`–`5000` |
-| `easing` | `{:enum, Ease.names()}` | a curve of [07-draw-shapes](07-draw-shapes.md)'s ease, `:cubic_in_out` when absent |
+| `easing` | `{:enum, Ease.names()}` | a curve of [07-draw-shapes](https://github.com/dcoai/macaw_draw/blob/main/spec/07-draw-shapes.md)'s ease, `:cubic_in_out` when absent |
 | `fill`, `stroke`, `opacity` | `{:node, :part_transition}` | one property's own `duration` and `easing` |
 
 The part's own `duration` or `easing` moves all three properties; a part entry moves that property alone. A `duration` of `0` moves nothing. The fill moves its color and opacity, the stroke its color, width and opacity; a gradient or a hatch is not interpolated. **Geometry is not a style's to move**: a layer's own `transition` eases its readings (§5.1). Colors move in OKLab.
@@ -660,7 +660,7 @@ enter and exit parts resolve with their defaults in place; :explode's piece dist
 
 A style that depends on the row, the viewer or anything learned later is a **call** the design stores and the Frame resolves at render (visualize #654, #680, D-177).
 
-**Generators have one home, `Macaw.Draw.Generators`** ([07-draw-shapes.md §25](07-draw-shapes.md#shapes-generators)): the stored call `{:generate, name, args}` and its JSON form, the host module's `use Macaw.Draw.Generators` and `defgenerator/2`, the context a generator receives, and the registry built from an explicit list of modules (`registry/1`, `lookup/3`, `check/2`, `call/4`) are specified there and nowhere else; this package defines no second generator module. What follows is the frame document's part: where a call may stand, how its arguments are read, what it must return, and how it is validated.
+**Generators have one home, `Macaw.Draw.Generators`** ([07-draw-shapes.md §25](https://github.com/dcoai/macaw_draw/blob/main/spec/07-draw-shapes.md#shapes-generators)): the stored call `{:generate, name, args}` and its JSON form, the host module's `use Macaw.Draw.Generators` and `defgenerator/2`, the context a generator receives, and the registry built from an explicit list of modules (`registry/1`, `lookup/3`, `check/2`, `call/4`) are specified there and nowhere else; this package defines no second generator module. What follows is the frame document's part: where a call may stand, how its arguments are read, what it must return, and how it is validated.
 
 - **Registration.** The generator modules a host lists in the `generators:` option of `read/2` and `compile/3` and in the Frame's host configuration ([01-components](01-components.md)) are handed to `Macaw.Draw.Generators.registry/1`; its faults are the read's. A design names a generator by string, matched by spelling, never code.
 - **Arguments** are literal terms or field bindings, read from the datum by §3.2's rule through the reader the Frame hands `Macaw.Draw.Generators.call/4`, `nil` where there is no datum.
@@ -720,7 +720,7 @@ the same design compiled at two sizes draws identical furniture text and plot ar
 
 ### 4.3 Scales {#frame-scales}
 
-A `:scale` node is one of the kinds of [06-draw-scales](06-draw-scales.md), with the kind's parameters; every key is `:geometry` and `:override` (visualize spec/14 §4.3). **A scale name belongs to its frame**: `frames.history.scales.x` and `frames.now.scales.x` are two scales; a layer's channels name scales of its own frame by the model's channel table, renamed by the layer's `scales` node (§5.1). In place of a node, a frame may write `{:frame, f, s}` under a scale name: it **adopts** frame `f`'s scale `s`, whose node is the owner's and whose domain is shared over every adopting frame's layers, each keeping its own range ([03-coordinates](03-coordinates.md) §2.5, visualize #384). A cycle of adoptions is `{:cycle, :scale, name}` at the closing scale; an undeclared frame or scale is `{:undeclared, :frame, f}` or `{:undeclared, :scale, s}` at the adopting scale.
+A `:scale` node is one of the kinds of [06-draw-scales](https://github.com/dcoai/macaw_draw/blob/main/spec/06-draw-scales.md), with the kind's parameters; every key is `:geometry` and `:override` (visualize spec/14 §4.3). **A scale name belongs to its frame**: `frames.history.scales.x` and `frames.now.scales.x` are two scales; a layer's channels name scales of its own frame by the model's channel table, renamed by the layer's `scales` node (§5.1). In place of a node, a frame may write `{:frame, f, s}` under a scale name: it **adopts** frame `f`'s scale `s`, whose node is the owner's and whose domain is shared over every adopting frame's layers, each keeping its own range ([03-coordinates](03-coordinates.md) §2.5, visualize #384). A cycle of adoptions is `{:cycle, :scale, name}` at the closing scale; an undeclared frame or scale is `{:undeclared, :frame, f}` or `{:undeclared, :scale, s}` at the adopting scale.
 
 | Key | Type | Default | Applies to |
 |---|---|---|---|
@@ -773,8 +773,8 @@ An `:axis` node draws a scale on a side of the plot (visualize spec/14 §4.4).
 | `defaults` | `{:node, :defaults}` | `:style` | `nil` | `:override` |
 
 - **`:ticks`** is `count`, `values`, `size_inner` and `size_outer` (`6`) and `padding` (`3`). Explicit values beat a count, and a count beats the derived count.
-- **Derived defaults** (D-134): the count is the axis's length at 80 px a tick across and 35 up, between 2 and 10; the format is the domain's ([06-draw-scales](06-draw-scales.md)). Both are re-derived on every realization, so a moving domain re-derives them.
-- **A measure** (`unit`, a UCUM code, and `quantity`) says what the values are (D-138, D-156). With no `format`, a numeric axis writes its ticks in the display unit that fits the domain, round in that unit, under the viewer's unit system — the context's `units` preference, never the design's. Without a measure the axis reads its bound field's `unit` and `quantity` from the slot's schema, and the axis's own wins. A unit that does not read is `{:unit, code, reason}`; one of another dimension than its quantity `{:quantity, quantity, code}`. The unit math is `macaw_data`'s ([06-draw-scales](06-draw-scales.md)).
+- **Derived defaults** (D-134): the count is the axis's length at 80 px a tick across and 35 up, between 2 and 10; the format is the domain's ([06-draw-scales](https://github.com/dcoai/macaw_draw/blob/main/spec/06-draw-scales.md)). Both are re-derived on every realization, so a moving domain re-derives them.
+- **A measure** (`unit`, a UCUM code, and `quantity`) says what the values are (D-138, D-156). With no `format`, a numeric axis writes its ticks in the display unit that fits the domain, round in that unit, under the viewer's unit system — the context's `units` preference, never the design's. Without a measure the axis reads its bound field's `unit` and `quantity` from the slot's schema, and the axis's own wins. A unit that does not read is `{:unit, code, reason}`; one of another dimension than its quantity `{:quantity, quantity, code}`. The unit math is `macaw_data`'s ([06-draw-scales](https://github.com/dcoai/macaw_draw/blob/main/spec/06-draw-scales.md)).
 - **The axis says its measure once**: in the ticks when they carry the unit, else as a title.
 - **Identity.** An axis's identity in a stack is `{scale, side}` (§8.3).
 
@@ -814,9 +814,9 @@ Each node below is its model's, validated by the model ([03-coordinates](03-coor
 
 | Node | Keys |
 |---|---|
-| `:projection` | `type` (a projection of [09-draw-geo](09-draw-geo.md), required), `scale`, `translate`, `center`, `rotate`, `parallels`, `clip_angle` |
+| `:projection` | `type` (a projection of [09-draw-geo](https://github.com/dcoai/macaw_draw/blob/main/spec/09-draw-geo.md), required), `scale`, `translate`, `center`, `rotate`, `parallels`, `clip_angle` |
 | `:fit` | `slot` (`{:ref, :slot}`, required), `fields` (`[longitude, latitude]`) or `field` (a geometry per row), `padding` (`0`, pixels), `min_span` (`0`, meters): one of `fields` and `field` (`:required` at `fields`; both, `{:invalid_for, :fit}` at `field`) |
-| `:layout` | `kind` (a registered layout of [08-draw-layouts](08-draw-layouts.md), required) and the layout's own options, validated by it |
+| `:layout` | `kind` (a registered layout of [08-draw-layouts](https://github.com/dcoai/macaw_draw/blob/main/spec/08-draw-layouts.md), required) and the layout's own options, validated by it |
 | `:facet` | `by` (`:field`, required), `columns` (`:integer`, `nil` for one row), `model` (the model each panel draws in, `"cartesian"` by default) |
 | `:viewport` | `scale` (`{:ref, :scale}`, required), `span` (`:number`, required): a streaming window over the scale ([05-data-and-state](05-data-and-state.md)) |
 
@@ -927,7 +927,7 @@ A `:layer_label` node labels the layer from its own data (visualize spec/14 §5.
 - A `#{field(f)}` hole in `text` reads the datum; a binding in `style` reads the same datum.
 - **A label is drawn in its own style, never its layer's** (D-235): it sits beside the layer's elements, so a slice's separator never outlines a glyph. A stroke in a label's style is a halo under the glyphs.
 - **`{:contrast, :under}` inks a label against its element's fill**, composited over the background (D-123); `fit` keeps a label inside the element it is inked for.
-- **`fit`** compares the text's width by the Frame's measurer (`Macaw.Draw.Text.width/3`, the estimate of 0.6 × the font size a character without one, [07-draw-shapes](07-draw-shapes.md) §20) with the element's width; on a rectangle a fit other than `:none` also needs the element as tall as the font.
+- **`fit`** compares the text's width by the Frame's measurer (`Macaw.Draw.Text.width/3`, the estimate of 0.6 × the font size a character without one, [07-draw-shapes](https://github.com/dcoai/macaw_draw/blob/main/spec/07-draw-shapes.md) §20) with the element's width; on a rectangle a fit other than `:none` also needs the element as tall as the font.
 - Each kind declares its anchor point and which anchors it reads ([04-layer-kinds](04-layer-kinds.md)); the polar anchors place a label along the ray from the center.
 
 ```test:document-layer-label
@@ -1079,7 +1079,7 @@ A source's schema describes its fields ([macaw_data 01](https://github.com/dcoai
 - **A schema change recompiles** (§12.4): a fact is drawn into static regions, so a delivery naming another schema version than the one compiled against is a document change.
 - **Declared colors** fill an `:auto` ordinal `color` range over `fact(slot, field, :values)`, one entry per declared value, its declared color (the page's in the render context's `colors`, else its `status` role's; `Macaw.Frame.Fact`'s `:colors`) else `{:series, i}` at its position (D-225, #123).
 
-**A field read through a scale has the type its scale needs** (visualize D-153, D-215, D-233): a `:time` scale needs `:time`, a numeric scale `:number`, a band or ordinal scale `:category` or `:text`; a channel read with no scale between needs `:number`; a `:term` field, which a column of colors is (data holds no color type), satisfies no need. A field whose schema type does not satisfy its need is `{:invalid_for, type}` at the read (`type` the field's schema type, the path naming the layer's channel), the one fault name for a scale and type that do not pair, as [09-draw-geo](09-draw-geo.md) and macaw_data spec/01 spell it. `Macaw.Frame.Document.check_types/2` is the pure check, total over any map.
+**A field read through a scale has the type its scale needs** (visualize D-153, D-215, D-233): a `:time` scale needs `:time`, a numeric scale `:number`, a band or ordinal scale `:category` or `:text`; a channel read with no scale between needs `:number`; a `:term` field, which a column of colors is (data holds no color type), satisfies no need. A field whose schema type does not satisfy its need is `{:invalid_for, type}` at the read (`type` the field's schema type, the path naming the layer's channel), the one fault name for a scale and type that do not pair, as [09-draw-geo](https://github.com/dcoai/macaw_draw/blob/main/spec/09-draw-geo.md) and macaw_data spec/01 spell it. `Macaw.Frame.Document.check_types/2` is the pure check, total over any map.
 
 **Coverage of declared values** (visualize #643, D-194). A mapping by a field — a style stack's `{:field, f}` entry at a layer's `style`, and a kind's own mapping such as the choose kind's `on` — is checked against the field's declared `values` wherever the slot's schema declares them: every value must name a style (the design's or the palette's) or a case, else `{:uncovered, f, missing}` at the layer's `style` or the kind's key, `missing` in declared order. A field with no declared values is not checked. Coverage is also accessibility's: a value with no style has no cue beyond hue (11 §7).
 

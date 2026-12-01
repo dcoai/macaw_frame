@@ -122,8 +122,8 @@ defmodule Macaw.Frame.Text do
 
   @doc """
   The estimated width of a text at a font size: `Macaw.Draw.Text.width/2`, the estimate a
-  Frame measures by without a measurer, which layout and the raster target share (spec/07
-  §20).
+  Frame measures by without a measurer, which layout and the raster target share (macaw_draw
+  spec/07 §20).
 
       iex> Macaw.Frame.Text.width("Wednesday", 11)
       59.4
@@ -143,7 +143,7 @@ defmodule Macaw.Frame.Text do
   defdelegate width(text, size, measurer), to: Macaw.Draw.Text
 
   @doc """
-  The Frame's measurer, resolved once when the Frame compiles (spec/07 §20): `metrics`
+  The Frame's measurer, resolved once when the Frame compiles (spec/01 §2.4): `metrics`
   (a module implementing `Macaw.Layers.Text.Metrics`, `nil` the estimate) judged with the
   font `theme` sets texts in (its `font_family`, `"sans-serif"` without a theme), by
   `Macaw.Layers.Text.measurer/1`. `{:ok, measurer}` or its faults, `{:type, :metrics}` at

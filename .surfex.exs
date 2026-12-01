@@ -7,10 +7,6 @@
 [
   sources: [
     "spec/README.md",
-    "spec/06-draw-scales.md",
-    "spec/07-draw-shapes.md",
-    "spec/08-draw-layouts.md",
-    "spec/09-draw-geo.md",
     "spec/10-rendering.md",
     "spec/03-coordinates.md",
     "spec/02-document.md",
@@ -25,13 +21,13 @@
   tests: ["test/**/*_test.exs"],
   require: [code: [:implements, :excuses], test_hint: [:verifies]],
   adoption: :trust,
+  # The index class excused `Macaw.Draw`'s root module; it moved to macaw_draw with it
+  # (dco-tek/macaw/macaw#478 step 7), and macaw_draw's .surfex.exs holds the class now.
   classes: [
-    {"type", "types document the functions' contracts, which carry the relation"},
-    {"index", "a namespace's root module: documentation that maps the library, no behavior"}
+    {"type", "types document the functions' contracts, which carry the relation"}
   ],
   rules: [
-    %{class: "type", kinds: [:type]},
-    %{class: "index", kinds: [:module], name: ~r/\AMacaw\.Draw\z/}
+    %{class: "type", kinds: [:type]}
   ],
   issues: [
     command: ["glab", "issue", "view", "{n}", "--repo", "{project}", "-F", "json"],

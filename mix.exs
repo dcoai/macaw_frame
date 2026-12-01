@@ -37,13 +37,14 @@ defmodule Macaw.Frame.MixProject do
   end
 
   # Pure Elixir (spec/00 §1.1, spec/14 §6): no native dependency, optional ones included.
-  # macaw_component joins with the Frame (step 5, spec/00 §8); Macaw.Draw needs only
-  # macaw_base, macaw_layers, macaw_units and macaw_format (spec/06 §1.1).
+  # macaw_component joins with the Frame (step 5, spec/00 §8); the drawing library is
+  # macaw_draw's, which needs only macaw_base, macaw_layers, macaw_units and macaw_format
+  # (macaw_draw spec/00).
   #
-  # The package split (dco-tek/macaw/macaw#478 steps 3–5, #132, #134): what every Macaw
-  # package shares is macaw_base's, and macaw_layers, macaw_units, macaw_format, macaw_data
-  # and macaw_component take it from there. All six by git, pinned by commit, until the
-  # family's coordinated release (#478 step 9); Hex ~> then. CI fetches them over HTTPS with
+  # The package split (dco-tek/macaw/macaw#478 steps 3–5 and 7, #132, #134, #139): what
+  # every Macaw package shares is macaw_base's, and macaw_layers, macaw_units, macaw_format,
+  # macaw_data, macaw_component and macaw_draw take it from there. All seven by git, pinned
+  # by commit, until the family's coordinated release (#478 step 9); Hex ~> then. CI fetches them over HTTPS with
   # the job's token (.gitlab-ci.yml's `insteadOf`), which each one's job token allowlist
   # names this project for. Each sibling asks for the others at these same commits, so none
   # needs an override.
@@ -76,6 +77,14 @@ defmodule Macaw.Frame.MixProject do
       {:macaw_format,
        git: "git@gitlab.conet.yarina.org:dco-tek/macaw/macaw_format.git",
        ref: "83046860286b07a6d4d78ef47f13111a9f964383"},
+      # The drawing library, `Macaw.Draw.*` (macaw_draw spec/00): scales, shapes, layouts,
+      # geo, the scene and its renderers, every module name as it was in this package
+      # (dco-tek/macaw/macaw#478 step 7, #139). Pinned to its main at macaw_draw#2's merge,
+      # which takes macaw_base, macaw_layers, macaw_units and macaw_format at the commits
+      # above.
+      {:macaw_draw,
+       git: "git@gitlab.conet.yarina.org:dco-tek/macaw/macaw_draw.git",
+       ref: "eb618b6cc63916aa1bc098919552a98b418d3207"},
       # The packed-column reads (`Table.packed/2`, `window/4`, `fold_column/4`, `extent/2`,
       # `count_valid/2`, macaw_data spec/01 §1.1.6, macaw_data#317) the Frame draws from.
       # 0.20 holds no color (macaw_data#447, #123, #127); 0.20.1 formats a measure at its
@@ -95,8 +104,8 @@ defmodule Macaw.Frame.MixProject do
       {:stream_data, "~> 1.1", only: :test},
       # The component kit reads renders as HTML with it (macaw_component spec/04 §1).
       {:lazy_html, "~> 0.1", only: :test},
-      # A time zone database for the display-zone tests (spec/06 §8.4); the library reads
-      # whichever one the host configures and takes none itself.
+      # A time zone database for the tests that draw a time axis in a display zone (macaw_draw
+      # spec/06 §8.4); the library reads whichever one the host configures and takes none.
       {:tz, "~> 0.28", only: :test},
       {:ex_doc, "~> 0.34", only: :dev, runtime: false},
       # Spec, tests and code kept aligned (macaw spec/00 §4.1); dev/test only.

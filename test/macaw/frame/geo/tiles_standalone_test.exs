@@ -1,5 +1,5 @@
 defmodule Macaw.Frame.Geo.TilesStandaloneTest do
-  # Tiles in every output the Frame writes (spec/09 §7.5): a tile's href is the proxy
+  # Tiles in every output the Frame writes (spec/10 §8.1): a tile's href is the proxy
   # route's same-origin path, Macaw.Component.Proxy.path/3 under the Frame's name.
   use ExUnit.Case, async: true
 
@@ -30,7 +30,7 @@ defmodule Macaw.Frame.Geo.TilesStandaloneTest do
     do: Regex.scan(~r/<image[^>]*href="([^"]*)"/, svg, capture: :all_but_first) |> List.flatten()
 
   # geo-tiles-standalone-rule
-  @tag verifies: ["spec/09-draw-geo.md#geo-tiles-standalone-rule"]
+  @tag verifies: ["spec/10-rendering.md#geo-tiles-standalone-rule"]
   test "a standalone SVG of a tiled map writes each tile's image href as the proxy route's same-origin path, never a provider URL and never a data: URI",
     do: geo_tiles_standalone_rule()
 

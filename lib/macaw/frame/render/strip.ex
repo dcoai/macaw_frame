@@ -2,7 +2,7 @@ defmodule Macaw.Frame.Render.Strip do
   @moduledoc """
   The rows a scroll's strip draws (spec/10 §4.9, spec/12 §5.2), the table half of
   visualize's `Visualize.Backend.CanvasIncremental.filter_to_regions/3`: `Macaw.Draw` reads
-  columns, never a table (spec/06 §1.1), so the Frame reads a layer's two pixel columns,
+  columns, never a table (macaw_draw spec/06 §1.1), so the Frame reads a layer's two pixel columns,
   asks `Macaw.Draw.Render.Incremental.filter_to_regions/2` which rows lie in the strip,
   and keeps those rows of its table by index, from the packed columns, never row by row
   (spec/12 §3). A tick therefore carries its strip, not its window.

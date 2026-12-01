@@ -460,7 +460,7 @@ defmodule Macaw.Frame.Value.Draw do
 
     # A step reads another slot's table only by naming it (a graph's `nodes`, a diagram's
     # `edges`), so the sources it is given are those slots alone: a delivery to any other
-    # slot leaves the step's key, and its held result, as they were (spec/08 §1.4).
+    # slot leaves the step's key, and its held result, as they were (macaw_draw spec/08 §1.4).
     named =
       for layer <- delivered,
           %{} = step <- layer.steps,
@@ -557,7 +557,7 @@ defmodule Macaw.Frame.Value.Draw do
   end
 
   # A layer drawing media through a proxy route writes the Frame's same-origin path for it
-  # (spec/09 §7.5, spec/10): `Macaw.Component.Proxy.path/3` under the Frame's name and the
+  # (spec/10 §8, §8.1): `Macaw.Component.Proxy.path/3` under the Frame's name and the
   # route as the Frame declares it, so the page, a standalone SVG and a print all keep the
   # proxy path, never the provider's URL or an inlined image.
   # A layer of a cartesian frame placed once, as it is drawn (spec/11 §5.5): its kind

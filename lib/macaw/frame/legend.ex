@@ -21,7 +21,7 @@ defmodule Macaw.Frame.Legend do
     it), else the theme's series color at its
     declared position:
     exactly what a Frame's ordinal color scale over the same field draws
-    (`Macaw.Frame.Scales`, spec/06 §2.3). Bound to a derived source answering one row per
+    (`Macaw.Frame.Scales`, macaw_draw spec/06 §2.3). Bound to a derived source answering one row per
     entry, they are its rows' distinct values in order, labeled and painted by the
     `label` and `color` roles, a data color under the theme's 3:1 guard (spec/11 §8.2).
   - **Entries are drawn as the frame's legend draws them:** each swatch is

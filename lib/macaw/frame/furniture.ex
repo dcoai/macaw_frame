@@ -301,7 +301,7 @@ defmodule Macaw.Frame.Furniture do
   defp tick_spec(axis, _other), do: axis
 
   # A measure shown in another unit than the data's, with neither tick values nor a
-  # format, ticks at round numbers in the display unit (spec/06 §19, visualize D-156).
+  # format, ticks at round numbers in the display unit (macaw_draw spec/06 §19, visualize D-156).
   defp display_ticks(axis, scale, node, count, system) do
     with %{} = measure <- Map.get(node, :measure),
          nil <- axis.tick_values,

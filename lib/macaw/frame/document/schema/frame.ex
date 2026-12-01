@@ -52,7 +52,7 @@ defmodule Macaw.Frame.Document.Schema.Frame do
   @spec kinds() :: [atom(), ...]
   def kinds, do: @frame_kinds
 
-  @doc "The scale kinds of spec/06 a `:scale` node names (§4.3)."
+  @doc "The scale kinds of macaw_draw spec/06 a `:scale` node names (§4.3)."
   @spec scale_kinds() :: [atom(), ...]
   def scale_kinds, do: @scale_kinds
 

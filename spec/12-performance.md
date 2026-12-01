@@ -163,11 +163,7 @@ each catalog fixture's still render counts within 4,000,000 reductions, a heavy 
 
 ### 5.4 Bounds of the drawing library {#perf-draw}
 
-`Macaw.Draw`'s own cost claims are gates of the files that own them, stated as work: a path is built in work linear in its commands (10 §1.2); a band scale's lookup is constant in its domain (06); the contour tracing's reads and hops are counted by its cost function and held to the padded cells and the segments (09); a density estimate's work stays within a budget per padded cell and threshold, and ten times the points costs under one and a half times the work (09); a 1,000-row scatter's hit index is computed once per drawing (10 §7.3). This file lists them so every gate of the package is found in one place; their numbers are their files', and the absolute counts that stand beside their ratios are §8's.
-
-```test:perf-draw-listed
-every gate test of Macaw.Draw is tagged as a gate and named in this section's list, and every name in the list has a test
-```
+**`Macaw.Draw`'s cost claims, their list and their absolute pins moved with it to macaw_draw** ([macaw_draw spec/12 §5.4, §8](https://github.com/dcoai/macaw_draw/blob/main/spec/12-performance.md#perf-draw)), counted there as here (§1). The Frame's own: a 1,000-row scatter's hit index is computed once per drawing (10 §7.3).
 
 ### 5.5 The live frame {#perf-live-frame}
 
@@ -233,18 +229,7 @@ over 50,000 rows a claim at 45,000 costs a line under 2x and an area, circle, sy
 
 ### 5.8 The raster target {#perf-raster}
 
-**A raster pays one extra port open per call, and holds nothing between calls** ([10-rendering.md §9.4](10-rendering.md#rendering-raster-binary)). `Macaw.Draw.Render.Raster` reads its program from its `:resvg` option, else the `PATH`, and reads the program's version with `resvg --version` on every call, since it caches nothing: a render is two port opens, the probe and the render, and the probe is a short read of a few lines. That is its listed cost, the price of reading no application environment and keeping no `:persistent_term`. Reductions do not count the work of a program in its own OS process, so the gate is structural and the time a benchmark's.
-
-- **Structural**: one `to_png/2` opens exactly two ports, the version probe and the render, writes nothing to `:persistent_term` or the application environment, and a second call opens two again.
-- **Benchmark**: the median milliseconds of the probe alone and of a whole render of the line fixture at 700 × 450, reported side by side, so the probe's share of a render is visible.
-
-```test:perf-raster-probe
-a raster render traced opens two ports, the version probe and the render, and writes neither :persistent_term nor the application environment; a second render opens two again
-```
-
-```test:perf-raster-ms
-(benchmark) the version probe alone and a whole raster render of the line fixture at 700 x 450 report their median ms side by side
-```
+**The raster target's cost is macaw_draw's** ([macaw_draw spec/12 §5.8](https://github.com/dcoai/macaw_draw/blob/main/spec/12-performance.md#perf-raster)): two port opens a render, the version probe and the render, and nothing held between calls. The Frame's `png/3` (10 §10.2) is that raster of its standalone SVG.
 
 ## 6. The benchmark harness {#perf-benchmark}
 
@@ -320,31 +305,7 @@ for each scene and target, compile, still render, tick and grid move count at mo
 
 ## 8. Absolute bounds of the drawing library {#perf-draw-absolute}
 
-**Every ratio 06–10 state has an absolute count pinned beside it.** The drawing files state their costs as shapes (ten times the input under eleven times the reductions, a lookup within 5 % of another, a line within 1.15× of its curve), because a shape is what the code owes whatever the machine. A shape alone lets a constant grow tenfold unnoticed, so **the first implementation measures and pins the absolute reduction count of each `Macaw.Draw` family at the reference sizes below**, by §1.1 on macaw_data's Elixir path, with the milliseconds beside it from the matching `:benchmark` test, and holds it as a pinned bound (§1.2: the measured count plus a tenth, the count and its date in a comment). The ratio's gate and the absolute pin are separate tests over the same run, so a failure says which was broken.
-
-| Family | Ratio gates (owner) | Absolute pins, one test each |
-|---|---|---|
-| scales | `Band`/`Ordinal` lookup constant in the domain, `Linear` within 1.1× the bare arithmetic, `Time` within 1.2× `Linear` (06 §20) | `apply/2` of each continuous kind over a 100,000-value packed column; `Band.apply/2` over 1,000 categories; `ticks/2` and the derived format of one axis per kind at 10 ticks |
-| shapes | each curve linear in its points, a line or area within 1.15× its curve (07 §26) | each of the twelve curves over 100,000 points; `Line` and `Area` over 100,000 point tuples; `Pie` and `Arc` over 1,000 values; `Polygon.hull/1` over 10,000 points; `Text.width/2` over 1,000 labels |
-| layouts | the per-layout shapes of 08 §16 | each layout at its table row's larger size: hierarchies of 10,000 nodes; sankey of 100 nodes and 500 links at 6 iterations; chord of 20 groups; one force tick of 1,000 nodes and 2,000 links; hexbin of 100,000 points; the second cut's layouts at their gate fixtures |
-| geo | density per padded cell, contour reads and hops, linear projection (09 §13) | `project/3` of 100,000 points for each projection family; the geo path of the world fixture at 700 × 450 on `:equal_earth` and on a clipped `:orthographic`; tile cover at 700 × 450; the viewport box; Voronoi of 1,000 points; **Delaunay at 1,000 points and at the triangulating steps' budget-hint cap** (09 §9.2) |
-| rendering | a path's string linear in its commands, the hit index once per drawing (10 §1.2, §7.3) | `Path.to_string/1` of 100,000 commands; SVG, canvas commands and binary stream of a 10,000-point line and a 5,000-point scatter scene; an incremental scroll of 20 px on a 1,000-row window |
-
-- **The pins are taken at the first commit of each family's gate**, never estimated ahead of the code, and are part of this spec once taken: each family's test module carries them, and raising one is a change to this section with its reason (§1.2).
-- **Delaunay's pin is the one 09 §9.2 states.** When the pinned count at the cap no longer fits the frame budget (§5.5), or a catalog design needs more points than the cap, the construction is replaced in the second cut by the sweep-hull construction 09 §9.2 names, O(n log n); **the pin is never raised to make room for it**. The replacement is held to the same two pins and to four times the points under five times the reductions.
-- **A family absent from the table** (a module added later) is pinned the same way before its first release: the listing gate (§5.4) fails on a `Macaw.Draw` module with a cost claim and no absolute pin.
-
-```test:perf-draw-absolute-pinned
-every family row of the table has one test per named input, each asserting a pinned count with its measured count and date and reporting ms beside, separate from the ratio gate over the same run
-```
-
-```test:perf-draw-delaunay-pin
-Delaunay.new/1 at 1,000 seeded points and at the triangulating steps' cap counts within its pins, and the cap's count fits the 16.7 ms frame budget in its benchmark
-```
-
-```test:perf-draw-unpinned
-a Macaw.Draw module whose file states a cost ratio and has no absolute pin in this section's tests fails the listing gate by name
-```
+**The drawing library's absolute pins moved with it to macaw_draw** ([macaw_draw spec/12 §8](https://github.com/dcoai/macaw_draw/blob/main/spec/12-performance.md#perf-draw-absolute)), with every measured count and date unchanged (dco-tek/macaw/macaw#478 step 7).
 
 ## Decisions made in this file {#perf-decisions}
 
