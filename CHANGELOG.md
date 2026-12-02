@@ -1,7 +1,10 @@
 # Changelog
 
-## Unreleased
+## v0.1.0 (2026-12-02)
 
+**The first release: Macaw's visual components, the Frame, the Sparkline and the Legend, drawn with macaw_draw, on the family's packages** (dco-tek/macaw/macaw#334, #478). visualize's visuals carried into Macaw's model as components of macaw_component's contract.
+
+- The family's packages from Hex (#140, dco-tek/macaw/macaw#478 step 9): macaw_base `~> 0.1.1`, macaw_layers `~> 0.6.0`, macaw_units `~> 0.1.0`, macaw_format `~> 0.1.0`, macaw_draw `~> 0.1.0`, macaw_data `~> 0.21.1` and macaw_component `~> 0.13.0`, where they were pinned by git; CI fetches nothing with the job's token. The README has its Installation section.
 - **Breaking for a project that took `Macaw.Draw` from this package: it is macaw_draw's now** (#139, #138, dco-tek/macaw/macaw_draw#2, dco-tek/macaw/macaw#478 step 7, spec/00 §1.1, §3).
   - **Why:** an app that only draws (a chart image on a server, a printout) shouldn't take the Frame, macaw_component and macaw_data with it.
   - **What moved:** `Macaw.Draw.*` with every module name unchanged, its tests and goldens, the bundled DejaVu faces (`priv/fonts`), spec 06–09 and the drawing's half of 10, 12 and 14 (macaw_draw keeps their numbers). This package depends on macaw_draw and deletes its copy.

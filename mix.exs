@@ -2,7 +2,7 @@ defmodule Macaw.Frame.MixProject do
   use Mix.Project
 
   @source_url "https://github.com/dcoai/macaw_frame"
-  @version "0.1.0-dev"
+  @version "0.1.0"
 
   def project do
     [
@@ -43,64 +43,40 @@ defmodule Macaw.Frame.MixProject do
   #
   # The package split (dco-tek/macaw/macaw#478 steps 3–5 and 7, #132, #134, #139): what
   # every Macaw package shares is macaw_base's, and macaw_layers, macaw_units, macaw_format,
-  # macaw_data, macaw_component and macaw_draw take it from there. All seven by git, pinned
-  # by commit, until the family's coordinated release (#478 step 9); Hex ~> then. CI fetches them over HTTPS with
-  # the job's token (.gitlab-ci.yml's `insteadOf`), which each one's job token allowlist
-  # names this project for. Each sibling asks for the others at these same commits, so none
-  # needs an override.
+  # macaw_data, macaw_component and macaw_draw take it from there. All seven from Hex, since
+  # the family's release (#478 step 9).
   defp deps do
     [
       # Names, faults and their formatter, the canonical encoding and digest, schema
-      # versions and the optional-callback check (macaw_base spec/01). Pinned to its main
-      # at macaw_base#1's merge.
-      {:macaw_base,
-       git: "git@gitlab.conet.yarina.org:dco-tek/macaw/macaw_base.git",
-       ref: "3da126d35435f7a44625d5063780258964c8bec1"},
+      # versions and the optional-callback check (macaw_base spec/01).
+      {:macaw_base, "~> 0.1.1"},
       # The text measurement seam (`Macaw.Layers.Text`, its `Text.Metrics` behaviour and
       # estimate, macaw_layers#59), `Color.interpolate/4` (#60) and the resolved measurer
       # (`Text.measurer/1`, #63), on macaw_base, its own reasons worded by
-      # `Macaw.Layers.Words` (macaw_layers#69). Pinned to its main at #69's merge.
-      {:macaw_layers,
-       git: "git@gitlab.conet.yarina.org:dco-tek/macaw/macaw_layers.git",
-       ref: "4fe244fd89e825001786fc1ef31d84672c77156b"},
+      # `Macaw.Layers.Words` (macaw_layers#69).
+      {:macaw_layers, "~> 0.6.0"},
       # Units as meaning (`Macaw.Units.Unit`, `Macaw.Units.Currency`, `Macaw.Units.Quantity`,
       # macaw_units spec/01): the codes, conversions, symbols and quantities an axis is drawn
-      # in (dco-tek/macaw/macaw#478 step 4, #134). Pinned to its main at macaw_units#2's
-      # merge.
-      {:macaw_units,
-       git: "git@gitlab.conet.yarina.org:dco-tek/macaw/macaw_units.git",
-       ref: "2ae8303da5545297c4af3cfee79cedf44f79a0a6"},
+      # in (dco-tek/macaw/macaw#478 step 4, #134).
+      {:macaw_units, "~> 0.1.0"},
       # Presentation (`Macaw.Format` with its `Locale`, `Time` and `Measure`,
       # `Macaw.Format.Quantity`): every number and time a tick, a label or a tooltip writes,
       # a quantity's families and its title word (dco-tek/macaw/macaw#478 step 5, #134).
-      # Pinned to its main at macaw_format#4's merge.
-      {:macaw_format,
-       git: "git@gitlab.conet.yarina.org:dco-tek/macaw/macaw_format.git",
-       ref: "83046860286b07a6d4d78ef47f13111a9f964383"},
+      {:macaw_format, "~> 0.1.0"},
       # The drawing library, `Macaw.Draw.*` (macaw_draw spec/00): scales, shapes, layouts,
       # geo, the scene and its renderers, every module name as it was in this package
-      # (dco-tek/macaw/macaw#478 step 7, #139). Pinned to its main at macaw_draw#2's merge,
-      # which takes macaw_base, macaw_layers, macaw_units and macaw_format at the commits
-      # above.
-      {:macaw_draw,
-       git: "git@gitlab.conet.yarina.org:dco-tek/macaw/macaw_draw.git",
-       ref: "eb618b6cc63916aa1bc098919552a98b418d3207"},
+      # (dco-tek/macaw/macaw#478 step 7, #139).
+      {:macaw_draw, "~> 0.1.0"},
       # The packed-column reads (`Table.packed/2`, `window/4`, `fold_column/4`, `extent/2`,
       # `count_valid/2`, macaw_data spec/01 §1.1.6, macaw_data#317) the Frame draws from.
       # 0.20 holds no color (macaw_data#447, #123, #127); 0.20.1 formats a measure at its
-      # cost before ucum (macaw_data#459, #131). Pinned to its main at macaw_data#469's
-      # merge: on macaw_base and macaw_units, without macaw_layers or macaw_format.
-      {:macaw_data,
-       git: "git@gitlab.conet.yarina.org:dco-tek/macaw/macaw_data.git",
-       ref: "6cd29cbce985d450be41d2a20265a05425fc27af"},
+      # cost before ucum (macaw_data#459, #131); 0.21 is on macaw_base and macaw_units,
+      # without macaw_layers or macaw_format (macaw_data#469).
+      {:macaw_data, "~> 0.21.1"},
       # The render context's colors (`Context.colors`, `Context.color/3`,
       # macaw_component#101, #102) the Frame and the Legend read value colors from, and the
-      # kit's fixtures carrying them (#103) (#123, #127). Pinned to its main at
-      # macaw_component#110's merge, which takes macaw_base, macaw_layers, macaw_units,
-      # macaw_format and macaw_data at the commits above.
-      {:macaw_component,
-       git: "git@gitlab.conet.yarina.org:dco-tek/macaw/macaw_component.git",
-       ref: "4e557772ab52478b78c49d96caca91f922c9ba08"},
+      # kit's fixtures carrying them (#103) (#123, #127).
+      {:macaw_component, "~> 0.13.0"},
       {:stream_data, "~> 1.1", only: :test},
       # The component kit reads renders as HTML with it (macaw_component spec/04 §1).
       {:lazy_html, "~> 0.1", only: :test},

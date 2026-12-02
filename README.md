@@ -4,4 +4,18 @@ Macaw's visual components: the **Frame** (one visual: a coordinate model, its la
 
 It carries visualize's visuals into Macaw's model ([dco-tek/macaw/macaw#334](https://gitlab.conet.yarina.org/dco-tek/macaw/macaw/-/issues/334)). It is pure Elixir. The specification is in [spec/](https://github.com/dcoai/macaw_frame/blob/main/spec/README.md); the build follows its order of work ([spec/00 §8](https://github.com/dcoai/macaw_frame/blob/main/spec/00-overview.md#overview-order)).
 
-Status: in development.
+> **This software is a very early release, and not ready for general use.**
+
+## Installation
+
+Seven runtime dependencies, all Macaw packages: `macaw_base`, `macaw_layers`, `macaw_units`, `macaw_format`, `macaw_draw`, `macaw_data` and `macaw_component`. From Hex:
+
+```elixir
+{:macaw_frame, "~> 0.1.0"}
+```
+
+Part of [Macaw](https://github.com/dcoai/macaw).
+
+## License
+
+MIT; see the LICENSE file.
