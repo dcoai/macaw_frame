@@ -801,7 +801,7 @@ defmodule Macaw.Frame.Scales do
         case ctx.module.auto_range(name, node, ctx.plot) do
           {:ok, range} -> {:ok, {domain, range}}
           :none when name == "size" -> {:error, [{path ++ [:range], {:range, :auto}}]}
-          :none -> {:ok, {domain, by_axis(name, ctx)}}
+          :none -> {:ok, {domain, by_axis(name, node, reads, ctx)}}
         end
     end
   end
@@ -812,19 +812,46 @@ defmodule Macaw.Frame.Scales do
 
     case {Map.get(scales, outer), ctx.module.auto_range(name, node, ctx.plot)} do
       {%Band{} = band, range} when range != :none -> {:ok, {domain, [0, Scale.bandwidth(band)]}}
-      _other -> {:ok, {domain, by_axis(name, ctx)}}
+      _other -> {:ok, {domain, by_axis(name, node, [], ctx)}}
     end
   end
 
-  # Any other name: the span of the first axis naming it, else `[0, 1]` (§2.4).
-  defp by_axis(name, ctx) do
+  # Any other name: the span of the first axis naming it; else, for a scale its channels
+  # read as a position (a lane: an x- or y-family channel renamed to it), the frame's own
+  # automatic range for that family; else `[0, 1]` (§2.4).
+  defp by_axis(name, node, reads, ctx) do
     axes = ctx.frame |> Map.get(:axes, []) |> List.wrap()
 
     case Enum.find(axes, &(is_map(&1) and Names.same?(Map.get(&1, :scale), name))) do
-      %{side: side} when side in [:top, :bottom, "top", "bottom"] -> [0, ctx.plot.width]
-      %{side: side} when side in [:left, :right, "left", "right"] -> [ctx.plot.height, 0]
-      _none -> [0, 1]
+      %{side: side} when side in [:top, :bottom, "top", "bottom"] ->
+        [0, ctx.plot.width]
+
+      %{side: side} when side in [:left, :right, "left", "right"] ->
+        [ctx.plot.height, 0]
+
+      _none ->
+        with family when family in ["x", "y"] <- positional(name, reads, ctx),
+             {:ok, range} <- ctx.module.auto_range(family, node, ctx.plot) do
+          range
+        else
+          _none -> [0, 1]
+        end
     end
+  end
+
+  # The positional family ("x" or "y") the frame's channels read `name` as: the family of
+  # the first channel renamed to it, by the model's channel table (§2.2), or nil.
+  defp positional(name, reads, ctx) do
+    Enum.find_value(reads, fn
+      {^name, layer, channel, _reading} when is_map(layer) and is_binary(channel) ->
+        case ctx.module.channel_scale(channel, Map.get(layer, :kind), ctx.frame) do
+          family when family in ["x", "y"] -> family
+          _other -> nil
+        end
+
+      _other ->
+        nil
+    end)
   end
 
   # The theme's series roles in order, or each value's declared color by position (§2.3,

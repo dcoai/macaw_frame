@@ -163,12 +163,12 @@ A `range: :auto` follows the scale's name in the model (`auto_range/3`):
 | `x_offset`, `y_offset` | `[0, bandwidth]` of the family's outer band scale | the same | (none) |
 | `color`, discrete | the theme's series roles in order | the same | the same |
 | any `:sequential` or `:diverging` scale | the theme's `sequential` or `diverging` ramp | the same | the same |
-| any other name | the span of the first axis naming it (`top`/`bottom` as `x`, `left`/`right` as `y`), else `[0, 1]` | the same | the same |
+| any other name | the span of the first axis naming it (`top`/`bottom` as `x`, `left`/`right` as `y`); else, for a **lane** (a scale an `x`- or `y`-family channel is renamed to), the frame's own automatic range for that family, so `[0, 1]` over a lane spans the plot as `y` does; else `[0, 1]` | the same | the same |
 
 A color range of `{:ramp, name}` spreads an ordinal domain end to end over the ramp, `i / (n − 1)`; `polarity` reorders it (`:higher_is_better` reverses, `:neutral` folds about the middle) (visualize D-143). A range given as a list or a color map is used as it is.
 
 ```test:coords-ranges-rule
-each auto range is as the table gives per model and name; a band y lists its first category at the top; a size scale with an auto range is a fault at its range; a ramp spreads an ordinal domain end to end and polarity reverses or folds it; an offset scale ranges over its outer band's width; a given range wins
+each auto range is as the table gives per model and name; a band y lists its first category at the top; a size scale with an auto range is a fault at its range; a ramp spreads an ordinal domain end to end and polarity reverses or folds it; an offset scale ranges over its outer band's width; a lane no axis names spans its family's plot range; a given range wins
 ```
 
 ### 2.5 Shared scales across frames {#coords-adoption}

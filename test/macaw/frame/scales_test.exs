@@ -6,6 +6,7 @@ defmodule Macaw.Frame.ScalesTest do
 
   alias Macaw.Draw.Scale
   alias Macaw.Frame.{Coordinates, Scales}
+  alias Macaw.Frame.Coordinates.Cartesian
   alias Macaw.Frame.Test.{Inputs, Models, Total}
   alias Macaw.Layers.Theme
 
@@ -188,7 +189,7 @@ defmodule Macaw.Frame.ScalesTest do
 
   # coords-ranges-rule
   @tag verifies: ["spec/03-coordinates.md#coords-ranges-rule"]
-  test "each auto range is as the table gives per model and name; a band y lists its first category at the top; a size scale with an auto range is a fault at its range; a ramp spreads an ordinal domain end to end and polarity reverses or folds it; an offset scale ranges over its outer band's width; a given range wins",
+  test "each auto range is as the table gives per model and name; a band y lists its first category at the top; a size scale with an auto range is a fault at its range; a ramp spreads an ordinal domain end to end and polarity reverses or folds it; an offset scale ranges over its outer band's width; a lane no axis names spans its family's plot range; a given range wins",
     do: coords_ranges_rule()
 
   defp coords_ranges_rule do
@@ -241,6 +242,52 @@ defmodule Macaw.Frame.ScalesTest do
     sequential = scale!(%{"heat" => %{kind: :sequential, domain: [0, 1]}}, [], "heat")
     {:ok, light} = Theme.ramp(Theme.default(), "sequential", 0)
     assert Scale.apply(sequential, 0) == light
+
+    # A lane: a scale a y- or x-family channel is renamed to, with no axis, spans that
+    # family's plot range in the cartesian model (#142), so 0.85 over [0, 1] sits 85 % up
+    # the plot; a scale no channel reads as a position keeps [0, 1].
+    cartesian = fn scales, layers ->
+      frame = %{kind: "cartesian", scales: scales, axes: []}
+      inputs = Inputs.inputs(layers)
+
+      {:ok, %{scales: realized}} =
+        Scales.realize(Cartesian, frame, inputs, @plot, path: [:frames, "main"])
+
+      realized
+    end
+
+    arrows =
+      Inputs.layer(
+        "text",
+        %{"x" => "t", "y" => "y"},
+        [{"t", :number, [1]}, {"y", :number, [0.85]}],
+        scales: %{"y" => "lane"}
+      )
+
+    marks =
+      Inputs.layer(
+        "rect",
+        %{"x0" => "t", "x1" => "t", "y0" => 0, "y1" => "y"},
+        [{"t", :number, [1]}, {"y", :number, [1]}],
+        scales: %{"x" => "track"}
+      )
+
+    lanes =
+      cartesian.(
+        %{
+          "x" => %{kind: :linear, domain: [0, 2]},
+          "y" => %{kind: :linear},
+          "lane" => %{kind: :linear, domain: [0, 1]},
+          "track" => %{kind: :linear, domain: [0, 2]},
+          "spare" => %{kind: :linear, domain: [0, 1]}
+        },
+        [arrows, marks]
+      )
+
+    assert lanes["lane"].range == [100, 0]
+    assert Scale.apply(lanes["lane"], 0.85) == 15.0
+    assert lanes["track"].range == [0, 200]
+    assert lanes["spare"].range == [0, 1]
 
     # A given range wins.
     assert scale!(%{"step" => %{kind: :linear, range: [5, 6]}}, [], "step").range == [5, 6]
