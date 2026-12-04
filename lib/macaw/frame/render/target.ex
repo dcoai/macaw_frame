@@ -15,6 +15,10 @@ defmodule Macaw.Frame.Render.Target do
      layer is a text or tile layer when its kind draws on `:svg` alone (its `targets/0`).
   3. **A layer's own `render:`** (`:svg`, `:canvas`, `:binary`) is taken as given in live
      mode, the document's override.
+  3a. **The Frame's `backend` setting** (spec/01 §2) comes next: `"svg"` keeps every
+     other layer `:svg`, budget, scrolling and rate notwithstanding; `"canvas"` draws every
+     data layer that can be drawn on a canvas there, `:binary` (a scrolling plot keeps its
+     own target); `"auto"`, the default, leaves the rules below to decide.
   4. **A scrolling plot is `:incremental`**: a frame whose viewport is a relative window
      (`%{scale: s, span: n}`, spec/03 §6.3) over a `:linear` or `:time` x scale, every
      other scale its layers read fixed. Any other moving scale makes every tick a full
@@ -40,14 +44,16 @@ defmodule Macaw.Frame.Render.Target do
   What compilation knows of a layer's frame and slot: whether it is a `facet`, whether
   it `scrolls` (`:incremental` for a relative window over a linear or time x with every
   other scale fixed, `:binary` for one with another moving scale, `nil` for none), the
-  slot's `budget`, the `ceiling`, and whether its source is `high_rate`.
+  slot's `budget`, the `ceiling`, whether its source is `high_rate`, and the Frame's
+  `backend` setting.
   """
   @type frame :: %{
           optional(:facet) => boolean(),
           optional(:scrolls) => :incremental | :binary | nil,
           optional(:budget) => pos_integer() | nil,
           optional(:ceiling) => pos_integer(),
-          optional(:high_rate) => boolean()
+          optional(:high_rate) => boolean(),
+          optional(:backend) => String.t() | nil
         }
 
   @overrides [:svg, :canvas, :binary]
@@ -70,7 +76,9 @@ defmodule Macaw.Frame.Render.Target do
       mode != :live -> :svg
       svg_only?(layer) or Map.get(frame, :facet, false) -> :svg
       Map.get(layer, :render) in @overrides -> Map.fetch!(layer, :render)
+      Map.get(frame, :backend) == "svg" -> :svg
       Map.get(frame, :scrolls) in [:incremental, :binary] -> Map.fetch!(frame, :scrolls)
+      Map.get(frame, :backend) == "canvas" -> :binary
       Map.get(frame, :high_rate, false) -> :binary
       over?(Map.get(frame, :budget), Map.get(frame, :ceiling, @default_ceiling)) -> :binary
       true -> :svg
@@ -96,12 +104,14 @@ defmodule Macaw.Frame.Render.Target do
   target, budget}]`. A value with no compiled document reports none.
   """
   @spec targets(Value.t()) :: [{non_neg_integer(), target(), pos_integer() | nil}]
-  def targets(%Value{compiled: %Compiled{} = compiled, context: context}) when context != nil do
+  def targets(%Value{compiled: %Compiled{} = compiled, context: context} = value)
+      when context != nil do
     ratio = Budget.ratio(context)
     budgets = budgets(compiled, ratio)
+    backend = Map.get(value.settings || %{}, "backend")
 
     for layer <- compiled.layers do
-      frame = frame(compiled, layer, budgets, context)
+      frame = compiled |> frame(layer, budgets, context) |> Map.put(:backend, backend)
       {layer.index, choose(layer, frame, context.mode), frame.budget}
     end
   end

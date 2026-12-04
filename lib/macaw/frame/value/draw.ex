@@ -198,8 +198,10 @@ defmodule Macaw.Frame.Value.Draw do
 
   defp targets(value), do: Target.targets(value)
 
-  defp targets_for(%Value{compiled_for: compiled_for, context: context}),
-    do: {compiled_for, context.size, context.mode, context.ratio, context.bindings}
+  defp targets_for(%Value{compiled_for: compiled_for, context: context, settings: settings}),
+    do:
+      {compiled_for, context.size, context.mode, context.ratio, context.bindings,
+       Map.get(settings || %{}, "backend")}
 
   # The hover and focus looks the hooks read (spec/10 §7.2), resolved once per theme and
   # document styles, never per tick: a drawing reuses its held drawing's while the

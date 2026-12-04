@@ -55,6 +55,30 @@ defmodule Macaw.Frame.Client.TargetTest do
     assert Target.choose(%{render: :binary, module: Macaw.Frame.Layers.Tiles}, %{}, :live) == :svg
     assert Target.choose(%{render: :binary, module: Macaw.Frame.Layers.Text}, %{}, :live) == :svg
     assert Target.choose(layer, %{facet: true, budget: 1_000_000}, :live) == :svg
+
+    # The Frame's backend setting (#144): "svg" keeps an over-budget, high-rate or
+    # scrolling layer svg; "canvas" draws a data layer binary, a scrolling plot keeping its
+    # incremental canvas; "auto" leaves the budget to decide; a layer's own render wins.
+    auto = %{layer | render: :auto}
+    assert Target.choose(auto, %{budget: 1_000_000, backend: "svg"}, :live) == :svg
+    assert Target.choose(auto, %{high_rate: true, backend: "svg"}, :live) == :svg
+    assert Target.choose(auto, %{scrolls: :incremental, backend: "svg"}, :live) == :svg
+    assert Target.choose(auto, %{budget: 5, backend: "canvas"}, :live) == :binary
+    assert Target.choose(auto, %{scrolls: :incremental, backend: "canvas"}, :live) == :incremental
+    assert Target.choose(auto, %{budget: 1_000_000, backend: "auto"}, :live) == :binary
+    assert Target.choose(auto, %{budget: 5, backend: "auto"}, :live) == :svg
+    assert Target.choose(%{layer | render: :canvas}, %{backend: "svg"}, :live) == :canvas
+    assert Target.choose(auto, %{budget: 5, backend: "canvas"}, :print) == :svg
+
+    # Through the Frame: the setting reaches the targets a live drawing chooses.
+    {:ok, fixture} = Macaw.Frame.Fixtures.fixture("canvas")
+    canvas = Macaw.Frame.Test.Host.value(fixture)
+    assert Enum.any?(Target.targets(canvas), &match?({_i, :binary, _b}, &1))
+
+    svg = put_in(fixture, [:settings, "backend"], "svg")
+    drawn = Macaw.Frame.Test.Host.value(svg)
+    assert Enum.all?(Target.targets(drawn), &match?({_i, :svg, _b}, &1))
+    refute Macaw.Frame.Test.Host.render(drawn, svg) =~ "<canvas"
   end
 
   # rendering-target-budget

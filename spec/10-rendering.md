@@ -54,7 +54,7 @@ a frame whose layers are all SVG renders one svg root and no container, byte-equ
 `Macaw.Frame.Render.Target.choose(layer, frame, mode)` picks each layer's target **when the frame compiles** (a document, binding, budget or size change, 02), never per delivery, so a layer's DOM is stable through a stream (visualize D-66):
 
 1. **Outside live mode, every layer is `:svg`** (macaw_component 02 §3): socketless, neutral and print draw no canvas.
-2. **A layer's own `render:`** (`:svg`, `:canvas`, `:binary`) is taken as given in live mode, the document's override (02).
+2. **A layer's own `render:`** (`:svg`, `:canvas`, `:binary`) is taken as given in live mode, the document's override (02). **The Frame's `backend` setting** (01 §2) comes next: `"svg"` keeps every other layer `:svg`, whatever its budget, scrolling or rate, so a host with no client script or a strict policy gets the whole drawing in its SVG; `"canvas"` draws every other data layer `:binary` (a scrolling plot keeps its incremental canvas); `"auto"`, the default, leaves the rules below to decide.
 3. **A text layer is `:svg`** whatever it says, since the binary stream carries no text; **a tile layer is `:svg`**, in the backdrop.
 4. **A layer of a facet is `:svg`**: its panels are SVG (visualize spec/14 §12.3).
 5. **A scrolling plot is `:incremental`**: a frame whose window is relative (`%{last: s}`, 05) on a `:linear` or `:time` x scale, with every other scale its layers read fixed, draws its non-text layers on one incremental canvas the size of its plot (visualize spec/09 §5.3, #416). Any other moving scale makes every tick a full redraw, so the layer is `:binary` instead.
@@ -63,7 +63,7 @@ a frame whose layers are all SVG renders one svg root and no container, byte-equ
 Choosing from the **budget**, not the delivered count, is the change from visualize, which counted the rows bound at compilation: the budget is known before any delivery, so the first live render already draws on the target the stream will keep, and a page never flips a layer from SVG to canvas when its data fills. `targets(value)` reports `[{layer, target, budget}]` in layer order, so a host or a test reads why a layer went where it did.
 
 ```test:rendering-target-modes
-outside live every layer is svg whatever its budget or override; in live a layer's own render is taken, a text, tile or facet layer stays svg
+outside live every layer is svg whatever its budget or override; in live a layer's own render is taken, a text, tile or facet layer stays svg; backend svg keeps an over-budget layer svg, backend canvas draws a data layer binary, and a layer's own render wins over either
 ```
 
 ```test:rendering-target-budget
