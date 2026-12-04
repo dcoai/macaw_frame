@@ -5,6 +5,7 @@ defmodule Macaw.Frame.StyleTest do
   use ExUnitProperties
 
   alias Macaw.Frame.{Document, Style}
+  alias Macaw.Frame.Test.Host
   alias Macaw.Frame.Style.{Defaults, Inherited, Motion, Parts, Sizes}
   alias Macaw.Layers.{Theme, Var}
 
@@ -79,7 +80,7 @@ defmodule Macaw.Frame.StyleTest do
 
   # document-style-values
   @tag verifies: ["spec/02-document.md#document-style-values"]
-  test "each value kind resolves as listed; a field binding at a frame label's style is {:invalid_for, :label}; {:color, \"nope\"} is {:undeclared, :color, \"nope\"}; a bound color reading outside the scale's domain draws the scale's unknown and a nil reading draws :none",
+  test "each value kind resolves as listed; a field binding at a frame label's style is {:invalid_for, :label}; {:color, \"nope\"} is {:undeclared, :color, \"nope\"} against the theme the design draws in or carries, passes in a design read with no theme, and draws the Frame invalid in a context theme lacking it while a theme defining it draws its custom property; a bound color reading outside the scale's domain draws the scale's unknown and a nil reading draws :none",
     do: document_style_values()
 
   defp document_style_values do
@@ -100,8 +101,41 @@ defmodule Macaw.Frame.StyleTest do
     label = Map.put(@frame, :labels, [%{anchor: :title, text: "T", style: [{:field, "f"}]}])
     assert faults(label) == [{[:labels, 0, :style, 0], {:invalid_for, :label}}]
 
-    assert faults(Map.put(@frame, :styles, %{"s" => %{fill: {:color, "nope"}}})) ==
-             [{[:styles, "s", :fill, :color], {:undeclared, :color, "nope"}}]
+    # A name is judged against the theme the design draws in (#143): its own when it
+    # carries one, the one given; with none, a well-formed name is the host's to define.
+    nope = Map.put(@frame, :styles, %{"s" => %{fill: {:color, "nope"}}})
+    undeclared = [{[:styles, "s", :fill, :color], {:undeclared, :color, "nope"}}]
+    assert faults(Map.put(nope, :theme, "default")) == undeclared
+    assert {:error, ^undeclared} = Document.check(nope, theme: @theme)
+    assert faults(nope) == []
+
+    assert faults(Map.put(@frame, :styles, %{"s" => %{fill: {:color, "Not A Word"}}})) ==
+             [{[:styles, "s", :fill, :color], {:type, :color}}]
+
+    # Through the Frame: a context theme defining a host's name draws its custom property;
+    # one lacking it draws the Frame invalid with the fault, never a substituted color.
+    host =
+      update_in(Host.fixture("line"), [:settings, "design"], fn design ->
+        design
+        |> Map.put(:styles, %{"rain" => %{stroke: %{type: :solid, color: {:color, "chart_rain"}}}})
+        |> Map.update!(:layers, fn [layer] -> [Map.put(layer, :style, "rain")] end)
+      end)
+
+    house =
+      Theme.new!(name: "house", colors: %{"chart_rain" => Macaw.Layers.Color.parse!("#2e86c1")})
+
+    drawn = Host.value(host, context_opts: [theme: house, mode: :socketless])
+    assert drawn.faults == []
+    assert Host.render(drawn, host) =~ ~s|stroke="var(--mw-chart-rain, #2e86c1)"|
+
+    refused = Host.value(host, context_opts: [mode: :socketless])
+
+    assert refused.faults == [
+             {["design", :styles, "rain", :stroke, :color], {:undeclared, :color, "chart_rain"}}
+           ]
+
+    assert Host.render(refused, host) =~ ~s|data-mw-drawn="invalid"|
+    refute Host.render(refused, host) =~ "chart-rain"
 
     unknown = Macaw.Layers.Color.rgb(128, 128, 128)
 

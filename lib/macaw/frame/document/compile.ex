@@ -35,8 +35,9 @@ defmodule Macaw.Frame.Document.Compile do
          {:ok, flat, missing} <- flatten(design, Keyword.get(opts, :fetch)),
          {:ok, resolved, values, bound} <- Apply.variables(flat, Keyword.get(opts, :vars, %{})),
          {:ok, read} <- facts(resolved, context.schemas, context.colors),
-         {:ok, checked} <- validate(read, registry, Keyword.merge(opts, generators)),
-         {:ok, theme} <- theme(checked, context, Keyword.get(opts, :themes, %{})) do
+         {:ok, theme} <- theme(read, context, Keyword.get(opts, :themes, %{})),
+         {:ok, checked} <-
+           validate(read, registry, Keyword.merge(opts, generators) ++ judged(context, theme)) do
       # The Frame's measurer, resolved once in the theme's font (spec/01 §2.4): every text
       # the Frame lays out measures on it.
       context = %{context | measurer: Text.in_font(context.measurer, theme.font_family)}
@@ -125,6 +126,7 @@ defmodule Macaw.Frame.Document.Compile do
       {:ok,
        %{
          theme: theme || Theme.default(),
+         themed: theme != nil,
          size: size,
          schemas: Names.keys(schemas),
          colors: Names.keys(colors),
@@ -207,12 +209,19 @@ defmodule Macaw.Frame.Document.Compile do
     end
   end
 
+  # The theme a typed color's name is judged against: the one the design draws in, when
+  # the context gives it. Without one (`Macaw.Frame.declarations/1`, a design read with no
+  # context) the theme is the host's and unknown, so a well-formed name is not refused.
+  defp judged(%{themed: true}, theme), do: [theme: theme]
+  defp judged(_context, _theme), do: []
+
   # Step 4: the whole validated with the registries, the generator registry, the URL
-  # policy and the profile.
+  # policy, the profile and the theme it draws in (step 5, chosen first), so every typed
+  # color's name is one that theme resolves (spec/02 §3.2): never a substituted color.
   defp validate(design, registry, opts) do
     Document.check(
       design,
-      Keyword.take(opts, [:urls, :profile, :generators]) ++ [registry: registry]
+      Keyword.take(opts, [:urls, :profile, :generators, :theme]) ++ [registry: registry]
     )
   end
 

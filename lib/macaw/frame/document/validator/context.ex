@@ -32,7 +32,12 @@ defmodule Macaw.Frame.Document.Validator.Context do
       styles: map(design, :styles),
       defs: map(design, :defs),
       frames: frames,
-      theme: Macaw.Frame.Document.Validator.Palette.theme(Map.get(design, :theme)),
+      theme: theme_of(design, opts),
+      # Whether a typed color's name is judged (spec/02 §3.2): against the theme the
+      # design draws in when compilation gives it (`theme:`), or the theme the design
+      # itself carries, built-in or inline. A design that carries none draws in its host's
+      # theme, which only compilation knows, so a well-formed name passes here.
+      colors?: Keyword.has_key?(opts, :theme) or Map.get(design, :theme) != nil,
       frame: one_frame(frames),
       layer: nil,
       site: nil,
@@ -79,6 +84,13 @@ defmodule Macaw.Frame.Document.Validator.Context do
   end
 
   def theme(_other), do: Theme.default()
+
+  defp theme_of(design, opts) do
+    case Keyword.get(opts, :theme) do
+      %Theme{} = theme -> theme
+      _none -> Macaw.Frame.Document.Validator.Palette.theme(Map.get(design, :theme))
+    end
+  end
 
   defp one_frame(frames) when map_size(frames) == 1, do: frames |> Enum.at(0)
   defp one_frame(_frames), do: nil

@@ -154,7 +154,9 @@ defmodule Macaw.Frame.Document do
   registry, step_context: map}`, the registries the Frame module fixes, and the context
   its spatial steps run under; without `layers` or `models` a kind's or a model's name is
   not looked up, without `operations` steps go through `macaw_data`'s own package),
-  `generators:` and `urls:`.
+  `generators:`, `urls:`, and `theme:`, the theme the design draws in, which every typed
+  color's name must resolve in (§3.2): without it a name is judged against the design's own
+  theme, built-in or inline, and a design that carries none only needs well-formed names.
 
       iex> Macaw.Frame.Document.check(%{frames: %{main: %{kind: :cartesian}}})
       {:ok, %{frames: %{"main" => %{kind: "cartesian"}}}}
@@ -165,7 +167,7 @@ defmodule Macaw.Frame.Document do
   def check(value, opts \\ [])
 
   def check(value, opts) when is_list(opts) do
-    with :ok <- options(opts, @read_options -- [:limits, :vocabulary]) do
+    with :ok <- options(opts, (@read_options -- [:limits, :vocabulary]) ++ [:theme]) do
       case Validator.validate(value, validator_options(opts)) do
         :ok -> {:ok, Migration.canonical(value)}
         {:error, _faults} = error -> error
@@ -186,7 +188,7 @@ defmodule Macaw.Frame.Document do
       operations: Map.get(registry, :operations),
       step_context: Map.get(registry, :step_context, %{}),
       generators: Keyword.get(opts, :generators)
-    ]
+    ] ++ Keyword.take(opts, [:theme])
   end
 
   defp options(opts, known) do
@@ -209,6 +211,8 @@ defmodule Macaw.Frame.Document do
   defp option(:urls, _urls), do: [{[:urls], {:type, :url_policy}}]
   defp option(:registry, registry) when is_map(registry) and not is_struct(registry), do: []
   defp option(:registry, _registry), do: [{[:registry], {:type, :registry}}]
+  defp option(:theme, %Macaw.Layers.Theme{}), do: []
+  defp option(:theme, _theme), do: [{[:theme], {:type, :theme}}]
   defp option(_key, _value), do: []
 
   @doc """

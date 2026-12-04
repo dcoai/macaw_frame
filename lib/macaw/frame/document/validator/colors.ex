@@ -24,9 +24,12 @@ defmodule Macaw.Frame.Document.Validator.Colors do
   end
 
   def check({:color, name}, path, ctx) when is_binary(name) and name != "" do
-    if not ctx.refs? or Theme.color_name?(ctx.theme, name),
-      do: [],
-      else: [{path, {:undeclared, :color, name}}]
+    cond do
+      not ctx.refs? -> []
+      Map.get(ctx, :colors?, true) -> declared(name, path, ctx)
+      Color.name?(name) -> []
+      true -> [{path, {:type, :color}}]
+    end
   end
 
   def check({:series, i}, _path, _ctx) when is_integer(i) and i >= 1, do: []
@@ -48,6 +51,12 @@ defmodule Macaw.Frame.Document.Validator.Colors do
 
   def check(value, path, _ctx) do
     if Typed.value?(value), do: [], else: [{path, {:type, :color}}]
+  end
+
+  defp declared(name, path, ctx) do
+    if Theme.color_name?(ctx.theme, name),
+      do: [],
+      else: [{path, {:undeclared, :color, name}}]
   end
 
   @doc false
