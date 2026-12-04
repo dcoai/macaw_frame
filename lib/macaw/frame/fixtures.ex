@@ -42,7 +42,8 @@ defmodule Macaw.Frame.Fixtures do
       variable(),
       polar(),
       geographic(),
-      facet()
+      facet(),
+      adopted()
     ]
   end
 
@@ -315,6 +316,35 @@ defmodule Macaw.Frame.Fixtures do
     }
     |> update_design(&Map.put(&1, :interaction, %{brush: :x}))
     |> Map.put(:events, ["brush", "reset"])
+  end
+
+  # A focus over its context: the context frame adopts the focus's time x (spec/03 §2.5),
+  # so the Frame declares, types and draws through an adopted scale.
+  defp adopted do
+    fixture("adopted",
+      design: %{
+        meta: %{name: "adopted"},
+        slots: %{"series" => %{fields: ["t", "v"]}},
+        frames: %{
+          "focus" =>
+            Map.put(cartesian(%{"x" => %{kind: :time}, "y" => y_zero()}), :box, [0, 0, 1, 0.7]),
+          "context" =>
+            Map.put(
+              cartesian(%{"x" => {:frame, "focus", "x"}, "y" => y_zero()}),
+              :box,
+              [0, 0.7, 1, 0.3]
+            )
+        },
+        layers: [
+          %{kind: "line", data: "series", frame: "focus", channels: %{"x" => "t", "y" => "v"}},
+          %{kind: "area", data: "series", frame: "context", channels: %{"x" => "t", "y" => "v"}}
+        ]
+      },
+      slots: %{
+        "series" =>
+          {%{"t" => %{type: :time}, "v" => %{type: :number}}, series_rows(&(4 + rem(&1, 5)))}
+      }
+    )
   end
 
   defp synced do

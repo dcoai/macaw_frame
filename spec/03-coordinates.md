@@ -176,7 +176,7 @@ each auto range is as the table gives per model and name; a band y lists its fir
 A frame may **adopt** another frame's scale (visualize #384): under a scale name it writes a reference to `frame`'s `scale` ([02-document.md](02-document.md) gives the form), and that name is the same scale. The node is the owner's (kind, `nice`, ticks, declared domain said once); the **domain is shared**, inferred over the channels of every frame taking part; the **range is each frame's own**. A chain resolves to the first declared scale; a cycle is `{:cycle, :scale, name}`; an undeclared frame or scale is `{:undeclared, :frame, f}` or `{:undeclared, :scale, s}`. Resolution is two passes: every frame realizes over its own layers, then each adoption group's domains are united (by extent for continuous, by first appearance for discrete) and its frames realize again with the union in `domains`. Adoption is within one Frame component's document; scales are never shared between components (a page's linked charts share **state**, §5, never scales).
 
 ```test:coords-adoption-rule
-four frames adopting one y share its inferred domain over all their layers and keep their own ranges; a chain resolves to its owner; a cycle and an undeclared reference are faults at the adopting scale's path; two Frame components never share a scale
+four frames adopting one y share its inferred domain over all their layers and keep their own ranges; a layer reading an adopted scale declares its field with the owner's type and draws through the Frame; a chain resolves to its owner; a cycle and an undeclared reference are faults at the adopting scale's path; two Frame components never share a scale
 ```
 
 ## 3. Furniture {#coords-furniture}

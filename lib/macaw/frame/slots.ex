@@ -43,6 +43,7 @@ defmodule Macaw.Frame.Slots do
   alias Macaw.Frame.Compiled
   alias Macaw.Frame.Document.Migration
   alias Macaw.Frame.Layer.Channel
+  alias Macaw.Frame.Scales
   alias Macaw.Base.Names
 
   # macaw_data's types: it holds no color, so a column of colors is `:term` (#123, #127).
@@ -195,7 +196,7 @@ defmodule Macaw.Frame.Slots do
     channels = if layer.module, do: layer.module.channels(), else: []
     declared = Map.new(channels, &{&1.name, &1})
     frame = Map.get(compiled.design.frames || %{}, layer.frame) || %{}
-    scales = Map.get(frame, :scales) || %{}
+    scales = scale_nodes(frame, compiled.design)
     geographic? = frame_kind(compiled, layer.frame) == "geographic"
     opts = if operations, do: [operations: operations, context: step_context], else: []
     roles = Channel.roles(channels, layer.channels, layer.steps, opts)
@@ -245,6 +246,24 @@ defmodule Macaw.Frame.Slots do
     Enum.map(channel_readings, fn r ->
       %{r | optional: r.optional or MapSet.member?(optional, r.role)}
     end) ++ step_readings
+  end
+
+  # The frame's scale nodes by name, each adoption `{:frame, f, s}` resolved to the node it
+  # names (spec/03 §2.5), so a channel through an adopted scale requires what that scale
+  # requires. A chain that doesn't resolve is the validator's fault at the adopting scale
+  # (`Macaw.Frame.Scales.nodes/3`); here its channels read as unscaled, as they would with
+  # the entry left out.
+  defp scale_nodes(frame, design) do
+    case Scales.nodes(frame, design) do
+      {:ok, nodes} ->
+        nodes
+
+      {:error, _faults} ->
+        for {name, %{} = node} <- Map.get(frame, :scales) || %{},
+            not is_struct(node),
+            into: %{},
+            do: {Names.name(name), node}
+    end
   end
 
   # The type a channel's reading requires, by the scale it reads through (§1.2).

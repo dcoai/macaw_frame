@@ -121,6 +121,8 @@ defmodule Macaw.Frame.PerfTest do
     "polar" => {1_149, 1_264},
     "geographic" => {1_016, 1_118},
     "facet" => {2_127, 2_340},
+    # A focus over its context through an adopted x, counted on 2026-12-04 (#146).
+    "adopted" => {2_072, 2_279},
     # The catalog fixtures, counted on 2026-11-17 (macaw_frame#81) the same way.
     "charts.area" => {2_435, 2_679},
     "charts.bar" => {1_224, 1_347},

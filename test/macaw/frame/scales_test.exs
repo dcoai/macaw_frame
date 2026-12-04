@@ -248,7 +248,7 @@ defmodule Macaw.Frame.ScalesTest do
 
   # coords-adoption-rule
   @tag verifies: ["spec/03-coordinates.md#coords-adoption-rule"]
-  test "four frames adopting one y share its inferred domain over all their layers and keep their own ranges; a chain resolves to its owner; a cycle and an undeclared reference are faults at the adopting scale's path; two Frame components never share a scale",
+  test "four frames adopting one y share its inferred domain over all their layers and keep their own ranges; a layer reading an adopted scale declares its field with the owner's type and draws through the Frame; a chain resolves to its owner; a cycle and an undeclared reference are faults at the adopting scale's path; two Frame components never share a scale",
     do: coords_adoption_rule()
 
   defp coords_adoption_rule do
@@ -282,6 +282,12 @@ defmodule Macaw.Frame.ScalesTest do
     assert models["a"].scales["lane"].range == [0, 100.0]
     assert models["d"].scales["lane"].range == [0, 100.0]
     assert models["c"].domains == %{"lane" => [-5, 9]}
+
+    # Through the Frame: a layer reading the adopted x declares its field with the owner's
+    # type (a time), and the fixture draws both frames (#141).
+    {:ok, adopted} = Macaw.Frame.Fixtures.fixture("adopted")
+    {:ok, declared} = Macaw.Component.declarations(Macaw.Frame, adopted.settings)
+    assert declared.slots["series"].requires["t"].type == [:time]
 
     # A chain resolves to its owner; a cycle and an undeclared reference are faults.
     assert {:ok, %{"lane" => ^lane}} = Scales.nodes(design.frames["c"], design)

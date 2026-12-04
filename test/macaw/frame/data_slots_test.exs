@@ -87,7 +87,7 @@ defmodule Macaw.Frame.DataSlotsTest do
 
   # data-slot-roles-rule
   @tag verifies: ["spec/05-data-and-state.md#data-slot-roles-rule"]
-  test "for each first-cut layer kind, a fixture's slot declares exactly the roles its channels read with the requirements of this table; two layers requiring different types of one role are refused at the second's channel; a field only a step produces is no role",
+  test "for each first-cut layer kind, a fixture's slot declares exactly the roles its channels read with the requirements of this table; two layers requiring different types of one role are refused at the second's channel; a field only a step produces is no role; a channel through an adopted scale requires the owner's type",
     do: data_slot_roles_rule()
 
   defp data_slot_roles_rule do
@@ -197,6 +197,20 @@ defmodule Macaw.Frame.DataSlotsTest do
 
     assert roles(summed, "s") |> Map.keys() |> Enum.sort() == ["t", "v"]
     assert roles(summed, "s")["v"].type == @all
+
+    # A channel through an adopted scale requires the owner's type (spec/03 §2.5, #141).
+    adopted = %{
+      slots: %{"s" => %{fields: ["t", "v"]}},
+      frames: %{
+        "main" => Map.put(time, :box, [0, 0, 1, 0.5]),
+        "lower" =>
+          frame("cartesian", %{"x" => {:frame, "main", "x"}, "y" => %{kind: :linear}})
+          |> Map.put(:box, [0, 0.5, 1, 0.5])
+      },
+      layers: [%{kind: "line", data: "s", frame: "lower", channels: %{"x" => "t", "y" => "v"}}]
+    }
+
+    assert roles(adopted, "s") == %{"t" => req([:time]), "v" => req([:number])}
   end
 
   defp series_design(requires) do

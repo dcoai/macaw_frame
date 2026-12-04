@@ -45,7 +45,7 @@ each slot a fixture's document declares is a slot of the Frame's declarations, a
 - **What a step makes is not a role.** A field a data step produces (a bin's `x0`, a stack's `y1`, a layout's `x`) is the step's output (macaw_data spec/04 §1.1 `outputs/2`), read by the layer after the step and never asked of the source; only fields a layer reads from the slot's own rows, or that a step reads from them, are roles.
 
 ```test:data-slot-roles-rule
-for each first-cut layer kind, a fixture's slot declares exactly the roles its channels read with the requirements of this table; two layers requiring different types of one role are refused at the second's channel; a field only a step produces is no role
+for each first-cut layer kind, a fixture's slot declares exactly the roles its channels read with the requirements of this table; two layers requiring different types of one role are refused at the second's channel; a field only a step produces is no role; a channel through an adopted scale requires the owner's type
 ```
 
 ### 1.3 Binding and its check are the host's {#data-binding}
