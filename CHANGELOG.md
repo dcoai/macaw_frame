@@ -1,5 +1,17 @@
 # Changelog
 
+## v0.2.0 (2026-12-08)
+
+**The fixes frio's outlook needs to draw on the Frame** (#141–#145, frio#45): a focus panel and an overview sharing one time scale, lanes on an axis-less scale, the host's theme colors, an all-SVG live chart and wind arrows.
+
+- **Breaking: a color name is judged against the theme the design draws in, and a name it lacks is refused** (#148, #143, spec/02 §3.2). On a page that is the context's theme, standalone the design's over it. A Frame whose theme lacks a name it reads draws `invalid` with `{:undeclared, :color, name}` where it used to substitute a series color, so a host's own names (`chart_rain` in a weather app's theme) work and a missing one is never silently replaced. `Document.check/2` takes `theme:`; without it, a design carrying no theme checks a name's form only.
+  - **Upgrading:** a design that named a color its theme lacks gets the color into the theme, or names one it has.
+- **A channel through an adopted scale (`{:frame, f, s}`) no longer crashes** (#146, #141, spec/03, spec/05): it is typed by the scale it adopts, so panels share one scale.
+- **A positional scale no axis names takes its frame's range**, not `[0, 1]` pixels (#147, #142, spec/03 §2.4), so a lane on its own `y` fills its plot.
+- **The Frame's `backend` setting is read** (#149, #144, spec/10 §2.7): `"svg"` keeps every live layer in the SVG, even over the point budget; `"canvas"` sends them to the binary canvas.
+- **Per-row rotation and the arrow symbol** (#150, #145, spec/04 §4.7, §4.14): `symbol` and `text` read a numeric `rotate` channel (a missing reading turns nothing), and the marker shapes gain `:arrow` from macaw_draw `~> 0.1.1`, so a direction draws as an arrow pointing the way its row reads.
+- Tests: LayerRulesTest checks each first-cut kind in a test of its own (#158), and the test helper preloads the suite's code (#126), so the scheduled run's module-walking tests no longer time out under load.
+
 ## v0.1.0 (2026-12-02)
 
 **The first release: Macaw's visual components, the Frame, the Sparkline and the Legend, drawn with macaw_draw, on the family's packages** (dco-tek/macaw/macaw#334, #478). visualize's visuals carried into Macaw's model as components of macaw_component's contract.
