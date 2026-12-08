@@ -700,15 +700,20 @@ defmodule Macaw.Frame.LayerRulesTest do
 
   # layers-device-columns
   @tag verifies: ["spec/04-layer-kinds.md#layers-device-columns"]
-  test "every kind draws from pixel columns in one pass with no map per row, reading a row by index only for an edge that names it; the elements equal the per-row drawing",
+  test "a kind reads a row by index only for an edge that names it, in one gather; the elements equal the per-row drawing",
     do: layers_device_columns()
 
-  defp layers_device_columns do
-    for {name, kind} <- kinds() do
-      fixtures = LayerFixtures.of(name)
-      assert LayerKit.check(:columns, kind, fixtures: fixtures) == [], name
+  # A test per first-cut kind, each its own run (#158), as the kit checks above.
+  for name <- @names do
+    # layers-device-columns
+    @tag verifies: ["spec/04-layer-kinds.md#layers-device-columns"]
+    test "the first-cut kind #{name} draws from pixel columns in one pass with no map per row" do
+      name = unquote(name)
+      assert LayerKit.check(:columns, kind(name), fixtures: LayerFixtures.of(name)) == [], name
     end
+  end
 
+  defp layers_device_columns do
     # A tooltip naming every column reads its rows by index, in one gather.
     rows = for i <- 0..9, do: %{"t" => i, "v" => i}
     node = %{kind: "circle", channels: %{"x" => "t", "y" => "v"}, tooltip: %{fields: []}}
@@ -850,8 +855,21 @@ defmodule Macaw.Frame.LayerRulesTest do
 
   # layers-kit-checks
   @tag verifies: ["spec/04-layer-kinds.md#layers-kit-checks"]
-  test "every check is failed by a kind built to break it with the finding that names the rule, and every first-cut kind passes every check over its fixtures, on both themes and every renderer it targets",
+  test "every check is failed by a kind built to break it with the finding that names the rule",
     do: layers_kit_checks()
+
+  # A test per first-cut kind, so each kind's run is its own: one kind's cost (the
+  # percentile band's budget draws) doesn't spend every kind's, and a kind that fails is
+  # named by its test (#158: one test running every kind timed out under the stress
+  # job's load).
+  for name <- @names do
+    # layers-kit-checks
+    @tag verifies: ["spec/04-layer-kinds.md#layers-kit-checks"]
+    test "the first-cut kind #{name} passes every check over its fixtures, on both themes and every renderer it targets" do
+      name = unquote(name)
+      assert LayerKit.check(kind(name), fixtures: LayerFixtures.of(name)) == [], name
+    end
+  end
 
   defp layers_kit_checks do
     breakers = [
@@ -876,10 +894,6 @@ defmodule Macaw.Frame.LayerRulesTest do
 
       assert findings != [] and Enum.all?(findings, &match?({^check, _}, &1)),
              "#{check}: #{inspect(findings)}"
-    end
-
-    for {name, kind} <- kinds() do
-      assert LayerKit.check(kind, fixtures: LayerFixtures.of(name)) == [], name
     end
   end
 end
