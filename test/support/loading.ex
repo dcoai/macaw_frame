@@ -14,8 +14,8 @@ defmodule Macaw.Frame.Test.Loading do
 
   `preload/0` loads every module the tests call into before the test files load.
   `:code.ensure_modules_loaded/1` prepares the modules in parallel and finishes them in one
-  `erlang:finish_loading/1`, so the set costs one code barrier rather than one each. Both
-  test helpers call it before `ExUnit.start/1`. A module that does not load fails there,
+  `erlang:finish_loading/1`, so the set costs one code barrier rather than one each. The
+  test helper calls it before `ExUnit.start/1`. A module that does not load fails there,
   by name, rather than as a timeout of whichever test calls it first.
 
   `fetch_docs/1` reads a loaded module's documentation from its `.beam` file, cover
@@ -34,17 +34,27 @@ defmodule Macaw.Frame.Test.Loading do
   """
   @spec preload() :: :ok
   def preload do
-    apps = [Mix.Project.config()[:app] | Mix.Project.deps_apps()] ++ @runtime
-
-    modules =
-      for app <- Enum.uniq(apps),
-          module <- Application.spec(app, :modules),
-          do: module
-
-    case :code.ensure_modules_loaded(modules) do
+    case :code.ensure_modules_loaded(modules()) do
       :ok -> :ok
       {:error, failed} -> raise "modules that do not load: #{inspect(failed)}"
     end
+  end
+
+  @doc """
+  The modules `preload/0` loads that aren't loaded: `[]` once it has run. A guard test
+  asserts it, so the call can't fall out of the test helper unseen, as it once did
+  (dco-tek/macaw/macaw#497: the weekly stress runs timed out in `:code_server.call/1`
+  while this module sat unused).
+  """
+  @spec missing() :: [module()]
+  def missing, do: Enum.reject(modules(), &:erlang.module_loaded/1)
+
+  defp modules do
+    apps = [Mix.Project.config()[:app] | Mix.Project.deps_apps()] ++ @runtime
+
+    for app <- Enum.uniq(apps),
+        module <- Application.spec(app, :modules),
+        do: module
   end
 
   @doc """
