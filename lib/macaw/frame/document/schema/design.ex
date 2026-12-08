@@ -25,7 +25,7 @@ defmodule Macaw.Frame.Document.Schema.Design do
     :cardinal_closed,
     :basis_closed
   ]
-  @symbol_types [:circle, :cross, :diamond, :square, :star, :triangle, :wye]
+  @symbol_types [:arrow, :circle, :cross, :diamond, :square, :star, :triangle, :wye]
   @weights [:light, :normal, :medium, :bold]
   @blends [:normal, :multiply, :screen, :overlay, :darken, :lighten]
   # macaw_data's types: it holds no color, so a column of colors is `:term` (#127).

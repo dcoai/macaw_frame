@@ -66,7 +66,7 @@ defmodule Macaw.Frame.MixProject do
       # The drawing library, `Macaw.Draw.*` (macaw_draw spec/00): scales, shapes, layouts,
       # geo, the scene and its renderers, every module name as it was in this package
       # (dco-tek/macaw/macaw#478 step 7, #139).
-      {:macaw_draw, "~> 0.1.0"},
+      {:macaw_draw, "~> 0.1.1"},
       # The packed-column reads (`Table.packed/2`, `window/4`, `fold_column/4`, `extent/2`,
       # `count_valid/2`, macaw_data spec/01 §1.1.6, macaw_data#317) the Frame draws from.
       # 0.20 holds no color (macaw_data#447, #123, #127); 0.20.1 formats a measure at its

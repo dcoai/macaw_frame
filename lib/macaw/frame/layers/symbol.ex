@@ -9,10 +9,11 @@ defmodule Macaw.Frame.Layers.Symbol do
   | `y` | position, `y` | number, category | req |
   | `value` | size (area, pixels²) | number | |
   | `series` | series | category, text, number | |
+  | `rotate` | angle (degrees clockwise from up, read raw) | number | |
 
   Parts: `fill`, `stroke`, `marker`. Paint: `fill`. One path per row through
   `Macaw.Draw.Shape.Symbol` in the style's marker `shape` (`circle` by default) and `size`
-  (`64`), or `value`, translated to the row's position. `value` is an area in square
+  (`64`), or `value`, translated to the row's position and turned about it by `rotate` when the row reads a number (a direction: an `arrow` points the way it reads). `value` is an area in square
   pixels, read through the frame's `size` scale when it declares one. A marker `shape`
   bound to a field reads it per row through the layer's color scale: a reading the scale
   maps to a role draws that role's glyph (spec/11 §8.1), any other the symbol type it
@@ -37,7 +38,8 @@ defmodule Macaw.Frame.Layers.Symbol do
       Channel.new("x", required: true, family: "x", types: [:time, :number, :category]),
       Channel.new("y", required: true, family: "y", types: [:number, :category]),
       Channel.new("value", role: :size, family: "size", types: [:number]),
-      Channel.new("series", role: :series)
+      Channel.new("series", role: :series),
+      Channel.new("rotate", role: :angle, types: [:number])
     ]
 
   @impl true
@@ -78,13 +80,13 @@ defmodule Macaw.Frame.Layers.Symbol do
 
     children =
       read
-      |> Read.zip(["x", "y", "value", "series"], ["x", "y"])
-      |> Points.kept(ctx, layer, model, fn {_i, _x, _y, v, s} -> {v || size, s} end)
-      |> Enum.map(fn {i, x, y, value, s} ->
+      |> Read.zip(["x", "y", "value", "series", "rotate"], ["x", "y"])
+      |> Points.kept(ctx, layer, model, fn {_i, _x, _y, v, s, _r} -> {v || size, s} end)
+      |> Enum.map(fn {i, x, y, value, s, turn} ->
         shape = Map.fetch!(shapes, Map.get(glyphs, i, glyph(glyph)))
         sized = Shape.size(shape, value || size)
         path = Shape.generate_path(sized, nil)
-        element = Element.path(path) |> Element.set_transform(Transform.translate(x, y))
+        element = Element.path(path) |> Element.set_transform(placed(x, y, turn))
         Points.stated(%{element: element, row: i, series: s, anchor: {x, y}}, states)
       end)
 
@@ -92,6 +94,13 @@ defmodule Macaw.Frame.Layers.Symbol do
   end
 
   def draw(_layer, _table, _model), do: {:error, [{[], {:type, :layer}}]}
+
+  # At the row's position, turned about it by a numeric rotation (degrees clockwise from
+  # up, as SVG's rotate turns in a y-down plot); no turn for a missing reading.
+  defp placed(x, y, turn) when is_number(turn) and turn != 0,
+    do: x |> Transform.translate(y) |> Transform.rotate(turn)
+
+  defp placed(x, y, _turn), do: Transform.translate(x, y)
 
   defp shape(glyph) do
     case Shape.type(Shape.new(), glyph) do

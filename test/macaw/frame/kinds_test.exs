@@ -45,7 +45,7 @@ defmodule Macaw.Frame.KindsTest do
 
   # layers-symbol-rule
   @tag verifies: ["spec/04-layer-kinds.md#layers-symbol-rule"]
-  test "a symbol draws its marker shape at each row's position, sized by value as an area else by the style's size, keeps its glyph upright when bent, and names a scatter plot or with value a bubble chart",
+  test "a symbol draws its marker shape at each row's position, sized by value as an area else by the style's size, turned by a numeric rotate reading and not by a missing one, keeps its glyph upright when bent, and names a scatter plot or with value a bubble chart",
     do: layers_symbol_rule()
 
   defp layers_symbol_rule do
@@ -76,6 +76,34 @@ defmodule Macaw.Frame.KindsTest do
                Symbol.generate_path(Symbol.size(diamond, 100), nil),
                :svg
              )
+
+    # A numeric rotate reading turns the glyph about its position; a missing one doesn't.
+    turning = [%{"t" => 2, "v" => 5, "d" => 90}, %{"t" => 2, "v" => 5, "d" => nil}]
+
+    {turned, _, _, _} =
+      draw(put_in(node, [:channels, "rotate"], "d"), turning, @frame, size: {100, 100})
+
+    assert Enum.map(of_type(turned, :path), & &1.transform.operations) == [
+             [{:translate, 20.0, 50.0}, {:rotate, 90}],
+             [{:translate, 20.0, 50.0}]
+           ]
+
+    # The arrow symbol, turned by its row's reading: a wind direction drawn as a glyph.
+    {arrowed, _, _, _} =
+      draw(
+        node |> put_in([:style, :marker, :shape], :arrow) |> put_in([:channels, "rotate"], "d"),
+        [hd(turning)],
+        @frame,
+        size: {100, 100}
+      )
+
+    [arrow] = of_type(arrowed, :path)
+    {:ok, shape} = Symbol.type(Symbol.new(), :arrow)
+
+    assert d(arrow) ==
+             Macaw.Draw.Render.path_data(Symbol.generate_path(Symbol.size(shape, 36), nil), :svg)
+
+    assert arrow.transform.operations == [{:translate, 20.0, 50.0}, {:rotate, 90}]
 
     {bent, _, _, _} = draw(node, rows, @polar, size: {100, 100})
     [glyph] = of_type(bent, :path)
@@ -390,7 +418,7 @@ defmodule Macaw.Frame.KindsTest do
 
   # layers-text-rule
   @tag verifies: ["spec/04-layer-kinds.md#layers-text-rule"]
-  test "a text draws its label or value at each row's position in its own style on SVG only; a constant position is reported as feeding the domain; it is auxiliary",
+  test "a text draws its label or value at each row's position in its own style on SVG only, turned about it by a numeric rotate reading; a constant position is reported as feeding the domain; it is auxiliary",
     do: layers_text_rule()
 
   defp layers_text_rule do
@@ -413,6 +441,14 @@ defmodule Macaw.Frame.KindsTest do
       )
 
     assert hd(of_type(labeled, :text)).content == "<hello>"
+
+    # A numeric rotate reading turns the text about its own position.
+    {turned, _, _, _} =
+      draw(put_in(node, [:channels, "rotate"], "d"), [Map.put(hd(rows), "d", 45)], @frame,
+        size: {100, 100}
+      )
+
+    assert hd(of_type(turned, :text)).transform.operations == [{:rotate, 45, 20.0, 50.0}]
     assert kind("text").targets() == [:svg]
 
     assert Text.warnings(%{channels: %{"x" => 3, "y" => "v"}}, [:layers, 0]) == [

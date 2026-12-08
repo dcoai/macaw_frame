@@ -494,11 +494,12 @@ a percentile band draws the outer band, the inner band and the median in that or
 | `y` | position, `y` | number, category | req |
 | `value` | size (area, pixels²) | number | |
 | `series` | series | category, text, number | |
+| `rotate` | angle (degrees clockwise from up, read raw, no scale) | number | |
 
-Parts: `fill`, `stroke`, `marker`. Paint: `fill`. Draws one path per row through `Macaw.Draw.Shape.Symbol` in the style's marker `shape` (`circle` by default) and `size` (`64`), or `value`, translated to the row's position. `value` is an area in square pixels, read through the frame's `size` scale when it declares one ([03-coordinates.md](03-coordinates.md#coords-channel-scale)). In polar it keeps its glyph at the bent point. The marker shapes are the status glyphs too, so a status reads in grayscale (visualize spec/14 §21.7). Budget: `w`. Summary word: "scatter plot", "bubble chart" with `value`.
+Parts: `fill`, `stroke`, `marker`. Paint: `fill`. Draws one path per row through `Macaw.Draw.Shape.Symbol` in the style's marker `shape` (`circle` by default) and `size` (`64`), or `value`, translated to the row's position and turned about it by the row's `rotate` when it reads a number (a missing reading turns nothing), so a direction draws as a turned glyph: the `arrow` symbol points the way its row reads ([07-draw-shapes.md](https://github.com/dcoai/macaw_draw/blob/main/spec/07-draw-shapes.md) §9). `value` is an area in square pixels, read through the frame's `size` scale when it declares one ([03-coordinates.md](03-coordinates.md#coords-channel-scale)). In polar it keeps its glyph at the bent point. The marker shapes are the status glyphs too, so a status reads in grayscale (visualize spec/14 §21.7). Budget: `w`. Summary word: "scatter plot", "bubble chart" with `value`.
 
 ```test:layers-symbol-rule
-a symbol draws its marker shape at each row's position, sized by value as an area else by the style's size, keeps its glyph upright when bent, and names a scatter plot or with value a bubble chart
+a symbol draws its marker shape at each row's position, sized by value as an area else by the style's size, turned by a numeric rotate reading and not by a missing one, keeps its glyph upright when bent, and names a scatter plot or with value a bubble chart
 ```
 
 ### 4.8 circle {#layers-circle}
@@ -595,11 +596,12 @@ a path draws each row's geometry in pixels as given, nothing for a nil path, is 
 | `y` | position, `y` | number, category | req |
 | `value` | text | any | |
 | `series` | series | category, text, number | |
+| `rotate` | angle (degrees clockwise from up, read raw, no scale) | number | |
 
-Targets: `[:svg]`. Parts: `fill`, `stroke` (halo), `font`, `text`. One text per row at its position: its content the layer's `label` text read from the row, else `value` as a string, anchored by the label's `anchor`, in the layer's own style (a text layer is its label). A constant position on a text layer feeds its scale's domain and is reported as `{:feeds_domain, scale, n}`: a text that should stand at an edge reads `{:scale, :min}` or `{:scale, :max}`, and one with no datum is a frame label ([03-coordinates.md](03-coordinates.md#coords-labels)). Budget: `w`. Auxiliary.
+Targets: `[:svg]`. Parts: `fill`, `stroke` (halo), `font`, `text`. One text per row at its position: its content the layer's `label` text read from the row, else `value` as a string, anchored by the label's `anchor` and turned about its position by the row's `rotate` when it reads a number, in the layer's own style (a text layer is its label). A constant position on a text layer feeds its scale's domain and is reported as `{:feeds_domain, scale, n}`: a text that should stand at an edge reads `{:scale, :min}` or `{:scale, :max}`, and one with no datum is a frame label ([03-coordinates.md](03-coordinates.md#coords-labels)). Budget: `w`. Auxiliary.
 
 ```test:layers-text-rule
-a text draws its label or value at each row's position in its own style on SVG only; a constant position is reported as feeding the domain; it is auxiliary
+a text draws its label or value at each row's position in its own style on SVG only, turned about it by a numeric rotate reading; a constant position is reported as feeding the domain; it is auxiliary
 ```
 
 ### 4.15 choose {#layers-choose}

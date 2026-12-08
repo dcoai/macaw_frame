@@ -9,10 +9,11 @@ defmodule Macaw.Frame.Layers.Text do
   | `y` | position, `y` | number, category | req |
   | `value` | text | any | |
   | `series` | series | category, text, number | |
+  | `rotate` | angle (degrees clockwise from up, read raw) | number | |
 
   Targets: `[:svg]`. Parts: `fill`, `stroke` (halo), `font`, `text`. One text per row at its
   position: its content the layer's `label` text read from the row, else `value` as a
-  string, anchored by the label's `anchor`, in the layer's own style (a text layer is its
+  string, anchored by the label's `anchor` and turned about its position by `rotate` when the row reads a number, in the layer's own style (a text layer is its
   label). A constant position feeds its scale's domain and is reported as `{:feeds_domain,
   scale, n}`: a text that should stand at an edge reads `{:scale, :min}` or
   `{:scale, :max}` (`warnings/2`). Budget: `w`. Auxiliary.
@@ -31,7 +32,8 @@ defmodule Macaw.Frame.Layers.Text do
       Channel.new("x", required: true, family: "x", types: [:time, :number, :category]),
       Channel.new("y", required: true, family: "y", types: [:number, :category]),
       Channel.new("value", role: :text),
-      Channel.new("series", role: :series)
+      Channel.new("series", role: :series),
+      Channel.new("rotate", role: :angle, types: [:number])
     ]
 
   @impl true
@@ -75,19 +77,20 @@ defmodule Macaw.Frame.Layers.Text do
   def draw(%{} = layer, %Macaw.Data.Table{} = table, model) do
     ctx = Draw.context(layer, table, model)
     read = Read.pixels(layer, table, model)
-    points = Read.zip(read, ["x", "y", "value", "series"], ["x", "y"])
+    points = Read.zip(read, ["x", "y", "value", "series", "rotate"], ["x", "y"])
     label = Map.get(layer, "label") || %{}
     own = Map.merge(label, %{"style" => layer["style"] || %{}, "node" => %{}})
     rows = rows(label, table, Enum.map(points, &elem(&1, 0)))
     ctx = %{ctx | label: Map.put_new(own, "anchor", :middle)}
 
     children =
-      for {i, x, y, value, s} <- points,
+      for {i, x, y, value, s, turn} <- points,
           content = content(label, Map.get(rows, i, %{}), value),
           element = Label.element(ctx, %{element: nil}, {x, y}, content),
           element != nil do
         %{
-          element: %{element | style: Map.put(element.style, :class, "mw-layer-text")},
+          element:
+            %{element | style: Map.put(element.style, :class, "mw-layer-text")} |> turned(turn),
           row: i,
           series: s,
           anchor: nil
@@ -98,6 +101,15 @@ defmodule Macaw.Frame.Layers.Text do
   end
 
   def draw(_layer, _table, _model), do: {:error, [{[], {:type, :layer}}]}
+
+  # A row's rotation turns its text about the text's own position, after any rotation
+  # the label asks (degrees clockwise from up).
+  defp turned(%{attrs: %{x: x, y: y}} = element, turn) when is_number(turn) and turn != 0 do
+    base = element.transform || Macaw.Draw.IR.Transform.new()
+    %{element | transform: Macaw.Draw.IR.Transform.rotate(base, turn, x, y)}
+  end
+
+  defp turned(element, _turn), do: element
 
   defp content(%{"text" => text}, row, _value) when text != nil, do: Label.text(text, row)
   defp content(_label, _row, nil), do: ""
