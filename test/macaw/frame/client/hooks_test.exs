@@ -49,6 +49,10 @@ defmodule Macaw.Frame.Client.HooksTest do
     assert Enum.sort(Map.keys(info.hooks)) == Enum.sort(table)
     siblings = Enum.map(Hooks.files(), &Path.basename/1)
 
+    # The files are the hooks' and the shared sibling modules they import, each once.
+    assert Enum.sort(Hooks.files()) == Enum.sort(Map.values(Hooks.hooks()) ++ Hooks.shared())
+    assert Enum.all?(Hooks.shared(), &(Path.basename(&1) in siblings))
+
     for path <- Hooks.files() do
       assert File.regular?(path), path
       source = File.read!(path)
@@ -442,6 +446,51 @@ defmodule Macaw.Frame.Client.HooksTest do
     assert source =~ "mw-legend-item-hidden"
     assert source =~ ~r/updated\(\)/
     assert File.read!(Path.join(@dir, "frame.css")) =~ ".mw-legend-item-hidden"
+  end
+
+  # rendering-hooks-legend-mount
+  @tag verifies: ["spec/10-rendering.md#rendering-hooks-legend-mount"]
+  test "the live render of a two-series line chart with a legend has exactly one FrameLegend element, enclosing every legend entry and every series' marks; the neutral and print renders have none; the same chart drawn on a canvas has none; a chart without a legend has none",
+    do: rendering_hooks_legend_mount()
+
+  defp rendering_hooks_legend_mount do
+    # The catalog's line chart draws on a canvas when live (its budget), so its SVG twin is
+    # the backend setting's.
+    line = Host.fixture("charts.line")
+    fixture = %{line | settings: Map.put(line.settings, "backend", "svg")}
+    value = Host.value(fixture)
+    html = Host.render(value, fixture)
+
+    # One wrapper, and inside it every entry and every series' marks.
+    assert [_one] = Regex.scan(~r/phx-hook="FrameLegend"/, html)
+    [_before, inside] = String.split(html, ~s(phx-hook="FrameLegend"), parts: 2)
+    entries = Regex.scan(~r/class="mw-legend-item"[^>]*data-series="([^"]+)"/, html)
+    assert length(Enum.uniq(entries)) >= 2
+
+    for [_, series] <- entries do
+      assert inside =~ ~s(class="mw-legend-item" data-series="#{series}")
+
+      assert Regex.match?(
+               ~r/class="mw-layer[^"]*".*data-series="#{Regex.escape(series)}"/s,
+               inside
+             )
+    end
+
+    # Modes without hooks carry none.
+    for mode <- [:neutral, :print],
+        do: refute(Host.render(value, fixture, mode: mode) =~ "FrameLegend")
+
+    # A canvas drawing's marks are pixels: no toggle.
+    canvas = %{line | settings: Map.put(line.settings, "backend", "canvas")}
+    canvas_html = Host.render(Host.value(canvas), canvas)
+    assert canvas_html =~ ~s(class="mw-legend-item")
+    refute canvas_html =~ "FrameLegend"
+
+    # A chart without a legend entry has none.
+    bar = Host.fixture("charts.bar")
+    html = Host.render(Host.value(bar), bar)
+    refute html =~ ~s(class="mw-legend-item")
+    refute html =~ "FrameLegend"
   end
 
   # perf-hover-client

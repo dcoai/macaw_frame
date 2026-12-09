@@ -83,6 +83,8 @@ defmodule Macaw.Frame.Render do
   alias Macaw.Frame.{Drawn, Keyboard, Summary, Value}
 
   @svg_ns "http://www.w3.org/2000/svg"
+  # A series legend's entry as the furniture writes it (attributes sorted by name).
+  @legend_entry ~r/class="mw-legend-item"[^>]*data-series="/
 
   # The hook that replays each canvas target (spec/10 §7.9).
   @canvas_hooks %{canvas: "FrameCanvas", binary: "FrameBinary", incremental: "FrameIncremental"}
@@ -439,14 +441,16 @@ defmodule Macaw.Frame.Render do
   # The hooks around the image, outermost first: the crosshair over a cartesian plot with
   # a layer it reads, its arrays only while armed (§7, §7.4); the brush and the zoom where
   # the document's interaction offers them (§7.5, §7.6); motion where the drawing names
-  # identities (§7.8). Each is an element of its own, since an element mounts one hook.
+  # identities (§7.8); the legend toggle where an all-SVG drawing has legend entries (§7.7).
+  # Each is an element of its own, since an element mounts one hook.
   defp wrappers(value, context, module, true) do
     list =
       [
         crosshair(value, context.mode),
         brush(value),
         zoom(value),
-        motion(value)
+        motion(value),
+        legend(value)
       ]
       |> Enum.reject(&is_nil/1)
       |> Enum.filter(fn {name, _attrs} -> hook(module, name) != [] end)
@@ -520,6 +524,15 @@ defmodule Macaw.Frame.Render do
   end
 
   defp motion(_value), do: nil
+
+  # The legend toggle (§7.7): only over a drawing wholly in SVG, where a series' marks are
+  # elements the hook can hide; a canvas layer's are pixels.
+  defp legend(%Value{drawing: %{svg: svg} = drawing}) when is_binary(svg) do
+    if Map.get(drawing, :canvases, []) == [] and Regex.match?(@legend_entry, svg),
+      do: {"FrameLegend", []}
+  end
+
+  defp legend(_value), do: nil
 
   defp acting(models, nil), do: models |> Enum.sort() |> Enum.map(&elem(&1, 1)) |> List.first()
   defp acting(models, frame), do: Map.get(models, to_string(frame))

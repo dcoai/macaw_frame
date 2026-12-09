@@ -232,7 +232,7 @@ The hooks import their shared siblings: `decoder.js` (`decodeBase64`, `drawSvgAr
 | `FrameCrosshair` | the plot's container | `"<group>"` (publishes and receives) | none; `arm` and `disarm` requests (§7.4) | `CrosshairHook` |
 | `FrameBrush` | the drawing | `"<group>.brush"` (publishes and receives) | `"brush"` when a band is finished, `"reset"` on a double-click (§7.5) | `BrushHook` |
 | `FrameZoom` | the drawing | `"<group>.view"` on a geographic frame (publishes and receives) | `"zoom"` when the view needs more detail, `"reset"` on a double-click, or `"view"` when a geographic pan or zoom ends (§7.6) | `ZoomHook` |
-| `FrameLegend` | the legend and its layers | none | a legend toggle, when declared (§7.7) | `LegendHook` |
+| `FrameLegend` | a wrapper around the legend and its layers | none | none: the toggle is the client's (§7.7) | `LegendHook` |
 | `FrameKeyboard` | the frame's tab stop | `"<group>.item"` (publishes the point's identity) | `key`, `arm` and `disarm` requests; `"pick"` or a point's declared event; announces `point` (11 §5.6, §6); a diagram's moves along its edges from `data-mw-graph` (11 §5.7) | `KeyboardHook` |
 | `FrameResize` | the frame's container | none | none: it reports a size (§7.11) | `ResizeHook` |
 | `FrameMotion` | an SVG drawing that names identities | none | none | `MotionHook` |
@@ -339,10 +339,16 @@ a wheel zooms about the pointer within the clamp and a drag pans, with no event;
 
 ### 7.7 The legend toggle {#rendering-hooks-legend}
 
-`FrameLegend` hides and shows a series from its legend entry with no round trip (visualize spec/10 §14, D-77, #508): a click inside `.mw-legend-item[data-mw-series]` toggles `display="none"` on every `.mw-layer [data-mw-series="<value>"]` under the hook, and the entry's class `mw-legend-item-hidden` (its look in the static stylesheet); `updated()` re-applies the hidden set after a patch. When the Frame declares a legend event (01), each toggle emits it with `value` `%{"series" => s, "hidden" => bool}`.
+`FrameLegend` hides and shows a series from its legend entry with no round trip (visualize spec/10 §14, D-77, #508): a click inside `.mw-legend-item[data-series]` toggles `display="none"` on every `.mw-layer [data-series="<value>"]` under the hook, and the entry's class `mw-legend-item-hidden` (its look in the static stylesheet); `updated()` re-applies the hidden set after a patch. The attribute is `data-series`, the one every element of a series carries (04 §1.7.2) and every legend entry (03 §3.3). **The toggle is the client's:** the Frame declares no legend event (01 §5.3), so a hidden series is never state and the server hears nothing; a page that wants the hidden set as state binds a series filter to a state source (05 §6), which is a different control. The hook reads `data-mw-legend-event` only where a later declaration writes it, and nothing writes it today.
 
 ```test:rendering-hooks-legend-rule
 a toggle hides every element of the series, path, points and labels, and no other series; a second toggle shows them; a patch keeps them hidden
+```
+
+**The Frame mounts it** on a hook wrapper of its own around the drawing, beside the crosshair, brush, zoom and motion wrappers (§7), so the one element encloses both the legend's entries and the layers' marks. It is written wherever the mode carries hooks (`:live` and socketless, as the other wrappers are), where the module declares the hook, when the drawing holds a legend entry (`.mw-legend-item[data-series]`), and only when the drawing is wholly SVG: on a canvas a series' marks are pixels, which the toggle can't hide, so a drawing with a canvas layer gets no toggle rather than one that does nothing. A host that wants the toggle on a large chart sets `backend: "svg"` (01 §2.1) (macaw_frame#152).
+
+```test:rendering-hooks-legend-mount
+the live render of a two-series line chart with a legend has exactly one FrameLegend element, enclosing every legend entry and every series' marks; the neutral and print renders have none; the same chart drawn on a canvas has none; a chart without a legend has none
 ```
 
 ### 7.8 Motion on SVG {#rendering-hooks-motion}
