@@ -11,12 +11,16 @@
 //   data-mw-zoom   "min,max" on the hook element, default "0.1,10"
 //   data-mw-x (+ data-mw-x-kind)  the drawn x mapping (sync.js); without it nothing is emitted
 //   the zoom group: the drawing <svg>'s element of class mw-frame-zoom, else its first <g>
-//   data-mw-projection  marks a geographic frame: zoomed and panned on the client only (its
-//                  "<group>.view" box and "view" event need the projection's inverse, not
-//                  ported here)
+//   data-mw-projection  marks a geographic frame (spec/03 §8.4): zoomed and panned on the
+//                  client while the gesture runs; at its end the declared "view" request
+//                  {frame, k, x, y} (data-mw-frame, the transform) asks the server for the
+//                  moved view's box, which the client can't invert, and the answer's box is
+//                  emitted as "view". The server's next render shows the bound view and
+//                  resets this transform.
 // Classes toggled on the hook element: mw-frame-zoomable, mw-frame-zooming (while dragged).
 
-import { readMapping, toDomain, eventValue, emitDeclared } from './sync.js';
+import { onAnswer } from '/macaw_component/client.js';
+import { readMapping, toDomain, eventValue, emitDeclared, requestDeclared, declaresRequest } from './sync.js';
 
 const FrameZoom = {
   mounted() {
@@ -29,6 +33,10 @@ const FrameZoom = {
     this.own = null;
     this.read();
     this.el.classList.add('mw-frame-zoomable');
+
+    // A geographic view's box comes back as the "view" request's answer.
+    this.stopAnswers = this.geographic && declaresRequest(this.el, 'view') ?
+      onAnswer(this, 'view', (answer) => this.answered(answer)) : null;
 
     // Each handler bound once and kept, so destroyed() removes the same references.
     this.onWheel = this.handleWheel.bind(this);
@@ -64,6 +72,7 @@ const FrameZoom = {
       this.own = group ? (group.getAttribute('transform') || '') : null;
     }
     this.geographic = !!(this.el.closest('[data-mw-projection]') || this.el.querySelector('[data-mw-projection]'));
+    if (this.projection === undefined) this.projection = this.el.getAttribute('data-mw-projection');
   },
 
   // A client point in the svg's user units.
@@ -153,7 +162,12 @@ const FrameZoom = {
 
   // A gesture ended: "zoom" with the visible window when the view needs more detail.
   ended() {
-    if (this.geographic) return;
+    if (this.geographic) {
+      const frame = this.el.getAttribute('data-mw-frame');
+      const t = this.transform;
+      if (frame) requestDeclared(this, 'view', { frame, k: t.k, x: t.x, y: t.y });
+      return;
+    }
     const m = readMapping(this.el);
     if (!m) return;
     const t = this.transform;
@@ -169,8 +183,18 @@ const FrameZoom = {
     emitDeclared(this, 'zoom', { value: { from: eventValue(m, from), to: eventValue(m, to) } });
   },
 
-  // A patch may have redrawn the group: its own transform read again and the zoom kept.
+  // The server's box for the moved view, emitted once; an answer with no box (a view of
+  // empty space, an unknown frame) emits nothing.
+  answered(answer) {
+    if (answer && answer.box) emitDeclared(this, 'view', { value: { box: answer.box } });
+  },
+
+  // A patch may have redrawn the group: its own transform read again and the zoom kept. A
+  // geographic frame's patch is the server's moved view, so its transform starts over.
   updated() {
+    const projection = this.el.getAttribute('data-mw-projection');
+    if (this.geographic && projection !== this.projection) this.transform = { k: 1, x: 0, y: 0 };
+    this.projection = projection;
     this.read();
     this.apply();
   },
@@ -185,6 +209,7 @@ const FrameZoom = {
     document.removeEventListener('touchmove', this.onTouchMove);
     document.removeEventListener('touchend', this.onTouchEnd);
     if (this.wheelTimer !== null) clearTimeout(this.wheelTimer);
+    if (this.stopAnswers) this.stopAnswers();
     this.el.classList.remove('mw-frame-zoomable', 'mw-frame-zooming');
   }
 };

@@ -47,7 +47,7 @@ defmodule Macaw.Frame.Value.Draw do
     {stepped, pipeline} = stepped(value, tables)
     value = if pipeline, do: %{value | cache: pipeline}, else: value
 
-    case Compile.realize(compiled, Map.merge(tables, stepped), context.size, served) do
+    case Compile.realize(compiled, Map.merge(tables, stepped), context.size, served, view(value)) do
       {:ok, models} ->
         targets = targets(value)
         chosen = Map.new(targets, fn {index, target, _budget} -> {index, target} end)
@@ -733,6 +733,15 @@ defmodule Macaw.Frame.Value.Draw do
 
   defp stepped(_value, _tables), do: {%{}, nil}
 
+  # The bound view a geographic frame shows (spec/03 §8.4), `nil` for the fit or a setting
+  # that is no box (its fault is `bound/3`'s).
+  defp view(%Value{settings: settings}) do
+    case Macaw.Frame.Coordinates.Geographic.view_box(Map.get(settings || %{}, "view")) do
+      {:ok, box} -> box
+      :error -> nil
+    end
+  end
+
   # Whether a layer's channels read a column its slot's table lacks: one its steps make.
   defp made?(layer, table) do
     names = Table.names(table)
@@ -806,7 +815,13 @@ defmodule Macaw.Frame.Value.Draw do
     if late == %{} do
       {models, layers, []}
     else
-      case Compile.realize(compiled, Map.merge(tables, late), value.context.size, served) do
+      case Compile.realize(
+             compiled,
+             Map.merge(tables, late),
+             value.context.size,
+             served,
+             view(value)
+           ) do
         {:ok, models} ->
           {drawn, faults} =
             Enum.map_reduce(layers, [], fn entry, faults ->

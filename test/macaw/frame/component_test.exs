@@ -105,12 +105,12 @@ defmodule Macaw.Frame.ComponentTest do
 
   # components-frame-parameters-rule
   @tag verifies: ["spec/01-components.md#components-frame-parameters-rule"]
-  test "parameters/1 of the Frame answers the five parameters, each passing Parameter.check/1; settings without design are :required; a backend outside the three is {:enum, values}; binding title to a :text state validates and binding design, backend or sync is {:not_bindable, name}",
+  test "parameters/1 of the Frame answers the six parameters, each passing Parameter.check/1; settings without design are :required; a backend outside the three is {:enum, values}; binding title to a :text state validates and binding design, backend or sync is {:not_bindable, name}",
     do: components_frame_parameters_rule()
 
   defp components_frame_parameters_rule do
     assert {:ok, parameters} = Component.parameters(Macaw.Frame)
-    assert Enum.sort(Map.keys(parameters)) == ~w(backend description design sync title)
+    assert Enum.sort(Map.keys(parameters)) == ~w(backend description design sync title view)
 
     for {_name, parameter} <- parameters,
         do: assert(Macaw.Data.Parameter.check(parameter) == :ok)

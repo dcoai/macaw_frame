@@ -206,9 +206,10 @@ defmodule Macaw.Frame.Component do
   def assets, do: [Macaw.Frame.Render.stylesheet()]
 
   @doc """
-  The Frame's five parameters (spec/01 §2.1): `design`, the frame document it draws, not
+  The Frame's six parameters (spec/01 §2.1): `design`, the frame document it draws, not
   bindable; `title` and `description`, bindable text; `backend`, `"auto"`, `"svg"` or
-  `"canvas"`; and `sync`, the group of its `:local` keys.
+  `"canvas"`; `sync`, the group of its `:local` keys; and `view`, a geographic frame's
+  moved view, bindable.
   """
   @spec parameters() :: %{String.t() => Macaw.Data.Parameter.t()}
   def parameters do
@@ -239,6 +240,12 @@ defmodule Macaw.Frame.Component do
         type: :text,
         default: nil,
         doc: "the group whose :local keys the Frame shares on the client bus"
+      },
+      "view" => %{
+        type: :term,
+        default: nil,
+        bindable: true,
+        doc: "a geographic frame's moved view, a box in degrees; nil shows the fit"
       }
     }
   end

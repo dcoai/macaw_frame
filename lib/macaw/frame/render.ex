@@ -506,7 +506,48 @@ defmodule Macaw.Frame.Render do
 
   defp brush(_value), do: nil
 
-  defp zoom(%Value{compiled: %{design: design}, drawing: %{models: models}}) do
+  # A geographic frame that pans zooms and pans on the client and asks the server for the
+  # moved view's box at the end (spec/03 §8.4): its projection's parameters, its name for
+  # the request, and the clamp that keeps the tiles' zoom in range.
+  defp zoom(%Value{compiled: %{design: design} = compiled, drawing: %{models: models}} = value) do
+    interaction = Map.get(design, :interaction) || %{}
+
+    case acting(models, Map.get(interaction, :frame)) do
+      %{name: :geographic, frame: frame, projection: %{scale: scale}} = model ->
+        if Map.get(interaction, :pan) == true do
+          {lo, hi} =
+            Macaw.Frame.Hooks.View.clamp(%{scale: scale, max_zoom: max_zoom(compiled, frame)})
+
+          {"FrameZoom",
+           [{"data-mw-zoom", Enum.map_join([lo, hi], ",", &number/1)}, {"data-mw-frame", frame}] ++
+             Enum.to_list(Macaw.Frame.Coordinates.Geographic.attrs(model))}
+        end
+
+      _other ->
+        cartesian_zoom(value)
+    end
+  end
+
+  defp zoom(_value), do: nil
+
+  # The tiles layer's `max_zoom` in `frame` (04 §4.16), `19` by default; `nil` without tiles.
+  defp max_zoom(%{layers: layers}, frame) do
+    Enum.find_value(layers, fn layer ->
+      node = Map.get(layer, :node) || %{}
+
+      if Map.get(layer, :frame) == frame and to_string(Map.get(node, :kind)) == "tiles" do
+        node
+        |> Map.get(:tiles, %{})
+        |> Enum.find_value(19, fn {k, v} ->
+          if to_string(k) == "max_zoom" and is_integer(v), do: v
+        end)
+      end
+    end)
+  end
+
+  defp max_zoom(_compiled, _frame), do: nil
+
+  defp cartesian_zoom(%Value{compiled: %{design: design}, drawing: %{models: models}}) do
     with %{zoom: zoom} = interaction when zoom != nil <- Map.get(design, :interaction) || %{},
          %{} = model <- acting(models, Map.get(interaction, :frame)) do
       {"FrameZoom", [{"data-mw-zoom", "0.1,10"}] ++ Macaw.Frame.Hit.x_mapping(model)}
@@ -514,8 +555,6 @@ defmodule Macaw.Frame.Render do
       _none -> nil
     end
   end
-
-  defp zoom(_value), do: nil
 
   defp motion(%Value{drawing: %{svg: svg}}) when is_binary(svg) do
     if String.contains?(svg, "data-mw-exit"), do: {"FrameMotion", []}

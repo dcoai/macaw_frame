@@ -274,10 +274,14 @@ defmodule Macaw.Frame.Value do
   defp carry(value, _from), do: value
 
   @doc """
-  A request of the Frame's keyboard hook (spec/11 §5.6, macaw_component spec/02 §7.3):
-  `{answer, value}`, `Macaw.Frame.Keyboard.handle/2`'s.
+  A request of the Frame's hooks (macaw_component spec/02 §7.3): `{answer, value}`, a
+  geographic view's `Macaw.Frame.Hooks.View.handle/2`'s (spec/03 §8.4), every other the
+  keyboard's `Macaw.Frame.Keyboard.handle/2`'s (spec/11 §5.6).
   """
   @spec request(t(), term()) :: {map(), t()}
+  def request(%__MODULE__{} = value, {"view", payload}),
+    do: Macaw.Frame.Hooks.View.handle(value, payload)
+
   def request(%__MODULE__{} = value, request), do: Macaw.Frame.Keyboard.handle(value, request)
 
   @doc false
@@ -563,6 +567,25 @@ defmodule Macaw.Frame.Value do
     if is_binary(new) or is_nil(new),
       do: %{value | settings: Map.put(value.settings, name, new)},
       else: fault(value, ["settings", name], {:type, :text})
+  end
+
+  # A geographic frame's moved view (spec/03 §8.4): the box redraws every geographic
+  # frame in it, the tiles covered again; `nil` is the fit.
+  def bound(%__MODULE__{} = value, "view", new) do
+    case Macaw.Frame.Coordinates.Geographic.view_box(new) do
+      {:ok, box} ->
+        if box == Map.get(value.settings, "view"),
+          do: value,
+          else:
+            Draw.draw(%{
+              value
+              | settings: Map.put(value.settings, "view", box),
+                faults: cleared(value.faults, ["settings", "view"])
+            })
+
+      :error ->
+        fault(value, ["settings", "view"], {:type, :box})
+    end
   end
 
   def bound(%__MODULE__{} = value, "selection", selection) do

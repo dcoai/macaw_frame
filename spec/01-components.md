@@ -43,13 +43,15 @@ each of the three modules is a component: component?/1 holds, info/1 answers its
 | `description` | `:text` | `nil` | yes | the drawing's accessible description, over the summary's first sentence (11) |
 | `backend` | `:category`, values `"auto"`, `"svg"`, `"canvas"` | `"auto"` | no | the live render target: `"auto"` lets each layer's budget pick (10); `"svg"` never draws a canvas; `"canvas"` draws every data layer that can be drawn on one on a canvas in live mode. Every other mode draws SVG whatever it says (§4.2) |
 | `sync` | `:text` | `nil` | no | the group whose `:local` keys the Frame shares on the client bus (§5.2); `nil` shares none. A frame document names no group (02): which Frames share a hover is the page's to say |
+| `view` | `:term` | `nil` | yes | a geographic frame's moved view (03 §8.4): the box `%{west, south, east, north}` in degrees (or the `"view"` event's value, `%{box: box}`, as it is), string or atom keys; every geographic frame shows it in place of its fit, and its tiles are covered again for it. `nil` is the fit. A value of another shape is `{:type, :box}` at `["settings", "view"]` (macaw_frame#163) |
 
 - **`design` is not bindable** because declarations read it: the slots, events and writes a Frame declares follow from its document (§2.2), and a binding may never change a page's shape after validation (macaw_component spec/01 §1.1).
 - **`backend` and `sync` are not bindable** for the same reason: the hooks' attributes and the `local` keys follow from them.
 - **`title` and `description` are bindable**: a page may name a chart from a state source (a selected host's name), and neither changes a declaration.
+- **`view` is bindable**: it is how a map keeps where its viewer moved it. A placement maps the Frame's `"view"` event to a state source and binds `view` to it, so the next render shows the moved view, and a delivery never snaps it back to the fit; mapping `"reset"` to clearing that state returns the map to its fit. It changes no declaration.
 
 ```test:components-frame-parameters-rule
-parameters/1 of the Frame answers the five parameters, each passing Parameter.check/1; settings without design are :required; a backend outside the three is {:enum, values}; binding title to a :text state validates and binding design, backend or sync is {:not_bindable, name}
+parameters/1 of the Frame answers the six parameters, each passing Parameter.check/1; settings without design are :required; a backend outside the three is {:enum, values}; binding title to a :text state validates and binding design, backend or sync is {:not_bindable, name}
 ```
 
 ### 2.2 Configured declarations {#components-frame-declarations}

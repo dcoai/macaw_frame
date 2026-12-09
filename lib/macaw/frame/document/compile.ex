@@ -630,9 +630,10 @@ defmodule Macaw.Frame.Document.Compile do
   # Every frame's model realized over the slots' tables (`%{slot => Macaw.Data.Table}`,
   # none for a realization without data) at `size`: what the theme sheet draws its
   # fixed samples from; a Frame's realization is #11's.
-  @spec realize(Compiled.t(), map(), {number(), number()}) ::
+  # `view` is the Frame's bound view (spec/03 §8.4), a box every geographic frame shows.
+  @spec realize(Compiled.t(), map(), {number(), number()}, map(), map() | nil) ::
           {:ok, %{String.t() => Coordinates.Model.t()}} | {:error, [Fault.t(), ...]}
-  def realize(%Compiled{} = compiled, tables, size, served \\ %{}) do
+  def realize(%Compiled{} = compiled, tables, size, served \\ %{}, view \\ nil) do
     registry =
       Map.new(compiled.model, fn {_name, %{name: kind, module: module}} -> {kind, module} end)
 
@@ -647,7 +648,8 @@ defmodule Macaw.Frame.Document.Compile do
       styles: Map.get(compiled.design, :styles) || %{},
       # The models a facet resolves its inner model in: the Frame module's, as validated,
       # never a registry built again per realization.
-      registry: compiled.options.models
+      registry: compiled.options.models,
+      view: view
     ]
 
     opts = Enum.reject(opts, fn {_key, value} -> is_nil(value) end)
@@ -807,7 +809,8 @@ defmodule Macaw.Frame.Document.Compile do
         {Map.get(interaction, :pick) == true, "pick"},
         {brush?, "brush"},
         {zoom?, "zoom"},
-        {brush? or zoom?, "reset"},
+        # A geographic pan's double-click returns the map to its fit (spec/03 §8.4).
+        {brush? or zoom? or Map.get(interaction, :pan) == true, "reset"},
         {Map.get(interaction, :pan) == true, "view"}
       ],
       fn {on?, event} -> if on?, do: [event], else: [] end

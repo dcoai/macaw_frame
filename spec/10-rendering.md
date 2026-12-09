@@ -341,6 +341,12 @@ brushing one of three charts in one group shows the band on all three through "<
 a wheel zooms about the pointer within the clamp and a drag pans, with no event; a gesture that leaves less than half the drawn domain visible emits one zoom event on release with the visible window or box
 ```
 
+**On a geographic frame with `pan: true`** the Frame writes `FrameZoom` on its own wrapper with the frame's `data-mw-projection`, its name as `data-mw-frame` and the clamp of 03 §8.4 as `data-mw-zoom` (`Macaw.Frame.Hooks.View.clamp/1`). The gesture moves the plot on the client as above; at its end the hook sends the declared `"view"` request `{frame, k, x, y}`, and emits `"view"` with the box the Frame answers (`Macaw.Frame.Hooks.View.handle/2`), since the client holds no inverse of the projection. A render whose `data-mw-projection` differs, the server's moved view, starts the transform over (macaw_frame#163).
+
+```test:rendering-hooks-zoom-geographic
+a geographic frame with pan writes one FrameZoom wrapper carrying its projection, its name and the tiles' clamp, and its declarations list the view request and the view and reset events; the hook requests view at a gesture's end and emits the answer's box, and resets its transform when the projection changes
+```
+
 ### 7.7 The legend toggle {#rendering-hooks-legend}
 
 `FrameLegend` hides and shows a series from its legend entry with no round trip (visualize spec/10 §14, D-77, #508): a click inside `.mw-legend-item[data-series]` toggles `display="none"` on every `.mw-layer [data-series="<value>"]` under the hook, and the entry's class `mw-legend-item-hidden` (its look in the static stylesheet); `updated()` re-applies the hidden set after a patch. The attribute is `data-series`, the one every element of a series carries (04 §1.7.2) and every legend entry (03 §3.3). **The toggle is the client's:** the Frame declares no legend event (01 §5.3), so a hidden series is never state and the server hears nothing; a page that wants the hidden set as state binds a series filter to a state source (05 §6), which is a different control. The hook reads `data-mw-legend-event` only where a later declaration writes it, and nothing writes it today.

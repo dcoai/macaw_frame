@@ -319,6 +319,43 @@ defmodule Macaw.Frame.Coordinates.Geographic do
 
   def invert(_model, _pixel), do: :none
 
+  @doc """
+  The Frame's `view` setting read as a box (spec/01 §2.1, §8.4): `{:ok, %{west, south,
+  east, north}}` from a box or the `"view"` event's value `%{box: box}`, string or atom
+  keys, numbers in degrees; `{:ok, nil}` for `nil`; `:error` for any other term.
+
+      iex> Macaw.Frame.Coordinates.Geographic.view_box(%{"box" => %{"west" => -10, "south" => 40, "east" => 5, "north" => 52}})
+      {:ok, %{west: -10, south: 40, east: 5, north: 52}}
+      iex> Macaw.Frame.Coordinates.Geographic.view_box(nil)
+      {:ok, nil}
+      iex> Macaw.Frame.Coordinates.Geographic.view_box(%{"west" => "far"})
+      :error
+  """
+  @spec view_box(term()) :: {:ok, map() | nil} | :error
+  def view_box(nil), do: {:ok, nil}
+
+  def view_box(%{} = view) when not is_struct(view) do
+    case Enum.find(view, fn {key, _v} -> to_string(key) == "box" end) do
+      {_key, %{} = box} -> edges(box)
+      nil -> edges(view)
+      _other -> :error
+    end
+  end
+
+  def view_box(_view), do: :error
+
+  defp edges(box) do
+    found =
+      for edge <- [:west, :south, :east, :north],
+          {key, value} <- box,
+          to_string(key) == Atom.to_string(edge),
+          is_number(value),
+          into: %{},
+          do: {edge, value}
+
+    if map_size(found) == 4, do: {:ok, found}, else: :error
+  end
+
   # A pixel off the sphere inverts to a point that does not project back to it.
   defp inside?(p, lon, lat, px, py) do
     case Projection.project(p, lon, lat) do

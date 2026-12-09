@@ -134,7 +134,9 @@ defmodule Macaw.Frame.Declarations do
       actions: [],
       announces: announces,
       observes: observes,
-      requests: if(reach?, do: Macaw.Frame.Keyboard.requests(), else: []),
+      requests:
+        if(reach?, do: Macaw.Frame.Keyboard.requests(), else: []) ++
+          if(Map.get(interaction, :pan) == true, do: Macaw.Frame.Hooks.View.requests(), else: []),
       shortcuts: [],
       reading: reading(compiled, data),
       words: nil,
