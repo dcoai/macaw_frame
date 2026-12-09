@@ -200,12 +200,12 @@ defmodule Macaw.Frame.Document.Validator.Frames do
         end
       end
 
-    pan =
-      if Map.get(node, :pan) == true and kind != "geographic",
-        do: [{path ++ [:pan], {:pan, :model, kind}}],
-        else: []
+    geographic_only =
+      for gesture <- [:pan, :locate],
+          Map.get(node, gesture) == true and kind != "geographic",
+          do: {path ++ [gesture], {gesture, :model, kind}}
 
-    Enum.reject(inverting, &is_nil/1) ++ pan
+    Enum.reject(inverting, &is_nil/1) ++ geographic_only
   end
 
   defp model_name(%{kind: kind}) when is_binary(kind), do: kind

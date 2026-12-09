@@ -269,6 +269,7 @@ defmodule Macaw.Frame.Document.Schema.Design do
       spec(:zoom, {:enum, [:x]}, :binding),
       spec(:pan, :boolean, :binding, default: false),
       spec(:pick, :boolean, :binding, default: false),
+      spec(:locate, :boolean, :binding, default: false),
       spec(:hover, :boolean, :binding, default: true)
     ]
   end

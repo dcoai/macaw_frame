@@ -422,11 +422,24 @@ defmodule Macaw.Frame.Render do
 
       hook ->
         [{"id", Context.id(context, "image")} | hook] ++
-          Macaw.Frame.Hooks.States.attrs(value, :hover)
+          Macaw.Frame.Hooks.States.attrs(value, :hover) ++ locate(value)
     end
   end
 
   defp tooltip(_value, _context, _module, false), do: []
+
+  # The geographic frame whose clicks emit `"locate"` (spec/01 §5.3): its name, for the
+  # tooltip hook's `"locate"` request.
+  defp locate(%Value{compiled: %{design: design}, drawing: %{models: models}}) do
+    interaction = Map.get(design, :interaction) || %{}
+
+    case Map.get(interaction, :locate) == true && acting(models, Map.get(interaction, :frame)) do
+      %{name: :geographic, frame: frame} -> [{"data-mw-locate", frame}]
+      _none -> []
+    end
+  end
+
+  defp locate(_value), do: []
 
   # A canvas drawing's size, which its hit index is in (§7.3).
   defp hit_index(%Value{drawing: %{size: {w, h}}}),

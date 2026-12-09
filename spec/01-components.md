@@ -75,7 +75,7 @@ parameters/1 of the Frame answers the six parameters, each passing Parameter.che
 | `isolation` | `:contained` |
 | `access` | `nil`: a page gates a Frame as it gates any cell |
 
-- **The declaration of an event reserves its name for the Frame:** the reserved names are `"brush"`, `"zoom"`, `"reset"`, `"pick"` and `"view"` (03 §5.3), and a layer that declares one is a fault of the document, `{:reserved, :event, name}` at the layer's event (macaw_component spec/01 §1.6, visualize D-236); two layers declaring one name declare one event.
+- **The declaration of an event reserves its name for the Frame:** the reserved names are `"brush"`, `"zoom"`, `"reset"`, `"pick"`, `"view"` and `"locate"` (03 §5.3), and a layer that declares one is a fault of the document, `{:reserved, :event, name}` at the layer's event (macaw_component spec/01 §1.6, visualize D-236); two layers declaring one name declare one event.
 - **What a declaration reads of the document is structural,** never data: which layers, which slots, which scales of which kinds, which interactions. A variable's value never reaches a declaration (§5.4).
 
 ```test:components-frame-declarations-rule
@@ -378,12 +378,19 @@ a fixture in group "ops" over a time x declares ops as :time, ops.brush as :wind
 | `"zoom"` | a zoom gesture ends needing more detail (below) | the zoomed frame | `nil` | `%{from: from, to: to}` |
 | `"reset"` | a double-click on the plot of a frame that brushes or zooms | the frame | `nil` | `nil`, which clears `window` |
 | `"view"` | a geographic pan or zoom ends | the geographic frame | `nil` | `%{box: %{west: w, south: s, east: e, north: n}}` |
+| `"locate"` | a click or tap on the plot of a geographic frame with `interaction.locate` | the frame | the hit item's declared identity, else `nil` | `[["lon", lon], ["lat", lat]]`, degrees rounded to 1e-6 |
 | a layer's declared event | a click on an item of the layer, or Enter on its point | as `"pick"` | as `"pick"` | as `"pick"` |
 
 - **Identity is the declared identity** (macaw_data spec/01 §8.1, visualize D-167, D-236): the row's fields the slot's schema declares `identity`, as a map of field to value, or `nil`. A pick never infers one: a point that names nothing selects nothing. Selecting by inference was a board's fallback (visualize spec/15 §13.2) and is not carried over.
 - **A value is never `nil` or a map on an event that must not write `window`.** The core writes `window` from any event of a component declaring it whose identity is `nil` and whose value is `nil` or a map (macaw spec/03 §1.2), so every Frame event but `"brush"`, `"zoom"`, `"reset"` and `"view"` carries a list, which no state reads as a window. A pick of nothing changes no state by itself; a placement maps it to clearing the selection when the page wants a background click to clear (05 §6).
 - **The value of a pick-like event is known when the item is drawn,** so the server writes each pickable item's identity and declared fields into the drawing (10's hit attributes and canvas hit index), never a row ordinal, and the hook sends the event with `emit` on the one event wire (macaw_component spec/02 §8.2–§8.3). A brush's, a zoom's and a view's are worked out in the browser and sent the same way.
 - **A zoom needs more detail** when the zoomed `x` domain is less than half the served window's span, or reaches outside the served window; inside those bounds it is the client's transform of what is drawn, and nothing reaches the server (hover stays on the client, 12). A finished geographic pan or zoom always emits `"view"`.
+- **A click's position is the server's** (`"locate"`, macaw_frame#164): the client holds a projection's parameters, not its inverse, so the tooltip hook sends the click's chart point in the declared `"locate"` request `{frame, x, y}` (the frame named by `data-mw-locate` on the hook element), and the Frame answers `%{"at" => [lon, lat]}` through the frame's projection (`Macaw.Frame.Hooks.View.locate/2`), or `%{"error" => "off_sphere"}` for a point outside the plot or the sphere, which emits nothing. The value is a list so it never writes `window`; a placement reads it with `{event: [value, lon]}` once the core reads a pair list by key (dco-tek/macaw/macaw#508). `"pick"` still fires beside it where the Frame picks.
+
+```test:components-events-locate
+locate on a geographic frame declares the locate event and request and writes data-mw-locate on the tooltip hook; the request answers the clicked position through the projection, rounded to 1e-6, and off_sphere outside the plot; locate on a cartesian frame is a fault at the key; the hook requests on a click and emits the answer as lon and lat pairs with the hit identity
+```
+
 - **Drill is a cell action** (macaw spec/06 §5): a placement maps a `"pick"` or a layer's event to `navigate`, its params from `{event: identity}` or `{event: [identity, field]}`, or to `set` for a drill to the same page. visualize's `drill` node (`{:datum, field}`) is not carried over.
 
 ```test:components-events-rule
@@ -527,7 +534,7 @@ Macaw.Component.Conformance over the Frame, the Sparkline and the Legend with th
 - **Every Frame event but the window writers (`brush`, `zoom`, `reset`, `view`) carries a list value,** because the core writes `window` from any event with no identity and a `nil` or map value; a pick on a row with no declared identity must not clear a page's window.
 - **A pick never infers an identity:** inference was a board fallback, and a Macaw event's identity is the declared one (macaw_data spec/01 §8.1).
 - **`sync` is a cell setting, and the only place a group is named:** which Frames share a hover is the page's to decide, as a board's group replaced its cells' designs'; and the group names the keys, `"<group>"`, `"<group>.brush"`, `"<group>.item"` and `"<group>.view"`, so two Frames share by sharing a group and a map shares with a chart through the `item` key.
-- **The reserved event names are `"brush"`, `"zoom"`, `"reset"`, `"pick"` and `"view"`** (coordinator's decision, with 03): visualize's unpick is a pick of nothing (identity `nil`, value `[]`), and a geographic pan is `"view"`, the name of its `:local` key.
+- **The reserved event names are `"brush"`, `"zoom"`, `"reset"`, `"pick"`, `"view"` and `"locate"`** (coordinator's decision, with 03): visualize's unpick is a pick of nothing (identity `nil`, value `[]`), and a geographic pan is `"view"`, the name of its `:local` key.
 - **A pick's value is the row's declared fields as a list of pairs,** never an ordinal or an item's place: a list keeps a pick with no identity from writing `window`, and declared fields still name what was clicked in a replaced drawing.
 - **A running force simulation is ticked by the page** through macaw_live's tick callbacks (`tick_interval/1` answers 16 ms while running, `nil` when settled), so a graph settles between deliveries without the value reading a clock.
 - **Easing moves to the client** until the contract carries a clock: a pure value with no clock cannot advance an easing.

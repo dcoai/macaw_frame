@@ -67,6 +67,29 @@ defmodule Macaw.Frame.Hooks.View do
   defp moved(_model, _p, _k, _t), do: :error
 
   @doc """
+  The answer to a `"locate"` request (spec/01 §5.3, macaw_frame#164) and the value
+  unchanged: the position under a chart point `{frame, x, y}` (the drawing's user units, as
+  the tooltip hook reads a click) inverted through the frame's projection,
+  `%{"at" => [lon, lat]}` in degrees rounded to 1e-6; `%{"error" => "off_sphere"}` for a
+  point outside the plot or the sphere, `"bad_request"` for any other payload.
+  """
+  @spec locate(Value.t(), term()) :: {map(), Value.t()}
+  def locate(%Value{drawing: %{models: models}} = value, %{"frame" => frame, "x" => x, "y" => y})
+      when is_binary(frame) and is_number(x) and is_number(y) do
+    with %Model{name: :geographic, box: [bx, by | _], margin: margin, plot: plot} = model <-
+           Map.get(models, frame),
+         {px, py} = {x - bx - margin.left, y - by - margin.top},
+         true <- px >= 0 and py >= 0 and px <= plot.width and py <= plot.height,
+         {:ok, {lon, lat}} <- Macaw.Frame.Coordinates.Geographic.invert(model, {px, py}) do
+      {%{"at" => [Float.round(lon * 1.0, 6), Float.round(lat * 1.0, 6)]}, value}
+    else
+      _none -> {%{"error" => "off_sphere"}, value}
+    end
+  end
+
+  def locate(%Value{} = value, _payload), do: {%{"error" => "bad_request"}, value}
+
+  @doc """
   The zoom range `FrameZoom` allows on a geographic frame, `{min, max}` relative to the
   drawn view: the world stays at least one tile wide (`2π · scale · k ≥ 256`), and the
   tiles' zoom stays at most `max_zoom` (`2π · scale · k ≤ 256 · 2^max_zoom`), `max_zoom`

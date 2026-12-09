@@ -29,7 +29,7 @@ defmodule Macaw.Frame.Layer.Tooltip do
   alias Macaw.Draw.IR.Element
   alias Macaw.Base.{Fault, Names}
 
-  @reserved ["brush", "zoom", "reset", "pick", "view"]
+  @reserved ["brush", "zoom", "reset", "pick", "view", "locate"]
 
   @doc "The event names the runtime reserves."
   @spec reserved() :: [String.t(), ...]

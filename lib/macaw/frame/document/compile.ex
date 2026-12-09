@@ -807,6 +807,8 @@ defmodule Macaw.Frame.Document.Compile do
     Enum.flat_map(
       [
         {Map.get(interaction, :pick) == true, "pick"},
+        # A click's position on a geographic frame (spec/01 §5.3, macaw_frame#164).
+        {Map.get(interaction, :locate) == true, "locate"},
         {brush?, "brush"},
         {zoom?, "zoom"},
         # A geographic pan's double-click returns the map to its fit (spec/03 §8.4).

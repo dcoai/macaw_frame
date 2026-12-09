@@ -19,15 +19,25 @@
 //                                  and "<group>.item"
 //   data-mw-observes               the JSON list of observations the host enabled
 //   data-mw-token                  the drawing's token, named in an observation report
+//   data-mw-locate                 on the hook element: the geographic frame whose clicks
+//                                  also emit "locate" (spec/01 §5.3): the click's chart point
+//                                  goes in the declared "locate" request, and the answer's
+//                                  [lon, lat] is emitted with the hit item's identity
 // Classes: mw-frame-tooltip (the tooltip), mw-frame-overlay mw-frame-outline (the outline).
 
 import { emitItem, emitNothing, itemAt, underBrush, findIdentity, nearestAttr, chartPoint, pageBox, shapeBox, sameIdentity } from './items.js';
-import { link, relink, unlink, publish, readMapping, toDomain, toChart } from './sync.js';
+import { link, relink, unlink, publish, readMapping, toDomain, toChart, requestDeclared, declaresRequest, emitDeclared } from './sync.js';
+import { onAnswer } from '/macaw_component/client.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
 const FrameTooltip = {
   mounted() {
+    // A click's position, answered by the server (the client holds no inverse): emitted as
+    // "locate" with the identity of the item the click hit, kept until the answer.
+    this.located = [];
+    this.stopLocate = declaresRequest(this.el, 'locate') ?
+      onAnswer(this, 'locate', (answer) => this.locateAnswered(answer)) : null;
     this.tip = document.createElement('div');
     this.tip.className = 'mw-frame-tooltip';
     this.tip.style.display = 'none';
@@ -349,6 +359,25 @@ const FrameTooltip = {
     const item = itemAt(this.el, this, e);
     if (item) emitItem(this, item, 'click');
     else emitNothing(this);
+    this.locate(e, item);
+  },
+
+  // A click on a frame that locates asks the server for its [lon, lat].
+  locate(e, item) {
+    const frame = this.el.getAttribute('data-mw-locate');
+    const at = frame ? chartPoint(this.el, e.clientX, e.clientY) : null;
+    if (!at) return;
+    if (requestDeclared(this, 'locate', { frame, x: at.x, y: at.y })) {
+      this.located.push(item && item.identity !== undefined ? item.identity : null);
+    }
+  },
+
+  // Answers come in request order; one with no position (off the sphere) emits nothing.
+  locateAnswered(answer) {
+    const identity = this.located.length > 0 ? this.located.shift() : null;
+    if (!answer || !Array.isArray(answer.at)) return;
+    const value = [['lon', answer.at[0]], ['lat', answer.at[1]]];
+    emitDeclared(this, 'locate', identity === null ? { value } : { value, identity });
   },
 
   // A right-click over an item whose layer declares a context event: that event, and no
@@ -398,6 +427,7 @@ const FrameTooltip = {
   },
 
   destroyed() {
+    if (this.stopLocate) this.stopLocate();
     this.el.removeEventListener('mousemove', this.onMouseMove);
     this.el.removeEventListener('mouseleave', this.onMouseLeave);
     this.el.removeEventListener('mousedown', this.onMouseDown);

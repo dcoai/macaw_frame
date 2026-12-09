@@ -275,12 +275,16 @@ defmodule Macaw.Frame.Value do
 
   @doc """
   A request of the Frame's hooks (macaw_component spec/02 §7.3): `{answer, value}`, a
-  geographic view's `Macaw.Frame.Hooks.View.handle/2`'s (spec/03 §8.4), every other the
+  geographic view's `Macaw.Frame.Hooks.View.handle/2`'s (spec/03 §8.4), a click's position
+  `Macaw.Frame.Hooks.View.locate/2`'s (spec/01 §5.3), every other the
   keyboard's `Macaw.Frame.Keyboard.handle/2`'s (spec/11 §5.6).
   """
   @spec request(t(), term()) :: {map(), t()}
   def request(%__MODULE__{} = value, {"view", payload}),
     do: Macaw.Frame.Hooks.View.handle(value, payload)
+
+  def request(%__MODULE__{} = value, {"locate", payload}),
+    do: Macaw.Frame.Hooks.View.locate(value, payload)
 
   def request(%__MODULE__{} = value, request), do: Macaw.Frame.Keyboard.handle(value, request)
 

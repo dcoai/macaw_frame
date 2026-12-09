@@ -79,6 +79,59 @@ defmodule Macaw.Frame.GeographicViewTest do
     assert faulted.drawing == value.drawing
   end
 
+  # components-events-locate
+  @tag verifies: ["spec/01-components.md#components-events-locate"]
+  test "locate on a geographic frame declares the locate event and request and writes data-mw-locate on the tooltip hook; the request answers the clicked position through the projection, rounded to 1e-6, and off_sphere outside the plot; locate on a cartesian frame is a fault at the key; the hook requests on a click and emits the answer as lon and lat pairs with the hit identity",
+    do: components_events_locate()
+
+  defp locates(fixture) do
+    update_in(fixture, [:settings, "design"], fn design ->
+      Map.update(design, :interaction, %{locate: true}, &Map.put(&1, :locate, true))
+    end)
+  end
+
+  defp components_events_locate do
+    fixture = locates(Host.fixture("maps.points"))
+    {:ok, declarations} = Component.declarations(Macaw.Frame, fixture.settings)
+    assert "locate" in declarations.events and "locate" in declarations.requests
+
+    value = Host.value(fixture)
+    html = Host.render(value, fixture)
+    assert html =~ ~r/phx-hook="FrameTooltip"[^>]*data-mw-locate="main"/
+
+    # The plot's center, in the drawing's user units, is the projection's inverse of it.
+    model = value.drawing.models["main"]
+    [bx, by | _] = model.box
+    {w, h} = {model.plot.width, model.plot.height}
+    x = bx + model.margin.left + w / 2
+    y = by + model.margin.top + h / 2
+    {:ok, {lon, lat}} = Geographic.invert(model, {w / 2, h / 2})
+
+    assert {%{"at" => [alon, alat]}, ^value} =
+             Value.request(value, {"locate", %{"frame" => "main", "x" => x, "y" => y}})
+
+    assert {alon, alat} == {Float.round(lon * 1.0, 6), Float.round(lat * 1.0, 6)}
+
+    assert {%{"error" => "off_sphere"}, _} =
+             Value.request(value, {"locate", %{"frame" => "main", "x" => -5, "y" => y}})
+
+    assert {%{"error" => "bad_request"}, _} = Value.request(value, {"locate", %{"x" => 1}})
+
+    # A cartesian frame can't locate.
+    line = locates(Host.fixture("line"))
+    assert {:error, faults} = Component.declarations(Macaw.Frame, line.settings)
+
+    assert Enum.any?(faults, fn {path, reason} ->
+             List.last(path) == :locate and reason == {:locate, :model, "cartesian"}
+           end)
+
+    # The hook: a click's chart point in the request, the answer emitted as pairs.
+    source = File.read!(Path.join(@dir, "tooltip.js"))
+    assert source =~ "requestDeclared(this, 'locate', { frame, x: at.x, y: at.y })"
+    assert source =~ "onAnswer(this, 'locate'"
+    assert source =~ "[['lon', answer.at[0]], ['lat', answer.at[1]]]"
+  end
+
   # rendering-hooks-zoom-geographic
   @tag verifies: ["spec/10-rendering.md#rendering-hooks-zoom-geographic"]
   test "a geographic frame with pan writes one FrameZoom wrapper carrying its projection, its name and the tiles' clamp, and its declarations list the view request and the view and reset events; the hook requests view at a gesture's end and emits the answer's box, and resets its transform when the projection changes",
