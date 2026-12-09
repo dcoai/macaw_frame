@@ -21,7 +21,7 @@
 //   data-mw-token                  the drawing's token, named in an observation report
 // Classes: mw-frame-tooltip (the tooltip), mw-frame-overlay mw-frame-outline (the outline).
 
-import { emitItem, emitNothing, itemAt, findIdentity, nearestAttr, chartPoint, pageBox, shapeBox, sameIdentity } from './items.js';
+import { emitItem, emitNothing, itemAt, underBrush, findIdentity, nearestAttr, chartPoint, pageBox, shapeBox, sameIdentity } from './items.js';
 import { link, relink, unlink, publish, readMapping, toDomain, toChart } from './sync.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -213,8 +213,9 @@ const FrameTooltip = {
     return names.map((name) => name + ': ' + values[name]).join('\n');
   },
 
+  // A move over the brush's overlay reads the mark under it (underBrush, items.js).
   handleMouseMove(e) {
-    this.show(e.target, e.pageX, e.pageY);
+    this.show(underBrush(e.target, e.clientX, e.clientY), e.pageX, e.pageY);
     this.move(e);
   },
 
@@ -230,7 +231,8 @@ const FrameTooltip = {
     }
     if (e.touches.length !== 1) return;
     const touch = e.touches[0];
-    const target = typeof document.elementFromPoint === 'function' ? document.elementFromPoint(touch.clientX, touch.clientY) : null;
+    const target = typeof document.elementFromPoint === 'function' ?
+      underBrush(document.elementFromPoint(touch.clientX, touch.clientY), touch.clientX, touch.clientY) : null;
     this.show(target, touch.pageX, touch.pageY);
     this.move({ target, clientX: touch.clientX, clientY: touch.clientY });
   },

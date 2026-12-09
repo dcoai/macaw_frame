@@ -414,6 +414,43 @@ defmodule Macaw.Frame.Client.HooksTest do
     assert Brush.window(%{x0: 0, x1: 5}, band) == {:error, :no_scale}
   end
 
+  # rendering-hooks-brush-time
+  @tag verifies: ["spec/10-rendering.md#rendering-hooks-brush-time"]
+  test "a time-x Frame with a brush writes data-mw-x-kind=\"time\" with data-mw-x on the brush and crosshair wrappers and the frame's mapping, and a number x writes none; the brush keeps its band as a domain window and places it again after a patch, hiding it where it covers the plot; the tooltip and the item lookup read through the brush's overlay",
+    do: rendering_hooks_brush_time()
+
+  defp rendering_hooks_brush_time do
+    fixture = Host.fixture("brush")
+    value = Host.value(fixture)
+    html = Host.render(value, fixture)
+    model = value.drawing.models["main"]
+
+    # The time mapping and its kind, together, wherever the mapping is written.
+    assert [{"data-mw-x", _}, {"data-mw-x-kind", "time"}] = Macaw.Frame.Hit.x_mapping(model)
+    assert Macaw.Frame.Hit.attrs(model)["data-mw-x-kind"] == "time"
+    [brush] = Regex.run(~r/<div[^>]*phx-hook="FrameBrush"[^>]*>/, html)
+    assert brush =~ ~r/data-mw-x="[^"]+"/ and brush =~ ~s(data-mw-x-kind="time")
+    {:ok, crosshair} = Crosshair.attrs(value, 0)
+    assert {"data-mw-x-kind", "time"} in crosshair
+
+    # A number x: the mapping alone.
+    number = line().drawing.models["main"]
+    assert [{"data-mw-x", _}] = Macaw.Frame.Hit.x_mapping(number)
+    refute Map.has_key?(Macaw.Frame.Hit.attrs(number), "data-mw-x-kind")
+
+    # The band in domain units, placed again after a patch and hidden where it covers the
+    # plot; the overlay read through by the tooltip and the item lookup.
+    brush_js = js("brush.js")
+    assert brush_js =~ "this.window = [lo, hi]"
+    assert brush_js =~ ~r/updated\(\)[\s\S]*this\.place\(true\)/
+    assert brush_js =~ "toChartExtent(m, this.window)"
+    items = js("items.js")
+    assert items =~ "export function underBrush"
+    assert items =~ "elementsFromPoint"
+    assert items =~ "const target = underBrush(e.target, e.clientX, e.clientY)"
+    assert js("tooltip.js") =~ "this.show(underBrush(e.target, e.clientX, e.clientY)"
+  end
+
   # rendering-hooks-zoom-rule
   @tag verifies: ["spec/10-rendering.md#rendering-hooks-zoom-rule"]
   test "rendering-hooks-zoom-rule", do: rendering_hooks_zoom_rule()

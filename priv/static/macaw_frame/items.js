@@ -193,13 +193,23 @@ export function elementItem(root, el) {
 // The item under a pointer event inside root: the keyed element under it on an SVG, else
 // the topmost item of the hit index; null over nothing keyed.
 export function itemAt(root, cache, e) {
-  const target = e.target;
+  const target = underBrush(e.target, e.clientX, e.clientY);
   const el = target && target.closest ? target.closest('[data-mw-item]') : null;
   if (el && root.contains(el)) return elementItem(root, el);
   const index = readIndex(root, cache);
   if (index.length === 0) return null;
   const at = chartPoint(root, e.clientX, e.clientY);
   return at ? hit(index, at.x, at.y) : null;
+}
+
+// The element under a point, looked through the brush's overlay (macaw_frame#157): the
+// brush's capture rectangle lies over the marks, so a target inside .mw-frame-brush is
+// replaced by the first element under the point outside it; any other target is kept.
+export function underBrush(target, clientX, clientY) {
+  if (!target || !target.closest || !target.closest('.mw-frame-brush')) return target;
+  if (typeof document.elementsFromPoint !== 'function') return target;
+  const below = document.elementsFromPoint(clientX, clientY).find((el) => !el.closest('.mw-frame-brush'));
+  return below || target;
 }
 
 // The item whose key is `key`: its element on an SVG, else its entry in the hit index.

@@ -62,7 +62,7 @@ defmodule Macaw.Frame.Hooks.Crosshair do
             {"data-mw-size", join([w, h])}
           ] ++
           States.attrs(value, :hover) ++
-          for({"data-mw-x" = k, v} <- Hit.attrs(model), do: {k, v})
+          Hit.x_mapping(model)
 
       {:ok, attrs}
     end

@@ -13,7 +13,8 @@
 //   data-mw-group          the group; key "<group>.brush" (an "x" or "xy" brush only)
 // The overlay is a <g class="mw-frame-brush"> appended to the drawing's <svg> (again after a
 // patch that replaced it), holding <rect class="mw-frame-brush-capture"> and
-// <rect class="mw-frame-brush-selection">.
+// <rect class="mw-frame-brush-selection">. The band is kept in domain units (`window`) and
+// placed again through the present mapping after a patch (macaw_frame#157).
 
 import { link, relink, unlink, publish, readMapping, toChartExtent, domainWindow, eventValue, emitDeclared } from './sync.js';
 
@@ -22,6 +23,7 @@ const SVG_NS = 'http://www.w3.org/2000/svg';
 const FrameBrush = {
   mounted() {
     this.selection = null;
+    this.window = null;
     this.brushing = false;
     this.published = false;
     this.svg = this.findSvg();
@@ -152,6 +154,7 @@ const FrameBrush = {
 
   start(point) {
     this.brushing = true;
+    this.window = null;
     this.selection = { x0: point.x, y0: point.y, x1: point.x, y1: point.y };
     if (this.type === 'x') {
       this.selection.y0 = this.area.y;
@@ -193,6 +196,7 @@ const FrameBrush = {
     const m = readMapping(this.el);
     if (!m || this.type === 'y') return;
     const [lo, hi] = domainWindow(m, sel.x0, sel.x1);
+    this.window = [lo, hi];
     if (publish(this, '.brush', [lo, hi])) this.published = true;
     emitDeclared(this, 'brush', { value: { from: eventValue(m, lo), to: eventValue(m, hi) } });
   },
@@ -200,6 +204,7 @@ const FrameBrush = {
   // Cleared here, and on the group once after a band this drawing published.
   clear() {
     this.selection = null;
+    this.window = null;
     this.selectionRect.setAttribute('visibility', 'hidden');
     if (this.published) publish(this, '.brush', null);
     this.published = false;
@@ -215,14 +220,31 @@ const FrameBrush = {
   // Never published again, never emitted.
   receive(extent) {
     if (this.brushing) return;
+    this.window = Array.isArray(extent) ? extent : null;
+    this.place(false);
+  },
+
+  // The band from its window in domain units through the drawing's present mapping, so a
+  // redraw that moved every pixel (the window applied, the axis narrowed) moves the band
+  // with it. Where this drawing's axis now is the window, the band would cover the whole
+  // plot: it is hidden here (`whole`), never cleared on the group, so a context chart keeps
+  // its band. Hidden for no window or one disjoint from the domain.
+  place(whole) {
     const m = readMapping(this.el);
-    const span = m ? toChartExtent(m, extent) : null;
-    if (!span || !this.area) {
+    const span = m && this.window ? toChartExtent(m, this.window) : null;
+    const covers = span && this.area &&
+      span[0] <= this.area.x + 0.5 && span[1] >= this.area.x + this.area.width - 0.5;
+    if (!span || !this.area || (whole && covers)) {
       this.selection = null;
       this.selectionRect.setAttribute('visibility', 'hidden');
       return;
     }
-    this.selection = { x0: span[0], y0: this.area.y, x1: span[1], y1: this.area.y + this.area.height };
+    const s = this.selection;
+    const xy = this.type === 'xy' && s;
+    this.selection = {
+      x0: span[0], x1: span[1],
+      y0: xy ? s.y0 : this.area.y, y1: xy ? s.y1 : this.area.y + this.area.height
+    };
     this.selectionRect.setAttribute('visibility', 'visible');
     this.drawSelection();
   },
@@ -241,7 +263,9 @@ const FrameBrush = {
     this.reattach();
     this.joinGroup();
     relink(this);
-    if (this.selection && !this.brushing) this.drawSelection();
+    if (this.brushing) return;
+    if (this.window) this.place(true);
+    else if (this.selection) this.drawSelection();
   },
 
   destroyed() {

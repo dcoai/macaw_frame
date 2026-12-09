@@ -277,6 +277,8 @@ defmodule Macaw.Frame.Hit do
   `d0,d1,x0,x1,width` of the frame's `x` and `y` when each is a linear or a time scale
   (time in milliseconds since the epoch, pixels in the component's coordinates, the
   frame's box offset and margin included), and `data-mw-plot`, `x0,y0,x1,y1` of the plot.
+  Beside a time scale's mapping, `data-mw-x-kind` (or `data-mw-y-kind`) is `"time"`, so the
+  client writes the instants it emits as dates, never as epoch milliseconds (macaw_frame#157).
   """
   @spec attrs(term()) :: %{String.t() => String.t()}
   def attrs(%Model{} = model) do
@@ -296,16 +298,25 @@ defmodule Macaw.Frame.Hit do
 
   def attrs(_model), do: %{}
 
+  @doc """
+  The `x` mapping alone, as the hooks that read only `x` carry it (§4.3): `data-mw-x` and,
+  beside a time scale's, `data-mw-x-kind`, in that order; `[]` without an invertible `x`.
+  """
+  @spec x_mapping(term()) :: [{String.t(), String.t()}]
+  def x_mapping(model) do
+    attrs = attrs(model)
+    for key <- ["data-mw-x", "data-mw-x-kind"], Map.has_key?(attrs, key), do: {key, attrs[key]}
+  end
+
   defp component_size(%Model{component: {w, h}}), do: {w, h}
 
   defp put_mapping(attrs, key, %struct{domain: [d0, d1], range: [r0, r1]}, offset, size)
-       when struct in [Scale.Linear, Scale.Time] and is_number(r0) and is_number(r1),
-       do:
-         Map.put(
-           attrs,
-           key,
-           join([ms(struct, d0), ms(struct, d1), r0 + offset, r1 + offset, size])
-         )
+       when struct in [Scale.Linear, Scale.Time] and is_number(r0) and is_number(r1) do
+    attrs =
+      Map.put(attrs, key, join([ms(struct, d0), ms(struct, d1), r0 + offset, r1 + offset, size]))
+
+    if struct == Scale.Time, do: Map.put(attrs, key <> "-kind", "time"), else: attrs
+  end
 
   defp put_mapping(attrs, _key, _scale, _offset, _size), do: attrs
 

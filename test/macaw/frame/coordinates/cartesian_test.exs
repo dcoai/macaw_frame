@@ -236,6 +236,10 @@ defmodule Macaw.Frame.Coordinates.CartesianTest do
     assert attrs["data-mw-y"] == "#{ms},#{ms + 3_600_000},370,20,400"
     assert attrs["data-mw-plot"] == "#{left},20,#{left + 240},370"
 
+    # The time y's mapping says it is time; the linear x's says nothing.
+    assert attrs["data-mw-y-kind"] == "time"
+    refute Map.has_key?(attrs, "data-mw-x-kind")
+
     # The written mapping is the scale's own linear interpolation.
     [d0, d1, x0, x1, _w] =
       attrs["data-mw-x"] |> String.split(",") |> Enum.map(&String.to_integer/1)

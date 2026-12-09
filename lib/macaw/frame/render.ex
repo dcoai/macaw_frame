@@ -498,7 +498,7 @@ defmodule Macaw.Frame.Render do
             ",",
             &number/1
           )}
-       ] ++ for({"data-mw-x" = k, v} <- Macaw.Frame.Hit.attrs(model), do: {k, v})}
+       ] ++ Macaw.Frame.Hit.x_mapping(model)}
     else
       _none -> nil
     end
@@ -509,9 +509,7 @@ defmodule Macaw.Frame.Render do
   defp zoom(%Value{compiled: %{design: design}, drawing: %{models: models}}) do
     with %{zoom: zoom} = interaction when zoom != nil <- Map.get(design, :interaction) || %{},
          %{} = model <- acting(models, Map.get(interaction, :frame)) do
-      {"FrameZoom",
-       [{"data-mw-zoom", "0.1,10"}] ++
-         for({"data-mw-x" = k, v} <- Macaw.Frame.Hit.attrs(model), do: {k, v})}
+      {"FrameZoom", [{"data-mw-zoom", "0.1,10"}] ++ Macaw.Frame.Hit.x_mapping(model)}
     else
       _none -> nil
     end
