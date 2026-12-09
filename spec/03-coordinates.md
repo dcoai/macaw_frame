@@ -143,10 +143,15 @@ A domain of `:auto`, or an extent with `:auto` at one end, is **inferred** from 
 - **A collapsed extent stays `[v, v]`** and maps to the range midpoint (visualize D-49); the model never widens a domain.
 - **Nothing bound gives the unit domain:** `[0, 1]` continuous, `[1, 10]` log, `[0, 0.5, 1]` diverging, one day from the epoch for time, `[]` discrete. A frame therefore realizes with no delivery, which is what the first render before data needs.
 - **A row a projection clips is still inferred over** (visualize D-130): its other columns feed their domains, so a color domain does not depend on the view.
+- **Declared order.** An inferred `:band` or `:point` domain follows its field's declared order: the schema's `order` (a ranking), else its `values` (a listing) ([macaw_data 01](https://github.com/dcoai/macaw_data/blob/main/spec/01-sources.md)). Each observed value takes its declared place, and an observed value the schema does not declare follows them in order of first appearance; a declared value no row holds is not added. A ranking read by a `y` channel is laid out reversed, so its lowest value sits at the bottom of a band `y`, which lists its first value at the top (§2.4); a listing keeps its reading order on both axes, and a ranking runs left to right on `x` (macaw_frame#151).
 - **Declared colors.** An `:ordinal` `color` scale with `range: :auto` whose domain is a slot field's declared `values` takes each value's declared color, the page's (the render context's `colors`, carried on the slot's input) else its `status` role's, else the palette position of the value (visualize §4.3, D-224, D-225; a schema holds no color, #123).
 
 ```test:coords-inference-rule
 an auto domain is the extent, the diverging triple, the time extent, the samples or the distinct values by kind; one end can be fixed; a collapsed extent stays collapsed; nothing bound gives each unit domain; fixed scales read no column; inference reads columns and calls Table.get/2 zero times; a clipped row still feeds its other domains; declared colors fill an auto ordinal color range by position
+```
+
+```test:coords-declared-order
+a band domain over a field with a declared order lists its observed values in that order, an undeclared one after them, and no unobserved declared value; read by y the ranking is reversed so its first value is at the bottom; a listing keeps reading order on y; on x a ranking runs left to right; a written domain is kept as written
 ```
 
 ### 2.4 Automatic ranges {#coords-ranges}

@@ -6,10 +6,11 @@ defmodule Macaw.Frame.Layers.Line do
   | Channel | Role, family | Types | |
   |---|---|---|---|
   | `x` | position, `x` | time, number, category | req |
-  | `y` | position, `y` | number | req |
+  | `y` | position, `y` | number, category | req |
   | `series` | series | category, text, number | |
 
-  Options: `closed` (boolean; `true` by default on a full turn over a categorical angle).
+  A category `y` is placed at its band's center, so a step line over an ordinal field's
+  states draws its steps between them. Options: `closed` (boolean; `true` by default on a full turn over a categorical angle).
   Parts: `stroke`, `curve`. Paint: `stroke` (`fill: none`). One path per series through
   `Macaw.Draw.Shape.Line` in the style's curve. A row whose `x` or `y` is unplaced, or
   where gap breaking breaks (`Macaw.Frame.Gaps`), breaks the path; a series none of whose
@@ -36,7 +37,7 @@ defmodule Macaw.Frame.Layers.Line do
   def channels,
     do: [
       Channel.new("x", required: true, family: "x", types: [:time, :number, :category]),
-      Channel.new("y", required: true, family: "y", types: [:number]),
+      Channel.new("y", required: true, family: "y", types: [:number, :category]),
       Channel.new("series", role: :series)
     ]
 

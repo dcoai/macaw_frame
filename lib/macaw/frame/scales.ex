@@ -633,6 +633,9 @@ defmodule Macaw.Frame.Scales do
     domain = given || domain(node, parts)
     domain = if kind == :diverging and match?([_, _], domain), do: diverge(domain), else: domain
 
+    domain =
+      if given == nil, do: declared_order(kind, node, domain, reads, inputs, name), else: domain
+
     with :ok <- listed(domain, path),
          {:ok, {domain, range}} <-
            range(name, kind, node, domain, reads, inputs, scales, ctx, path) do
@@ -644,6 +647,58 @@ defmodule Macaw.Frame.Scales do
       end
     end
   end
+
+  # An inferred band or point domain in its field's declared order (§2.3): the schema's
+  # `order` (a ranking), else its `values` (a listing), each observed value at its declared
+  # place and an undeclared one after them in order of appearance. A ranking read by a `y`
+  # channel is laid out reversed, so its lowest value sits at the bottom of a band `y`,
+  # which lists its first value at the top.
+  defp declared_order(kind, node, domain, reads, inputs, name)
+       when kind in [:band, :point] and is_list(domain) do
+    with written when written in [:auto, :window] <- Map.get(node, :domain, :auto),
+         {how, declared} <- declared_list(reads, inputs, name) do
+      place = fn value -> Enum.find_index(declared, &Names.same?(&1, value)) end
+      {known, unknown} = Enum.split_with(domain, &(place.(&1) != nil))
+      ordered = Enum.sort_by(known, place) ++ unknown
+
+      if how == :order and vertical?(reads, name), do: Enum.reverse(ordered), else: ordered
+    else
+      _undeclared -> domain
+    end
+  end
+
+  defp declared_order(_kind, _node, domain, _reads, _inputs, _name), do: domain
+
+  # The first declared `order`, else `values`, of a field read through scale `name`.
+  defp declared_list(reads, inputs, name) do
+    slots = inputs |> Map.get(:slots, %{}) |> map_or_empty() |> Names.keys()
+
+    Enum.find_value(reads, fn
+      {^name, layer, _channel, reading} ->
+        with field when is_binary(field) <- field(reading),
+             {:ok, %{schema: %SlotSchema{} = schema}} <- slot(slots, Map.get(layer, :slot)) do
+          case SlotSchema.fetch(schema, field, :order) do
+            {:ok, [_ | _] = order} ->
+              {:order, order}
+
+            _none ->
+              with [_ | _] = values <- SlotSchema.values(schema, field), do: {:values, values}
+          end
+        else
+          _ -> nil
+        end
+
+      _other ->
+        nil
+    end)
+  end
+
+  defp vertical?(reads, name),
+    do:
+      Enum.any?(
+        reads,
+        &match?({^name, _layer, channel, _r} when channel in ["y", "y0", "y1"], &1)
+      )
 
   # A domain is a list (an extent, categories, samples or thresholds).
   defp listed(domain, _path) when is_list(domain), do: :ok

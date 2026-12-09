@@ -25,6 +25,39 @@ defmodule Macaw.Frame.ContinuousKindsTest do
 
   defp paths(group), do: of_type(group, :path)
 
+  # layers-line-category-y
+  @tag verifies: ["spec/04-layer-kinds.md#layers-line-category-y"]
+  test "a step line over states declared in the order idle, low, high places each row at its state's band center with idle lowest and high highest; an observed state the schema does not declare is placed above the declared ones; an area over a band y fills to the range's start",
+    do: layers_line_category_y()
+
+  defp layers_line_category_y do
+    schema = Macaw.Data.Schema.new!(%{state: %{type: :category, order: ~w(idle low high)}})
+    frame = %{@frame | scales: %{"x" => %{kind: :linear, domain: [0, 10]}, "y" => %{kind: :band}}}
+
+    rows =
+      for {t, state} <- [{0, "idle"}, {2, "high"}, {4, "low"}, {6, "stuck"}, {8, "idle"}],
+          do: %{"t" => t, "state" => state}
+
+    node = %{kind: "line", channels: %{"x" => "t", "y" => "state"}, style: %{curve: :step_after}}
+    {group, _svg, _layer, model} = draw(node, rows, frame, schema: schema, size: {100, 120})
+
+    y = model.scales["y"]
+    assert y.domain == ["stuck", "high", "low", "idle"]
+    center = fn state -> Macaw.Draw.Scale.apply(y, state) + Macaw.Draw.Scale.bandwidth(y) / 2 end
+    assert center.("idle") > center.("low") and center.("low") > center.("high")
+
+    # The step path visits each row's band center, in row order: idle 105, high 45, low 75,
+    # the undeclared stuck 15 (first, at the top), idle again.
+    assert Enum.map(~w(idle high low stuck), center) == [105.0, 45.0, 75.0, 15.0]
+    [path] = paths(group)
+    assert d(path) == "M0,105H20V45H40V75H60V15H80V105"
+
+    # An area over the same band y fills down to the range's start.
+    area = %{kind: "area", channels: %{"x" => "t", "y" => "state"}}
+    {_group, _svg, layer, model} = draw(area, rows, frame, schema: schema, size: {100, 120})
+    assert Macaw.Frame.Layers.Area.baseline(layer, model) == hd(model.scales["y"].range) * 1.0
+  end
+
   # layers-line-rule
   @tag verifies: ["spec/04-layer-kinds.md#layers-line-rule"]
   test "a line draws one path per series in its curve, breaks at unplaced rows and at gaps, draws nothing for a wholly unplaced series, closes over a full categorical turn by appending its first row at angle plus sweep, and is labeled at each series' last point",

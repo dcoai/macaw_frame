@@ -405,8 +405,14 @@ In each table, *req* marks a required channel; every positional channel takes a 
 | Channel | Role, family | Types | |
 |---|---|---|---|
 | `x` | position, `x` | time, number, category | req |
-| `y` | position, `y` | number | req |
+| `y` | position, `y` | number, category | req |
 | `series` | series | category, text, number | |
+
+A category `y` is placed at its band's center, as a category `x` is, so a step line (`curve: step`, `step_before`, `step_after`) over an ordinal field's states steps between them in the field's declared order, its lowest state at the bottom ([03-coordinates.md](03-coordinates.md) §2.3) (metresis's ordinal metrics, macaw_frame#151).
+
+```test:layers-line-category-y
+a step line over states declared in the order idle, low, high places each row at its state's band center with idle lowest and high highest; an observed state the schema does not declare is placed above the declared ones; an area over a band y fills to the range's start
+```
 
 Options: `closed` (boolean; `true` by default on a full turn over a categorical angle, else `false`). Parts: `stroke`, `curve`. Paint: `stroke` (`fill: none`). Draws one path per series through `Macaw.Draw.Shape.Line` in the style's curve (type, `tension`, `alpha`). A row whose `x` or `y` is unplaced, or where gap breaking breaks (§6), breaks the path. A series none of whose rows is placed draws no element at all, never an empty `d` (visualize D-130). With `closed` in a polar frame the first row is appended after the last at its angle plus the sweep. A closed curve (`cardinal_closed`, `basis_closed`) closes itself and is not appended to. Anchor: the series' last placed point. Extent: `:none`. Budget: `4 × w`. Legend swatch: `stroke`. Summary word: "line chart", "radar chart" in a polar frame. Gap breaking: yes. Targets: SVG, canvas, binary.
 
@@ -419,12 +425,12 @@ a line draws one path per series in its curve, breaks at unplaced rows and at ga
 | Channel | Role, family | Types | |
 |---|---|---|---|
 | `x` | position, `x` | time, number, category | req |
-| `y` | position, `y` | number | req |
+| `y` | position, `y` | number, category | req |
 | `x0`, `x1` | position, `x` | as `x` | |
 | `y0`, `y1` | position, `y` | number | |
 | `series` | series | category, text, number | |
 
-Options: `closed`. Parts: `fill`, `stroke` (outline), `curve`. Paint: `fill`. Draws one path per series through `Macaw.Draw.Shape.Area`: `x0`/`x1` and `y0`/`y1` when given, else `x` and `y` with the baseline at the `y` scale's zero **clamped to its range**, so a domain excluding zero fills to the nearer plot edge, never into the margin (visualize #420). A given baseline (a field, a constant, `{:scale, :min}`) is placed as given (a ridgeline's per-ridge `y0`). In polar the baseline is `r`'s zero clamped to the `r` range. The area under a line is an `area` beneath it with the same channels; there is no filled line (visualize D-172). Breaks as line. Budget: `4 × w`. Summary word: "area chart"; "stacked area chart" after a `stack` step; "streamgraph" after a stack with `wiggle` or `silhouette`; "radar chart" in polar. Gap breaking: yes.
+Options: `closed`. Parts: `fill`, `stroke` (outline), `curve`. Paint: `fill`. Draws one path per series through `Macaw.Draw.Shape.Area`: `x0`/`x1` and `y0`/`y1` when given, else `x` and `y` with the baseline at the `y` scale's zero **clamped to its range**, so a domain excluding zero fills to the nearer plot edge, never into the margin (visualize #420); on a band `y`, whose zero is unplaced, the baseline is the range's start. A given baseline (a field, a constant, `{:scale, :min}`) is placed as given (a ridgeline's per-ridge `y0`). In polar the baseline is `r`'s zero clamped to the `r` range. The area under a line is an `area` beneath it with the same channels; there is no filled line (visualize D-172). Breaks as line. Budget: `4 × w`. Summary word: "area chart"; "stacked area chart" after a `stack` step; "streamgraph" after a stack with `wiggle` or `silhouette`; "radar chart" in polar. Gap breaking: yes.
 
 ```test:layers-area-rule
 an area fills to the clamped zero baseline when none is given and to a given one as given, one path per series, breaking as a line; its summary word follows a stack step's offset

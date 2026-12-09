@@ -187,6 +187,50 @@ defmodule Macaw.Frame.ScalesTest do
     assert Scale.apply(color, "b") == {:series, 2}
   end
 
+  # coords-declared-order
+  @tag verifies: ["spec/03-coordinates.md#coords-declared-order"]
+  test "a band domain over a field with a declared order lists its observed values in that order, an undeclared one after them, and no unobserved declared value; read by y the ranking is reversed so its first value is at the bottom; a listing keeps reading order on y; on x a ranking runs left to right; a written domain is kept as written",
+    do: coords_declared_order()
+
+  defp coords_declared_order do
+    observed = ["high", "odd", "idle", "high", "low"]
+
+    ranked = %{
+      "s" => Inputs.slot(nil, %{state: %{type: :category, order: ~w(idle low mid high)}})
+    }
+
+    listed = %{"s" => Inputs.slot(nil, %{state: %{type: :category, values: ~w(idle low high)}})}
+    # The test model's y family is "lane" and its x family "step".
+    band = %{"lane" => %{kind: :band}}
+
+    on_y =
+      line([{"t", :number, [0, 1, 2, 3, 4]}, {"state", :category, observed}], %{
+        "x" => "t",
+        "y" => "state"
+      })
+
+    on_x =
+      line([{"state", :category, observed}, {"v", :number, [0, 1, 2, 3, 4]}], %{
+        "x" => "state",
+        "y" => "v"
+      })
+
+    # Observed values at their declared places, the undeclared "odd" after them, and the
+    # declared "mid" no row holds left out. On y the ranking climbs: idle at the bottom.
+    assert scale!(band, [on_y], "lane", slots: ranked).domain == ["odd", "high", "low", "idle"]
+
+    # A listing keeps reading order on y; a ranking runs left to right on x.
+    assert scale!(band, [on_y], "lane", slots: listed).domain == ["idle", "low", "high", "odd"]
+
+    assert scale!(%{"step" => %{kind: :band}}, [on_x], "step", slots: ranked).domain ==
+             ["idle", "low", "high", "odd"]
+
+    # No schema: first appearance, as before; a written domain is kept as written.
+    assert scale!(band, [on_y], "lane").domain == ["high", "odd", "idle", "low"]
+    written = %{"lane" => %{kind: :band, domain: ["low", "high", "idle", "odd"]}}
+    assert scale!(written, [on_y], "lane", slots: ranked).domain == ["low", "high", "idle", "odd"]
+  end
+
   # coords-ranges-rule
   @tag verifies: ["spec/03-coordinates.md#coords-ranges-rule"]
   test "each auto range is as the table gives per model and name; a band y lists its first category at the top; a size scale with an auto range is a fault at its range; a ramp spreads an ordinal domain end to end and polarity reverses or folds it; an offset scale ranges over its outer band's width; a lane no axis names spans its family's plot range; a given range wins",

@@ -6,7 +6,7 @@ defmodule Macaw.Frame.Layers.Area do
   | Channel | Role, family | Types | |
   |---|---|---|---|
   | `x` | position, `x` | time, number, category | req |
-  | `y` | position, `y` | number | req |
+  | `y` | position, `y` | number, category | req |
   | `x0`, `x1` | position, `x` | as `x` | |
   | `y0`, `y1` | position, `y` | number | |
   | `series` | series | category, text, number | |
@@ -15,7 +15,7 @@ defmodule Macaw.Frame.Layers.Area do
   per series through `Macaw.Draw.Shape.Area`: `x0`/`x1` and `y0`/`y1` when given, else
   `x` and `y` with the baseline at the `y` scale's zero **clamped to its range**, so a
   domain excluding zero fills to the nearer plot edge (visualize #420); a given baseline is
-  placed as given; in polar the baseline is `r`'s zero clamped to the `r` range. Breaks as
+  placed as given; on a band `y`, whose zero is unplaced, it is the range's start; in polar the baseline is `r`'s zero clamped to the `r` range. Breaks as
   `line`, gap breaking on `y`, `y0` and `y1`. Budget: `4 × w`. Summary: "area chart",
   "stacked area chart" after a `stack` step, "streamgraph" after a stack with `wiggle` or
   `silhouette`, "radar chart" in polar.
@@ -41,7 +41,7 @@ defmodule Macaw.Frame.Layers.Area do
 
     [
       Channel.new("x", [required: true] ++ x),
-      Channel.new("y", [required: true] ++ y),
+      Channel.new("y", required: true, family: "y", types: [:number, :category]),
       Channel.new("x0", x),
       Channel.new("x1", x),
       Channel.new("y0", y),
