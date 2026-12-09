@@ -299,6 +299,12 @@ a move shows the template filled from named values before raw ones as text, neve
 the hit index names exactly the keyed elements of the SVG drawing of the same scene; a click at one point emits the same event on SVG, the canvas commands and the binary canvas
 ```
 
+**The index carries tooltips too** (macaw_frame#157): on a canvas no element carries a datum, so a layer with a tooltip (its elements carry `data-mw-datum`) has an entry even without an event, holding the elements its tooltip writes, and each piece of the index carries `tips`, aligned with its `items`: each item's tooltip text as the SVG element's would read (`Macaw.Frame.Hooks.Items.tip/2`: the layer's template with each `{field}` its named value, else its value; with no template a `field: value` line per field), `null` where the layer shows none. `FrameTooltip` shows an index item's text where no datum element is under the pointer, so a canvas drawing has the SVG drawing's tooltips.
+
+```test:rendering-hooks-canvas-tooltip
+a canvas line chart with a tooltip and no event has index pieces whose items carry their tooltip texts, each the text its SVG element's datum attributes read; a template fills its fields with named values; a layer that shows none carries null; the hook shows an index item's text where no datum element is under the pointer
+```
+
 ```test:rendering-hooks-observe
 with data-mw-observes absent the hook reports nothing for a hover or a view; naming hover_item, moving within one item reports nothing, moving to another reports leave then enter, and leaving the drawing reports leave; naming view, half the element on screen reports view and falling below half reports dwell
 ```

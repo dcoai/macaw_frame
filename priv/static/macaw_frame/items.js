@@ -113,11 +113,15 @@ function joinPieces(pieces) {
     const piece = JSON.parse(text);
     let entry = byLayer.get(piece.layer);
     if (!entry) {
-      entry = { event: piece.event, context: piece.context, frame: piece.frame, items: [] };
+      entry = { event: piece.event, context: piece.context, frame: piece.frame, items: [], tips: [] };
       byLayer.set(piece.layer, entry);
       entries.push(entry);
     }
-    for (const item of piece.items) entry.items.push(item);
+    // Each item's tooltip text, aligned with the items (null where it shows none).
+    piece.items.forEach((item, i) => {
+      entry.items.push(item);
+      entry.tips.push(Array.isArray(piece.tips) && typeof piece.tips[i] === 'string' ? piece.tips[i] : null);
+    });
   }
   return entries;
 }
@@ -152,11 +156,12 @@ function holds(item, x, y) {
 }
 
 // An item of the hit index as an item read.
-function indexed(entry, item) {
+function indexed(entry, item, i) {
+  const tips = Array.isArray(entry.tips) ? entry.tips : [];
   return {
     item: item[0], event: entry.event || null, context: entry.context || null,
     identity: item[1] === null ? undefined : item[1], value: Array.isArray(item[2]) ? item[2] : [],
-    element: null, shape: item
+    element: null, shape: item, tip: typeof tips[i] === 'string' ? tips[i] : null
   };
 }
 
@@ -166,7 +171,7 @@ export function hit(index, x, y) {
     const entry = index[e];
     const items = entry.items || [];
     for (let i = items.length - 1; i >= 0; i--) {
-      if (holds(items[i], x, y)) return indexed(entry, items[i]);
+      if (holds(items[i], x, y)) return indexed(entry, items[i], i);
     }
   }
   return null;

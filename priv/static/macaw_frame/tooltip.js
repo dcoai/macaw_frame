@@ -225,7 +225,7 @@ const FrameTooltip = {
 
   // A move over the brush's overlay reads the mark under it (underBrush, items.js).
   handleMouseMove(e) {
-    this.show(underBrush(e.target, e.clientX, e.clientY), e.pageX, e.pageY);
+    this.show(underBrush(e.target, e.clientX, e.clientY), e.pageX, e.pageY, e);
     this.move(e);
   },
 
@@ -243,7 +243,7 @@ const FrameTooltip = {
     const touch = e.touches[0];
     const target = typeof document.elementFromPoint === 'function' ?
       underBrush(document.elementFromPoint(touch.clientX, touch.clientY), touch.clientX, touch.clientY) : null;
-    this.show(target, touch.pageX, touch.pageY);
+    this.show(target, touch.pageX, touch.pageY, { target, clientX: touch.clientX, clientY: touch.clientY });
     this.move({ target, clientX: touch.clientX, clientY: touch.clientY });
   },
 
@@ -318,19 +318,33 @@ const FrameTooltip = {
     this.outlineItem(item);
   },
 
-  show(target, pageX, pageY) {
+  // The datum element under the target, else (a canvas, where no element carries a datum)
+  // the hit index's item under the pointer and its text (macaw_frame#157).
+  show(target, pageX, pageY, e) {
     const el = this.datumElement(target);
-    if (!el || !this.shown(el)) {
-      this.hide();
+    if (el && this.shown(el)) {
+      this.place(el, pageX, pageY);
       return;
     }
-    this.place(el, pageX, pageY);
+    const item = !el && e ? itemAt(this.el, this, e) : null;
+    if (item && item.tip) {
+      this.placeText(item.tip, pageX, pageY);
+      this.outlineItem(item);
+      return;
+    }
+    this.hide();
   },
 
   // The tooltip with the element's text, 12 px right of and below a page position, flipped
   // at the viewport's edges, and the element outlined.
   place(el, pageX, pageY) {
-    this.tip.textContent = this.text(el);
+    this.placeText(this.text(el), pageX, pageY);
+    const r = el.getBoundingClientRect();
+    this.outlineBox({ left: r.left + window.scrollX, top: r.top + window.scrollY, width: r.width, height: r.height });
+  },
+
+  placeText(text, pageX, pageY) {
+    this.tip.textContent = text;
     this.tip.style.display = 'block';
     const width = this.tip.offsetWidth;
     const height = this.tip.offsetHeight;
@@ -340,8 +354,6 @@ const FrameTooltip = {
     const y = pageY + 12 + height > bottom ? pageY - 12 - height : pageY + 12;
     this.tip.style.left = x + 'px';
     this.tip.style.top = y + 'px';
-    const r = el.getBoundingClientRect();
-    this.outlineBox({ left: r.left + window.scrollX, top: r.top + window.scrollY, width: r.width, height: r.height });
   },
 
   hide() {

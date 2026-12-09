@@ -451,6 +451,52 @@ defmodule Macaw.Frame.Client.HooksTest do
     assert js("tooltip.js") =~ "this.show(underBrush(e.target, e.clientX, e.clientY)"
   end
 
+  # rendering-hooks-canvas-tooltip
+  @tag verifies: ["spec/10-rendering.md#rendering-hooks-canvas-tooltip"]
+  test "a canvas line chart with a tooltip and no event has index pieces whose items carry their tooltip texts, each the text its SVG element's datum attributes read; a template fills its fields with named values; a layer that shows none carries null; the hook shows an index item's text where no datum element is under the pointer",
+    do: rendering_hooks_canvas_tooltip()
+
+  defp tooltip_value(tooltip, render) do
+    layer =
+      %{kind: "symbol", data: "s", channels: %{"x" => "x", "y" => "y"}, tooltip: tooltip}
+      |> then(&if(render, do: Map.put(&1, :render, render), else: &1))
+
+    A11y.value(A11y.line_design(%{layers: [layer]}), %{"s" => Enum.take(A11y.line_rows(), 5)})
+  end
+
+  defp tips(value) do
+    for {_key, json} <- value.drawing.items,
+        piece = JSON.decode!(json),
+        tip <- Map.get(piece, "tips", []),
+        do: tip
+  end
+
+  defp rendering_hooks_canvas_tooltip do
+    canvas = tooltip_value(%{fields: ["x", "y"]}, :binary)
+    assert [_ | _] = canvas.drawing.canvases
+    tips = tips(canvas)
+    assert length(tips) == 5
+
+    # Each is what the SVG twin's element reads from its datum attributes.
+    svg = Macaw.Frame.Render.svg(tooltip_value(%{fields: ["x", "y"]}, nil).drawing)
+
+    expected =
+      for [_, x, y] <- Regex.scan(~r/data-mw-datum-x="([^"]*)" data-mw-datum-y="([^"]*)"/, svg),
+          do: "x: #{x}\ny: #{y}"
+
+    assert tips == expected
+
+    # A template fills its fields; a layer that shows none carries null.
+    assert hd(tips(tooltip_value(%{fields: ["x"], template: "at {x}"}, :binary))) =~ ~r/^at /
+    assert Enum.all?(tips(tooltip_value(%{fields: ["x"], show: false}, :binary)), &is_nil/1)
+
+    # The hook reads the index's text where no element carries a datum.
+    tooltip = js("tooltip.js")
+    assert tooltip =~ "const item = !el && e ? itemAt(this.el, this, e) : null;"
+    assert tooltip =~ "this.placeText(item.tip, pageX, pageY)"
+    assert js("items.js") =~ "entry.tips.push("
+  end
+
   # rendering-hooks-zoom-rule
   @tag verifies: ["spec/10-rendering.md#rendering-hooks-zoom-rule"]
   test "rendering-hooks-zoom-rule", do: rendering_hooks_zoom_rule()

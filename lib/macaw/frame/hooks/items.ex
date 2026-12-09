@@ -58,7 +58,7 @@ defmodule Macaw.Frame.Hooks.Items do
     {pieces, next} =
       entries
       |> Enum.with_index()
-      |> Enum.flat_map_reduce(%{}, fn {{header, items}, layer}, next ->
+      |> Enum.flat_map_reduce(%{}, fn {{header, items, tooltip}, layer}, next ->
         {texts, next} =
           items
           |> Enum.with_index()
@@ -71,10 +71,10 @@ defmodule Macaw.Frame.Hooks.Items do
                 _other -> item_text(node, m, paint)
               end
 
-            {text, Map.put(next, key, {seen, text})}
+            {{text, tip(node, tooltip)}, Map.put(next, key, {seen, text})}
           end)
 
-        texts = Enum.reject(texts, &is_nil/1)
+        texts = Enum.reject(texts, &is_nil(elem(&1, 0)))
         head = JSON.encode!(header) |> binary_part(0, byte_size(JSON.encode!(header)) - 1)
 
         runs =
@@ -85,8 +85,10 @@ defmodule Macaw.Frame.Hooks.Items do
                ~s(,"layer":),
                Integer.to_string(layer),
                ~s(,"items":[),
-               Enum.intersperse(run, ","),
-               "]}"
+               Enum.intersperse(Enum.map(run, &elem(&1, 0)), ","),
+               ~s(],"tips":),
+               JSON.encode!(Enum.map(run, &elem(&1, 1))),
+               "}"
              ])}
           end
 
@@ -99,26 +101,84 @@ defmodule Macaw.Frame.Hooks.Items do
   def pieces(scene, cache, size),
     do: Check.types([{scene, {:struct, Element, :element}}, {cache, :map}, {size, :integer}])
 
-  # Each layer with an event: its header and its items, each `{element, transform, paint}`.
+  # Each layer with an event, or with a tooltip (its elements carry datum attributes): its
+  # header, its items, each `{element, transform, paint}`, and its tooltip's template and
+  # show (macaw_frame#157). A layer with neither is not walked.
   defp walk(%Element{attrs: attrs} = node, m, paint, acc) do
     {m, paint} = enter(node, m, paint)
     event = Map.get(attrs, "data-tooltip-event")
     context = Map.get(attrs, "data-tooltip-context-event")
+    header = %{"event" => event, "context" => context, "frame" => Map.get(attrs, "data-frame")}
+    tooltip = Map.take(attrs, ["data-tooltip-template", "data-tooltip-show"])
 
-    if is_binary(event) or is_binary(context) do
-      header = %{"event" => event, "context" => context, "frame" => Map.get(attrs, "data-frame")}
-      items = node.children |> Enum.reduce([], &keyed(&1, m, paint, &2)) |> Enum.reverse()
-      [{header, items} | acc]
-    else
-      # A layer's group with no event holds no item the index names: its items are not
-      # walked.
-      if Map.has_key?(attrs, "data-layer"),
-        do: acc,
-        else: Enum.reduce(node.children, acc, &walk(&1, m, paint, &2))
+    cond do
+      is_binary(event) or is_binary(context) ->
+        items = node.children |> Enum.reduce([], &keyed(&1, m, paint, &2)) |> Enum.reverse()
+        [{header, items, tooltip} | acc]
+
+      Map.has_key?(attrs, "data-layer") ->
+        case node.children |> Enum.reduce([], &tipped(&1, m, paint, &2)) |> Enum.reverse() do
+          [] -> acc
+          items -> [{header, items, tooltip} | acc]
+        end
+
+      true ->
+        Enum.reduce(node.children, acc, &walk(&1, m, paint, &2))
     end
   end
 
   defp walk(_other, _m, _paint, acc), do: acc
+
+  defp tipped(%Element{attrs: attrs} = node, m, paint, acc) do
+    {inner, inner_paint} = enter(node, m, paint)
+
+    if is_binary(Map.get(attrs, "data-mw-datum")),
+      do: [{node, m, paint} | acc],
+      else: Enum.reduce(node.children, acc, &tipped(&1, inner, inner_paint, &2))
+  end
+
+  defp tipped(_other, _m, _paint, acc), do: acc
+
+  @doc """
+  An element's tooltip text as `FrameTooltip` shows it from its datum attributes (spec/10
+  §7.3): the layer's template with each `{field}` replaced by the field's named value,
+  else its value, `""` where neither is written; with no template, one `field: value` line
+  per field in order. `nil` for an element with no datum, or a layer that shows none.
+
+      iex> el = Macaw.Draw.IR.Element.new(:rect, attrs: %{"data-mw-datum" => "host load", "data-mw-datum-host" => "a", "data-mw-named-host" => "Alpha", "data-mw-datum-load" => "3"})
+      iex> Macaw.Frame.Hooks.Items.tip(el, %{})
+      "host: Alpha\\nload: 3"
+      iex> Macaw.Frame.Hooks.Items.tip(el, %{"data-tooltip-template" => "{host} at {load}"})
+      "Alpha at 3"
+  """
+  @spec tip(Element.t(), map()) :: String.t() | nil
+  def tip(%Element{attrs: attrs}, tooltip) when is_map(tooltip) do
+    with listed when is_binary(listed) <- Map.get(attrs, "data-mw-datum"),
+         false <- Map.get(tooltip, "data-tooltip-show") == "false" do
+      names = String.split(listed, " ", trim: true)
+
+      values =
+        Map.new(names, fn name ->
+          field = String.replace(name, "_", "-")
+
+          {name,
+           Map.get(attrs, "data-mw-named-" <> field) || Map.get(attrs, "data-mw-datum-" <> field) ||
+             ""}
+        end)
+
+      case Map.get(tooltip, "data-tooltip-template") do
+        template when is_binary(template) ->
+          Regex.replace(~r/\{([^}]+)\}/, template, fn _, name -> Map.get(values, name, "") end)
+
+        nil ->
+          Enum.map_join(names, "\n", &"#{&1}: #{values[&1]}")
+      end
+    else
+      _none -> nil
+    end
+  end
+
+  def tip(_element, _tooltip), do: nil
 
   defp keyed(%Element{attrs: attrs} = node, m, paint, acc) do
     {inner, inner_paint} = enter(node, m, paint)
