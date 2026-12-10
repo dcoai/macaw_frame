@@ -1,5 +1,27 @@
 # Changelog
 
+## v0.2.1 (2026-12-09)
+
+**What metresis's dashboards and trip_weather's route map need from the Frame** (#151, #152, #157, #163, #164; metresis#618, trip_weather#30). Every change is additive. 0.2.0 was tagged but never published, so this is the first release on Hex with 0.2.0's changes too (below).
+
+- **A line's and an area's `y` take a category** (#166, #151, spec/04 §4.1–§4.2), placed at its band's center, so a step line draws an ordinal metric's states.
+  - **A band or point domain follows its field's declared order** (spec/03 §2.3): the schema's `order` (a ranking), else its `values` (a listing). An undeclared observed value comes after the declared ones.
+  - A ranking read by `y` climbs the axis, its lowest state at the bottom.
+- **The legend toggle is mounted** (#167, #152, spec/10 §7.7): an all-SVG drawing with a series legend gets `FrameLegend` around its legend and layers, so a legend click hides and shows that series. The toggle is the client's. A canvas drawing gets none, since its marks are pixels; `backend: "svg"` gives a large chart the toggle.
+- **A time brush works in a browser** (#168, #157, spec/10 §7.5):
+  - a time mapping carries `data-mw-x-kind="time"`, so a brushed window is two instants, not epoch milliseconds;
+  - the band is kept in domain units and placed again after the redraw;
+  - hover, click and touch read through the brush's overlay, so tooltips and picks work with the brush on.
+- **A canvas drawing shows tooltips** (#169, #157, spec/10 §7.3): the hit index carries each tooltip layer's items and their texts.
+- **Pan and zoom on a geographic frame** (#170, #163, spec/03 §8.4, spec/10 §7.6):
+  - `interaction.pan` mounts `FrameZoom` on the map;
+  - at a gesture's end the hook asks the Frame for the moved view's box (the `"view"` request) and emits `"view"` with it;
+  - the Frame's new bindable `view` parameter shows that box, with its tiles covered again at the new zoom, so a delivery never refits it;
+  - `"reset"` (a double-click) lets a placement return the map to its fit;
+  - the zoom is clamped to the tiles' `max_zoom`.
+- **A click's position on a map** (#171, #164, spec/01 §5.3, spec/02 §2.8): `interaction.locate` on a geographic frame emits `"locate"` with `[["lon", lon], ["lat", lat]]` and the hit item's identity, the position answered by the Frame's `"locate"` request. `"locate"` is a reserved event name. A cell action reads it with `{event: [value, lon]}` once dco-tek/macaw/macaw#508 lands.
+- Known, filed as #173: on SVG, a tooltip's `template` and `show: false` aren't read (the hook and the server spell the attributes differently). The canvas path reads them.
+
 ## v0.2.0 (2026-12-08)
 
 **The fixes frio's outlook needs to draw on the Frame** (#141–#145, frio#45): a focus panel and an overview sharing one time scale, lanes on an axis-less scale, the host's theme colors, an all-SVG live chart and wind arrows.

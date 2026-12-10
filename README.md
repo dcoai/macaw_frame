@@ -11,7 +11,7 @@ It carries visualize's visuals into Macaw's model ([dco-tek/macaw/macaw#334](htt
 Seven runtime dependencies, all Macaw packages: `macaw_base`, `macaw_layers`, `macaw_units`, `macaw_format`, `macaw_draw`, `macaw_data` and `macaw_component`. From Hex:
 
 ```elixir
-{:macaw_frame, "~> 0.2.0"}
+{:macaw_frame, "~> 0.2.1"}
 ```
 
 Part of [Macaw](https://github.com/dcoai/macaw).
