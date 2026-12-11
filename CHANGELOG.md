@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.2.2 (2026-12-11)
+
+**Scoped and deduplicated clip/mask IDs in tile backdrop, attribution, and canvas text-layer SVGs** (#175, trip_weather#30).
+
+- **Tile backdrop, tile attribution, and canvas text layers pass through `scoped/2`** with distinct per-instance prefixes (`#{instance}-backdrop`, `#{instance}-attribution`, `#{instance}-text`), so LiveView never sees duplicate `mw-clip-*` or `mw-mask-*` IDs between sibling SVG layers or across instances.
+
 ## v0.2.1 (2026-12-09)
 
 **What metresis's dashboards and trip_weather's route map need from the Frame** (#151, #152, #157, #163, #164; metresis#618, trip_weather#30). Every change is additive. 0.2.0 was tagged but never published, so this is the first release on Hex with 0.2.0's changes too (below).
