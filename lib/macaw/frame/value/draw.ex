@@ -82,7 +82,7 @@ defmodule Macaw.Frame.Value.Draw do
                  targets_for: targets_for(value),
                  looks: looks(compiled, value.drawing),
                  canvases: canvases(value.drawing, models, layers, context),
-                 backdrop: backdrop(models, layers)
+                 backdrop: backdrop(models, layers, context.instance)
                }
                |> with_items(value.drawing), []}
 
@@ -257,7 +257,7 @@ defmodule Macaw.Frame.Value.Draw do
         stream: stream,
         kept: kept,
         markup: if(target == :canvas, do: markup(stream, "data-k", before)),
-        text: text_layer(target, scene)
+        text: text_layer(target, scene, context.instance)
       }
     end
   end
@@ -340,7 +340,7 @@ defmodule Macaw.Frame.Value.Draw do
   # The backdrop of a drawing with a canvas (spec/10 §2.6, §8): its tile layers' images,
   # SVG beneath every other layer, placed at their plots; their attribution's texts are the
   # text layer's, over the data. `nil` with no canvas or no tile layer.
-  defp backdrop(models, layers) do
+  defp backdrop(models, layers, instance) do
     tiles = for %{kind: "tiles", target: :svg, group: %Element{}} = l <- layers, do: l
 
     if tiles != [] and Enum.any?(layers, &(&1.target != :svg)) do
@@ -366,7 +366,7 @@ defmodule Macaw.Frame.Value.Draw do
 
       svg =
         case Render.to_string(Element.group(placed), :svg, []) do
-          {:ok, svg} -> svg
+          {:ok, svg} -> svg |> IO.iodata_to_binary() |> scoped(scope_prefix(instance, "backdrop"))
           {:error, _faults} -> ""
         end
 
@@ -376,12 +376,19 @@ defmodule Macaw.Frame.Value.Draw do
             nil
 
           kept ->
-            with {:ok, written} <- Render.to_string(Element.group(kept), :svg, []), do: written
+            with {:ok, written} <- Render.to_string(Element.group(kept), :svg, []) do
+              written |> IO.iodata_to_binary() |> scoped(scope_prefix(instance, "attribution"))
+            end
         end
 
       %{svg: svg, text: text}
     end
   end
+
+  defp scope_prefix(instance, kind) when is_binary(instance) and instance != "",
+    do: "#{instance}-#{kind}"
+
+  defp scope_prefix(_instance, kind), do: kind
 
   defp without_texts(%Element{children: children} = node),
     do: %{
@@ -409,16 +416,16 @@ defmodule Macaw.Frame.Value.Draw do
   # The text layer of a binary canvas (spec/10 §2.6, §4.6): the stream carries no text, so
   # the canvas's texts are SVG over it, each where the canvas places it, its groups'
   # transforms and styles kept and every other node left out; `nil` when it has none.
-  defp text_layer(:canvas, _scene), do: nil
+  defp text_layer(:canvas, _scene, _instance), do: nil
 
-  defp text_layer(_target, scene) do
+  defp text_layer(_target, scene, instance) do
     case texts(scene) do
       nil ->
         nil
 
       kept ->
         case Render.to_string(kept, :svg, resolve: :literal) do
-          {:ok, svg} -> svg
+          {:ok, svg} -> svg |> IO.iodata_to_binary() |> scoped(scope_prefix(instance, "text"))
           {:error, _faults} -> nil
         end
     end

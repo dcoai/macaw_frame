@@ -81,5 +81,23 @@ defmodule Macaw.Frame.Client.TilesTest do
     {:ok, svg, _warnings} = Output.svg(value, value.context, [])
     assert svg =~ "/macaw/proxy/macaw.frame/tiles"
     refute svg =~ "data:"
+
+    # Every clip/mask id in the live HTML and the static SVG is scoped and unique, so
+    # LiveView never sees a duplicate id between the backdrop and the main SVG layer.
+    assert_unique_clip_ids(html)
+    assert_unique_clip_ids(svg)
+    assert backdrop =~ ~s(id="#{value.context.instance}-backdrop-mw-)
+    refute Regex.match?(~r/id="mw-(?:clip|mask)-/, html)
+    refute Regex.match?(~r/id="mw-(?:clip|mask)-/, svg)
+  end
+
+  defp assert_unique_clip_ids(markup) do
+    ids =
+      ~r/<(?:clipPath|mask) id="([^"]+)"/
+      |> Regex.scan(markup, capture: :all_but_first)
+      |> List.flatten()
+
+    assert ids != []
+    assert ids == Enum.uniq(ids), "duplicate clip/mask ids: #{inspect(ids -- Enum.uniq(ids))}"
   end
 end
